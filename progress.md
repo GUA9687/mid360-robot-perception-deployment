@@ -30,6 +30,9 @@
 - 创建 Git 根提交 `537e5580a66da44b81f5155809dd510e16852e88`，消息为 `chore: establish canonical Mid-360 project baseline`；提交后确认 repo/global 作者配置仍为空。
 - 从新根启动持续 native Viewer。唯一 listener 为 `127.0.0.1:9876`；Rerun PID 52872、Python PID 52140（仅为本次运行快照），窗口标题 `Rerun`、Responding=True。
 - Rerun 可执行文件为 `C:\CODE\mid360雷达\work\tools\rerun-0.36.3\rerun.exe`，Python 为新 venv；两条命令均使用新根，旧根项目进程数为 0。
+- 完成后新鲜复验：系统测试 58/58、Rerun venv 24/24、system/venv 编译和完整 RRD 校验全部通过。
+- Git `main` 在 `7a5798f` 时为 clean；tracked old root 扫描为零，持续 Viewer 仍在 `127.0.0.1:9876` 且 Responding=True。
+- 重新按迁移前 manifest 校验旧备份 84 个文件，大小与 SHA-256 不匹配数为 0，证明迁移没有改动源备份。
 
 ## 当前状态
 
