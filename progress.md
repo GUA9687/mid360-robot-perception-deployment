@@ -27,9 +27,12 @@
 - Git 首次 stage 提示 Windows CRLF 转换；新增 `.gitattributes` 将 Python、Markdown、JSON 等稳定为 LF，并将 NPZ/RRD/PNG/EXE 声明为 binary。
 - `git diff --cached --check` 首次发现 8 个文本文件 EOF 多一个空行；统一规范化全部待提交文本为 LF 和单个结尾换行，复查通过。
 - 当前机器没有 Git 作者配置；为不中断经用户批准的自动移交，基线提交只通过单次 `git -c` 使用透明的本地身份 `Codex <codex@localhost>`，不写入全局或仓库配置。
+- 创建 Git 根提交 `537e5580a66da44b81f5155809dd510e16852e88`，消息为 `chore: establish canonical Mid-360 project baseline`；提交后确认 repo/global 作者配置仍为空。
+- 从新根启动持续 native Viewer。唯一 listener 为 `127.0.0.1:9876`；Rerun PID 52872、Python PID 52140（仅为本次运行快照），窗口标题 `Rerun`、Responding=True。
+- Rerun 可执行文件为 `C:\CODE\mid360雷达\work\tools\rerun-0.36.3\rerun.exe`，Python 为新 venv；两条命令均使用新根，旧根项目进程数为 0。
 
 ## 当前状态
 
-- 已完成：Phase 1～4，迁移、路径清理和新根验证完成。
-- 正在执行：Phase 5 Git 基线和正式切换。
-- 下一动作：最终 staging 自审、创建基线提交并从新根启动持续 Viewer。
+- 已完成：Phase 1～5，正式项目移交、Git 基线和运行切换完成。
+- 当前持续 Viewer：从 `C:\CODE\mid360雷达` 运行，只读订阅点云。
+- 下一研发动作：逐帧机器人持续聚类和 500 ms 平移补偿。

@@ -71,3 +71,13 @@ work\.venv-rerun\Scripts\python.exe -m unittest `
 - 不在 Markdown、Git 或脚本中记录 SSH 密码、令牌或私钥。
 - Rerun 匿名统计是用户级偏好，本项目不会自动修改。状态和关闭命令见 [outputs/Mid360_Rerun_使用说明.md](outputs/Mid360_Rerun_使用说明.md)。
 - 旧 Codex 工作目录是迁移备份，不再作为项目运行入口；清理它必须由用户另行明确授权。
+
+## Git 记录
+
+本地仓库使用 `main` 分支。迁移基线提交：
+
+```text
+537e558 chore: establish canonical Mid-360 project baseline
+```
+
+本机尚未配置用户自己的 Git 作者身份。自动移交提交仅临时使用 `Codex <codex@localhost>`，没有写入全局或仓库配置；用户后续正式提交前应配置自己的 `user.name` 和 `user.email`。

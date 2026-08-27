@@ -6,11 +6,11 @@
 
 ## Next Step
 
-完成 Git 基线提交，并从新项目根启动持续 Rerun Viewer。
+将已确认机器人持续聚类接入逐帧 Rerun 输出，并为 500 ms 密集点云加入第一版平移补偿。
 
 ## Current Phase
 
-Phase 5：Git 基线和正式切换。
+正式项目移交已完成；下一研发阶段尚未开始。
 
 ## Phases
 
@@ -54,13 +54,14 @@ Phase 5：Git 基线和正式切换。
 
 ### Phase 5：Git 基线和正式切换
 
-- [ ] 初始化 `main` 分支 Git 仓库。
-- [ ] 审计 `.gitignore`、待提交文件、最大文件和潜在凭据。
-- [ ] 创建第一个基线提交。
-- [ ] 从新项目根启动持续 Rerun Viewer。
-- [ ] 完成最终自审并更新状态、进度和下一步。
+- [x] 初始化 `main` 分支 Git 仓库。
+- [x] 审计 `.gitignore`、待提交文件、最大文件和潜在凭据。
+- [x] 创建第一个基线提交：`537e558`。
+- [x] 从新项目根启动持续 Rerun Viewer。
+- [x] 验证 Viewer 窗口响应、唯一 loopback listener、新根命令行和旧根进程数为零。
+- [x] 完成最终自审并更新状态、进度和下一步。
 
-**Status:** pending
+**Status:** complete
 
 ## Decisions Made
 

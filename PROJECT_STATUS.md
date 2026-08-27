@@ -14,6 +14,8 @@
 - 实现 Rerun 原生/Web/RRD 管线：单帧、500 ms 密集层、背景、前景、换位标注和诊断曲线。
 - 生成并验证完整 100 帧 RRD；最终版查看器测试和有限实时运行均已通过。
 - 将正式项目迁移到 `C:\CODE\mid360雷达`，并重建项目 Python 环境。
+- 初始化本地 Git `main`，基线提交为 `537e558`；大型工件由 `.gitignore` 和 manifest 管理。
+- 已从新项目根启动持续 Rerun；Python 与 Rerun 命令行均使用新路径，旧项目根进程为零。
 
 ## 当前基线
 
@@ -27,6 +29,8 @@
 | 世界坐标 | 右手系、Z 轴向上、单位米 |
 | Rerun | CLI/SDK 0.36.3，绑定 `127.0.0.1` |
 | 当前模式 | 只读感知，不控制机器人 |
+| Git 基线 | `537e558 chore: establish canonical Mid-360 project baseline` |
+| 正式项目根 | `C:\CODE\mid360雷达` |
 
 ## 当前唯一下一步
 
