@@ -1,0 +1,392 @@
+"""Read-only Mid-360 Rerun playback CLI; Rerun imports only after validation."""
+
+import argparse
+from itertools import islice
+import json
+from pathlib import Path
+import socket
+import struct
+import subprocess
+import sys
+import time
+import xmlrpc.client
+
+import numpy as np
+
+
+MODULE_DIRECTORY = Path(__file__).resolve().parent
+if str(MODULE_DIRECTORY) not in sys.path:
+    sys.path.insert(0, str(MODULE_DIRECTORY))
+
+from mid360_background import load_background_npz
+from mid360_rerun_pipeline import (
+    SlidingPointWindow,
+    background_centers_world,
+    iter_offline_sequence,
+    load_ground_transform,
+    prepare_frame_layers,
+)
+from ros1_topic_probe import POINTCLOUD2_MD5, decode_pointcloud_points, recv_exact, ros_header
+
+
+WORKSPACE_DIRECTORY = MODULE_DIRECTORY.parent
+POINTCLOUD_DIRECTORY = WORKSPACE_DIRECTORY / "outputs" / "pointcloud"
+LOOPBACK_BIND = "127.0.0.1"
+DEFAULT_RERUN_EXE = MODULE_DIRECTORY / "tools" / "rerun-0.36.3" / "rerun.exe"
+
+
+def _positive_float(value):
+    try:
+        result = float(value)
+    except (TypeError, ValueError) as error:
+        raise argparse.ArgumentTypeError("must be a number") from error
+    if not np.isfinite(result) or result <= 0:
+        raise argparse.ArgumentTypeError("must be finite and positive")
+    return result
+
+
+def _positive_int(value):
+    try:
+        result = int(value)
+    except (TypeError, ValueError) as error:
+        raise argparse.ArgumentTypeError("must be an integer") from error
+    if result <= 0:
+        raise argparse.ArgumentTypeError("must be positive")
+    return result
+
+
+def _nonnegative_int(value):
+    try:
+        result = int(value)
+    except (TypeError, ValueError) as error:
+        raise argparse.ArgumentTypeError("must be an integer") from error
+    if result < 0:
+        raise argparse.ArgumentTypeError("must be non-negative")
+    return result
+
+
+def parse_args(argv=None):
+    """Parse only local/read-only options without importing or starting Rerun."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--transform", type=Path, default=POINTCLOUD_DIRECTORY / "mid360_ground_frame_transform.json")
+    parser.add_argument("--background", type=Path, default=POINTCLOUD_DIRECTORY / "mid360_empty_background_10cm_p50.npz")
+    parser.add_argument("--motion-json", type=Path, default=POINTCLOUD_DIRECTORY / "mid360_robot_motion_confirmation_world.json")
+    parser.add_argument("--window-ms", type=_positive_float, default=500.0)
+    parser.add_argument("--dense-every", type=_positive_int, default=5)
+    parser.add_argument("--max-frames", type=_nonnegative_int, default=0)
+    parser.add_argument("--sequence", type=Path)
+    parser.add_argument("--master-uri", default="http://192.168.61.20:11311/")
+    parser.add_argument("--publisher-node", default="/livox_lidar_publisher2")
+    parser.add_argument("--topic", default="/livox/lidar")
+    parser.add_argument("--mode", choices=("rrd", "native", "web"), required=True)
+    parser.add_argument("--output-rrd", type=Path)
+    parser.add_argument("--rerun-exe", type=Path, default=DEFAULT_RERUN_EXE)
+    parser.add_argument("--grpc-port", type=_positive_int, default=9876)
+    parser.add_argument("--web-port", type=_positive_int, default=9090)
+    parser.add_argument("--no-open-browser", action="store_true")
+    parser.add_argument("--hold-seconds", type=float, default=0.0)
+    args = parser.parse_args(argv)
+    if args.mode == "rrd" and args.output_rrd is None:
+        parser.error("--output-rrd is required in rrd mode")
+    if args.mode == "rrd" and args.sequence is None and args.max_frames <= 0:
+        parser.error("live rrd mode requires an explicit positive --max-frames")
+    if args.mode != "rrd" and args.output_rrd is not None:
+        parser.error("--output-rrd is only valid in rrd mode")
+    if args.mode in ("native", "web") and not args.rerun_exe.is_file():
+        parser.error("--rerun-exe must name an existing file for native/web mode")
+    if not np.isfinite(args.hold_seconds) or args.hold_seconds < 0:
+        parser.error("--hold-seconds must be finite and non-negative")
+    return args
+
+
+def bounded_frames(source, max_frames):
+    """Return an iterator that does not advance a source beyond an explicit frame cap."""
+    return source if max_frames == 0 else islice(source, max_frames)
+
+
+def visualization_summary(args, grpc_uri):
+    """Return accurately named recording/viewer endpoints for the final JSON summary."""
+    if args.mode == "rrd":
+        return {
+            "rrd": str(args.output_rrd), "bind": None, "rerun_exe": None,
+            "grpc_uri": None, "web_url": None, "web_port": None,
+        }
+    if args.mode == "web":
+        return {
+            "rrd": None, "bind": LOOPBACK_BIND, "rerun_exe": str(args.rerun_exe),
+            "grpc_uri": grpc_uri,
+            "web_url": f"http://127.0.0.1:{args.web_port}",
+            "web_port": args.web_port,
+        }
+    return {
+        "rrd": None, "bind": LOOPBACK_BIND, "rerun_exe": str(args.rerun_exe),
+        "grpc_uri": grpc_uri, "web_url": None, "web_port": None,
+    }
+
+
+def playback_bound_summary(args):
+    """Describe whether playback is bounded by an explicit cap or a finite archive."""
+    if args.max_frames > 0:
+        return {"frame_limit": args.max_frames, "source_bound": "max_frames"}
+    if args.sequence is not None:
+        return {"frame_limit": None, "source_bound": "all_saved_frames"}
+    return {"frame_limit": None, "source_bound": "unlimited_live"}
+
+
+def grpc_uri_for_port(grpc_port):
+    """Return the loopback-only Rerun gRPC endpoint used by this prototype."""
+    return f"rerun+http://{LOOPBACK_BIND}:{grpc_port}/proxy"
+
+
+def build_rerun_command(args):
+    """Build an owned loopback-only Rerun CLI command without invoking it."""
+    command = [
+        str(args.rerun_exe),
+        "--bind", LOOPBACK_BIND,
+        "--port", str(args.grpc_port),
+        "--memory-limit", "75%",
+        "--server-memory-limit", "1GiB",
+        "--hide-welcome-screen",
+        "--expect-data-soon",
+    ]
+    if args.mode == "web":
+        command.extend(["--web-viewer-port", str(args.web_port)])
+        command.append("--serve-web" if args.no_open_browser else "--web-viewer")
+    return command
+
+
+def wait_for_tcp_ready(host, port, timeout_seconds=10.0, poll_seconds=0.1,
+                       connect=socket.create_connection, monotonic=time.monotonic, sleep=time.sleep):
+    """Poll a TCP endpoint until it accepts loopback connections or times out."""
+    deadline = monotonic() + timeout_seconds
+    last_error = None
+    while True:
+        try:
+            connected = connect((host, port), timeout=min(1.0, max(0.001, poll_seconds)))
+        except OSError as error:
+            last_error = error
+        else:
+            connected.close()
+            return
+        remaining = deadline - monotonic()
+        if remaining <= 0:
+            raise TimeoutError(f"Rerun TCP endpoint {host}:{port} did not become ready") from last_error
+        sleep(min(poll_seconds, remaining))
+
+
+def stop_owned_process(process):
+    """Terminate an owned Rerun child, escalating only if it does not exit promptly."""
+    if process is None or process.poll() is not None:
+        return
+    process.terminate()
+    try:
+        process.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait(timeout=5)
+
+
+def cleanup_runtime(source, rr, process):
+    """Close the input, flush/disconnect the SDK, then stop the owned CLI process."""
+    try:
+        close = getattr(source, "close", None)
+        if close is not None:
+            close()
+    finally:
+        try:
+            rr.disconnect()
+        except Exception:
+            pass
+        finally:
+            stop_owned_process(process)
+
+
+def start_loopback_rerun(args, popen_factory=subprocess.Popen, readiness_waiter=wait_for_tcp_ready):
+    """Start and own a local Rerun CLI process, returning only after loopback readiness."""
+    process = popen_factory(build_rerun_command(args))
+    try:
+        readiness_waiter(LOOPBACK_BIND, args.grpc_port)
+    except BaseException:
+        stop_owned_process(process)
+        raise
+    return process
+
+
+def iter_live_sequence(master_uri, publisher_node, topic):
+    """Read PointCloud2 messages using only ROS lookupNode/requestTopic TCPROS calls."""
+    sock = None
+    try:
+        master = xmlrpc.client.ServerProxy(master_uri)
+        lookup = master.lookupNode("/codex_readonly_rerun_viewer", publisher_node)
+        if lookup[0] != 1:
+            raise RuntimeError(f"lookupNode failed: {lookup!r}")
+        node_uri = lookup[2]
+        response = xmlrpc.client.ServerProxy(node_uri).requestTopic(
+            "/codex_readonly_rerun_viewer", topic, [["TCPROS"]]
+        )
+        if response[0] != 1 or response[2][0] != "TCPROS":
+            raise RuntimeError(f"requestTopic failed: {response!r}")
+        _, host, port = response[2]
+        sock = socket.create_connection((host, int(port)), timeout=5)
+        sock.settimeout(5)
+        sock.sendall(ros_header({
+            "callerid": "/codex_readonly_rerun_viewer",
+            "md5sum": POINTCLOUD2_MD5,
+            "topic": topic,
+            "type": "sensor_msgs/PointCloud2",
+            "tcp_nodelay": "1",
+        }))
+        publisher_header_length = struct.unpack("<I", recv_exact(sock, 4))[0]
+        recv_exact(sock, publisher_header_length)
+        frame_index = 0
+        while True:
+            payload_size = struct.unpack("<I", recv_exact(sock, 4))[0]
+            metadata, points = decode_pointcloud_points(recv_exact(sock, payload_size))
+            yield frame_index, time.monotonic(), points, metadata
+            frame_index += 1
+    finally:
+        if sock is not None:
+            sock.close()
+
+
+class RerunLogger:
+    """Small lazy-import logging boundary for frame layers and diagnostics."""
+
+    def __init__(self, rr, transform, background_model, motion_path=None):
+        self.rr = rr
+        self.transform = transform
+        self.background_model = background_model
+        self.motion_path = motion_path
+        self._static_logged = False
+
+    def log_static(self):
+        if self._static_logged:
+            return
+        rr = self.rr
+        rr.log("world", rr.ViewCoordinates.RIGHT_HAND_Z_UP, static=True)
+        rr.log("world", rr.TransformAxes3D(1.0), static=True)
+        centers = background_centers_world(self.background_model, self.transform)
+        rr.log(
+            "world/background",
+            rr.Points3D(centers, colors=[140, 140, 140, 255], radii=rr.Radius.ui_points(1.0)),
+            static=True,
+        )
+        if self.motion_path is not None and self.motion_path.exists():
+            motion = json.loads(self.motion_path.read_text(encoding="utf-8"))
+            before = motion["before_move"]
+            after = motion["after_move"]
+            before_center = before["center_median_xyz_m"]
+            after_center = after["center_median_xyz_m"]
+            rr.log("world/motion/displacement", rr.LineStrips3D([before_center, after_center], colors=[255, 220, 0, 255], radii=rr.Radius.ui_points(2.0)), static=True)
+            rr.log(
+                "world/motion/before_after_boxes",
+                rr.Boxes3D(
+                    centers=[before_center, after_center],
+                    sizes=[before["extent_xyz_m"], after["extent_xyz_m"]],
+                    colors=[[255, 220, 0, 96], [255, 220, 0, 96]],
+                    labels=["before", "after"],
+                    show_labels=True,
+                ),
+                static=True,
+            )
+        self._static_logged = True
+
+    def log_frame(self, frame_index, input_points, raw_xyz, dense_xyz, foreground_xyz, processing_ms, dense_updated):
+        rr = self.rr
+        rr.set_time("frame", sequence=frame_index)
+        rr.log("world/lidar/raw_100ms", rr.Points3D(raw_xyz, colors=[255, 255, 255, 255], radii=rr.Radius.ui_points(1.0)))
+        if dense_updated:
+            rr.log("world/lidar/dense_500ms", rr.Points3D(dense_xyz, colors=[50, 120, 255, 90], radii=rr.Radius.ui_points(1.0)))
+        rr.log("world/lidar/foreground", rr.Points3D(foreground_xyz, colors=[255, 30, 30, 255], radii=rr.Radius.ui_points(2.0)))
+        for path, value in {
+            "diagnostics/input_points": input_points,
+            "diagnostics/raw_points": len(raw_xyz),
+            "diagnostics/dense_points": len(dense_xyz),
+            "diagnostics/foreground_points": len(foreground_xyz),
+            "diagnostics/processing_ms": processing_ms,
+        }.items():
+            rr.log(path, rr.Scalars(value))
+
+
+def _configure_rerun(args, rr, popen_factory=subprocess.Popen, readiness_waiter=wait_for_tcp_ready):
+    """Configure RRD locally or attach the SDK to an owned loopback Rerun CLI."""
+    rr.init("mid360_rerun_viewer", spawn=False)
+    grpc_uri = None
+    process = None
+    if args.mode == "rrd":
+        rr.save(args.output_rrd)
+    else:
+        process = start_loopback_rerun(args, popen_factory, readiness_waiter)
+        grpc_uri = grpc_uri_for_port(args.grpc_port)
+        try:
+            rr.connect_grpc(grpc_uri)
+        except BaseException:
+            stop_owned_process(process)
+            raise
+    return process, grpc_uri
+
+
+def run(args):
+    """Execute the selected source and visualization mode after CLI validation."""
+    import rerun as rr
+
+    transform = load_ground_transform(args.transform)
+    background_model = load_background_npz(args.background)
+    process = None
+    source = None
+    try:
+        process, grpc_uri = _configure_rerun(args, rr)
+        logger = RerunLogger(rr, transform, background_model, args.motion_json)
+        logger.log_static()
+        source_mode = "offline" if args.sequence is not None else "live"
+        source = iter_offline_sequence(args.sequence) if args.sequence is not None else iter_live_sequence(args.master_uri, args.publisher_node, args.topic)
+        dense_window = SlidingPointWindow(args.window_ms / 1000.0)
+        processed = 0
+        first_time = None
+        last_time = None
+        final_counts = {"raw": 0, "dense": 0, "foreground": 0}
+        for frame_index, receive_time, points, _metadata in bounded_frames(source, args.max_frames):
+            started = time.perf_counter()
+            raw_xyz, dense_xyz, foreground_xyz = prepare_frame_layers(
+                points, background_model, transform, dense_window, receive_time
+            )
+            processing_ms = (time.perf_counter() - started) * 1000.0
+            logger.log_frame(
+                frame_index, len(points), raw_xyz, dense_xyz, foreground_xyz, processing_ms,
+                dense_updated=(processed % args.dense_every == 0),
+            )
+            processed += 1
+            first_time = receive_time if first_time is None else first_time
+            last_time = receive_time
+            final_counts = {"raw": len(raw_xyz), "dense": len(dense_xyz), "foreground": len(foreground_xyz)}
+        if args.sequence is not None and args.mode == "web" and args.hold_seconds:
+            time.sleep(args.hold_seconds)
+        observed_rate = None
+        if processed > 1 and last_time is not None and first_time is not None and last_time > first_time:
+            observed_rate = (processed - 1) / (last_time - first_time)
+        summary = {
+            "source_mode": source_mode,
+            "visualization_mode": args.mode,
+            "processed_frames": processed,
+            "observed_rate_hz": observed_rate,
+            "nominal_rate_hz": 10.0 if source_mode == "offline" else None,
+            "raw_final_points": final_counts["raw"],
+            "dense_final_points": final_counts["dense"],
+            "foreground_final_points": final_counts["foreground"],
+            "transform": str(args.transform),
+            "background": str(args.background),
+            **playback_bound_summary(args),
+            **visualization_summary(args, grpc_uri),
+        }
+        print(json.dumps(summary, ensure_ascii=False))
+        return summary
+    finally:
+        cleanup_runtime(source, rr, process)
+
+
+def main(argv=None):
+    return run(parse_args(argv))
+
+
+if __name__ == "__main__":
+    main()

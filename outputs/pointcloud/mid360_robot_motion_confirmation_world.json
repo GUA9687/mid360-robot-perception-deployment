@@ -1,0 +1,59 @@
+{
+  "frame_id": "mid360_ground",
+  "transform": "mid360_ground_frame_transform.json",
+  "before_move": {
+    "points": 41,
+    "center_median_xyz_m": [
+      -2.8409,
+      -1.371,
+      0.9614
+    ],
+    "extent_xyz_m": [
+      0.2183,
+      0.5682,
+      1.2751
+    ],
+    "min_xyz_m": [
+      -2.945,
+      -1.6459,
+      0.1767
+    ],
+    "max_xyz_m": [
+      -2.7266,
+      -1.0777,
+      1.4518
+    ]
+  },
+  "after_move": {
+    "points": 95,
+    "center_median_xyz_m": [
+      -1.4341,
+      -1.5858,
+      0.8249
+    ],
+    "extent_xyz_m": [
+      0.4017,
+      0.646,
+      1.2592
+    ],
+    "min_xyz_m": [
+      -1.6279,
+      -1.9393,
+      0.1751
+    ],
+    "max_xyz_m": [
+      -1.2262,
+      -1.2933,
+      1.4343
+    ]
+  },
+  "displacement_xyz_m": [
+    1.4068,
+    -0.2147,
+    -0.1365
+  ],
+  "planar_displacement_m": 1.4231,
+  "identity_confirmation": "the similarly sized persistent cluster moved while the large static cluster at world X about -4.53 m remained fixed",
+  "old_all_new_voxels": 214,
+  "moved_all_new_voxels": 273
+}

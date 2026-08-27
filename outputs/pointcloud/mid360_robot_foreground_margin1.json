@@ -1,0 +1,31 @@
+{
+  "point_count": 3374,
+  "center_median_xyz": [
+    1.07530677318573,
+    2.8249999284744263,
+    3.0560063123703003
+  ],
+  "min_xyz": [
+    -2.2459492683410645,
+    -10.517000198364258,
+    -0.9538167715072632
+  ],
+  "max_xyz": [
+    4.344271659851074,
+    26.115999221801758,
+    14.036383628845215
+  ],
+  "extent_xyz": [
+    6.590220928192139,
+    36.632999420166016,
+    14.990200400352478
+  ],
+  "current_path": "outputs\\pointcloud\\mid360_robot_scene.npz",
+  "background_path": "outputs\\pointcloud\\mid360_empty_background_10cm_p50.npz",
+  "output_path": "outputs\\pointcloud\\mid360_robot_foreground_margin1.npz",
+  "output_json_path": "outputs\\pointcloud\\mid360_robot_foreground_margin1.json",
+  "input_point_count": 19968,
+  "foreground_ratio": 0.16897035256410256,
+  "voxel_size": 0.1,
+  "margin_voxels": 1
+}

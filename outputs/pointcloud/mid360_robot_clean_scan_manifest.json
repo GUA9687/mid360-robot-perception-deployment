@@ -1,0 +1,73 @@
+{
+  "captured_at_local": "2026-08-27T18:44:00+08:00",
+  "scene_label": "robot present, people cleared, clean rescan",
+  "sensor_frame": "livox_frame",
+  "single_frame": {
+    "path": "mid360_robot_scene_clean.npz",
+    "points": 19968,
+    "observed_rate_hz_over_30_messages": 9.99529876291003,
+    "bytes": 279416,
+    "sha256": "47C1B64E2CD7DFDDC9D536A202CA54DA0B2CD1868965050BBEE1532D03B25BD8"
+  },
+  "single_frame_foreground": {
+    "path": "mid360_robot_foreground_clean_margin1.npz",
+    "points": 3508,
+    "foreground_ratio": 0.17568108974358973,
+    "bytes": 56261,
+    "sha256": "04E1D254232588594D8F06D899C5AEFB3D3DA21381699E1727807787CE3CAC84",
+    "summary_path": "mid360_robot_foreground_clean_margin1.json",
+    "summary_sha256": "1E79DA838374A187A39D3798776F85ED0B21F31F1D6A494DFE1A51CA9DEBCFC8",
+    "preview_path": "mid360_robot_foreground_clean_margin1_preview.png",
+    "preview_sha256": "8CF783A91429DC1C940A837F5908EEDFFEA5ADE3A4824E8B6C51043216F13D95"
+  },
+  "persistent_sequence": {
+    "path": "mid360_robot_clean_10s_frames.npz",
+    "frames": 100,
+    "points": 2002080,
+    "observed_rate_hz": 10.008736919634243,
+    "bytes": 27803881,
+    "sha256": "BF4DB6DE48752ACEAEF76BCBE331C7F84B7A0BD7873AECC911512BB124CB617D"
+  },
+  "persistent_models": {
+    "strict_5cm_p70": {
+      "path": "mid360_robot_clean_persistence_5cm_p70.npz",
+      "voxels": 3312,
+      "bytes": 12015,
+      "sha256": "D4A41328104455B9ECBC97B9CD1EF6424615596983AC87529A09CDC723746039"
+    },
+    "recommended_10cm_p50": {
+      "path": "mid360_robot_clean_persistence_10cm_p50.npz",
+      "voxels": 5982,
+      "bytes": 21139,
+      "sha256": "8FA137FC33A0F657B90EEC3AB9A5950C0B48D68D05D4D3E5AF4B1F0D449FB4B2"
+    }
+  },
+  "persistent_difference": {
+    "background_model": "mid360_empty_background_10cm_p50.npz",
+    "margin_voxels": 1,
+    "new_voxels": 214,
+    "voxel_path": "mid360_robot_persistent_new_voxels_margin1.npz",
+    "voxel_sha256": "AEB6D86799094D9A4234B7830D8A97897D37190C416AC9199C25CD778375E10C",
+    "clusters_path": "mid360_robot_persistent_clusters_margin1.json",
+    "clusters_sha256": "5221E45681CADA1E42C4E73DAA76732412F68CA70D712E13C6FE31C1E43B3B32",
+    "preview_path": "mid360_robot_persistent_new_voxels_margin1_preview.png",
+    "preview_sha256": "3885838F387A01C0A27A059974CDF4F8F1D819ECF6BCD339349D4AF44A41782D",
+    "top_xy_candidates": [
+      {
+        "voxels": 105,
+        "center_median_xyz": [1.35, -4.55, 0.05],
+        "horizontal_extent_xy": [1.0, 0.3]
+      },
+      {
+        "voxels": 41,
+        "center_median_xyz": [1.05, -2.85, 1.15],
+        "horizontal_extent_xy": [1.3, 0.2]
+      }
+    ]
+  },
+  "interpretation": [
+    "The person in the first scan was not the dominant source of single-frame foreground residuals.",
+    "Persistent multi-frame differencing reduced the clean foreground from 3508 points to 214 stable new voxels.",
+    "Robot identity is not assigned yet; a deliberate robot displacement is needed to determine which candidate cluster moves."
+  ]
+}

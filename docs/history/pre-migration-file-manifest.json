@@ -1,0 +1,433 @@
+{
+  "schema": "mid360-pre-migration-manifest-v1",
+  "created_at": "2026-08-27T22:45:50.8947433+08:00",
+  "source_root": "${PRE_MIGRATION_PROJECT_ROOT}",
+  "excluded": [
+    "work/.venv-rerun/**",
+    "**/__pycache__/**"
+  ],
+  "file_count": 84,
+  "total_bytes": 413296569,
+  "files": [
+    {
+      "path": "docs/superpowers/plans/2026-08-26-mid360-pointcloud-playground.md",
+      "bytes": 8810,
+      "sha256": "7A11C570E750222F595633517702F84B2A9D9E76EA6B9B8E981ACFB8049D1B23"
+    },
+    {
+      "path": "docs/superpowers/specs/2026-08-26-mid360-pointcloud-playground-design.md",
+      "bytes": 3816,
+      "sha256": "0A472C415F36067A1CF44F94D4A934DE2375822B1FAB6BB51539F8BC9BC62E06"
+    },
+    {
+      "path": "findings.md",
+      "bytes": 16812,
+      "sha256": "B2969D1985BB34D54DDCC1005D85C3912634525769AE2D8F3AAAA60EA448226F"
+    },
+    {
+      "path": "outputs/Mid360_Rerun_使用说明.md",
+      "bytes": 3953,
+      "sha256": "166CD54DC9ADC824F3744C7BE7EA85F0C4DCF136353A790483E415621FD92FB6"
+    },
+    {
+      "path": "outputs/pointcloud/mid360_empty_30s_frames.npz",
+      "bytes": 83240416,
+      "sha256": "8B86A60AB8E27179736D45314E3218678FFEFB906986812323B0616E3A55D511"
+    },
+    {
+      "path": "outputs/pointcloud/mid360_empty_background_10cm_p50_preview.png",
+      "bytes": 493439,
+      "sha256": "07D452AF711207C70DDAC9C9D6CAC4AF6B55F51D69097BFD7C3175C767BA768E"
+    },
+    {
+      "path": "outputs/pointcloud/mid360_empty_background_10cm_p50.npz",
+      "bytes": 22495,
+      "sha256": "D0E98BDCDC265BC14B7ADB48B8702173F5001E0DE044CDF169021FCEB28DFB76"
+    },
+    {
+      "path": "outputs/pointcloud/mid360_empty_background_5cm.npz",
+      "bytes": 12861,
+      "sha256": "491215DF129795ECB9EE44D566D4AA4B10BB05A2653FF071FA146D8B5538F21D"
+    },
+    {
+      "path": "outputs/pointcloud/mid360_empty_background_manifest.json",
+      "bytes": 2136,
+      "sha256": "D2A59E8F16227D6E3574CF8FB13B8A6486ABA68105C33148C07DD0C0275A12F1"
+    },
+    {
+      "path": "outputs/pointcloud/mid360_empty_scene_preview.png",
+      "bytes": 436906,
+      "sha256": "35B3FDC04DE756B2E06430A775A3CB40701ADFA153B03244E22ABAFA10047A6A"
+    },
+    {
+      "path": "outputs/pointcloud/mid360_empty_scene.npz",
+      "bytes": 278302,
+      "sha256": "5437098EC6742B12C193BE0A669C42D33A54DDB6BAAA5F043BA5B6DCE2CD56EE"
+    },
+    {
+      "path": "outputs/pointcloud/mid360_first_snapshot.npz",
+      "bytes": 229057,
+      "sha256": "C4E395E1F0B5D605093FD7ABE9A6119C31354883F690B381816B4B51D5BB7DB3"
+    },
+    {
+      "path": "outputs/pointcloud/mid360_ground_frame_transform.json",
+      "bytes": 1794,
+      "sha256": "0822F7919219CF7E7AFAD751D116925690BA445B3BF8653DD392ABB0B96861B2"
+    },
+    {
+      "path": "outputs/pointcloud/mid360_height_preview.png",
+      "bytes": 425465,
+      "sha256": "808EBED28D8173707377C263E90A541EDFDEBF73976B5EB0AD2AED158A60A1F8"
+    },
+    {
+      "path": "outputs/pointcloud/mid360_rerun_live_smoke_20frames.rrd",
+      "bytes": 9322720,
+      "sha256": "F418F5A190E6985534F0EE7E75E9CDA236BB7C4CAAE580E6016BC2EF9343502A"
+    },
+    {
+      "path": "outputs/pointcloud/mid360_rerun_manifest.json",
+      "bytes": 2645,
+      "sha256": "BA07CE1634C6DE73513D109A756B4C156ACB6D0F4DA77DA2C5B80559EA9068C9"
+    },
+    {
+      "path": "outputs/pointcloud/mid360_rerun_robot_moved_100frames.rrd",
+      "bytes": 51510871,
+      "sha256": "80DDF790956F1B2C5C8159995E63E36D9875A84D75BCE39D96A5658B7285BE65"
+    },
+    {
+      "path": "outputs/pointcloud/mid360_rerun_smoke_5frames.rrd",
+      "bytes": 1647005,
+      "sha256": "96DE1AFE7B29E3A64348307B4DE1ABC7703A02C6586D132F6BB8D7773DB10216"
+    },
+    {
+      "path": "outputs/pointcloud/mid360_rerun_viewer_screenshot_clean.png",
+      "bytes": 1528202,
+      "sha256": "2BA1DEAC71F66D54E40E0E58F69F053927F23FA325B213CD9AF793EC44AC1020"
+    },
+    {
+      "path": "outputs/pointcloud/mid360_rerun_viewer_screenshot.png",
+      "bytes": 1530610,
+      "sha256": "3E454906CE5909AEB095BD07BFDE8ACC97EA472B5B1F1873AF63340478C691F3"
+    },
+    {
+      "path": "outputs/pointcloud/mid360_robot_clean_10s_frames.npz",
+      "bytes": 27803881,
+      "sha256": "BF4DB6DE48752ACEAEF76BCBE331C7F84B7A0BD7873AECC911512BB124CB617D"
+    },
+    {
+      "path": "outputs/pointcloud/mid360_robot_clean_persistence_10cm_p50.npz",
+      "bytes": 21139,
+      "sha256": "8FA137FC33A0F657B90EEC3AB9A5950C0B48D68D05D4D3E5AF4B1F0D449FB4B2"
+    },
+    {
+      "path": "outputs/pointcloud/mid360_robot_clean_persistence_5cm_p70.npz",
+      "bytes": 12015,
+      "sha256": "D4A41328104455B9ECBC97B9CD1EF6424615596983AC87529A09CDC723746039"
+    },
+    {
+      "path": "outputs/pointcloud/mid360_robot_clean_scan_manifest.json",
+      "bytes": 3023,
+      "sha256": "03A3CB099B7C0E673F37FE0DFEAB33A9CA958A5F5B35019DC161B63DC5D49CB2"
+    },
+    {
+      "path": "outputs/pointcloud/mid360_robot_foreground_clean_margin1_preview.png",
+      "bytes": 412653,
+      "sha256": "8CF783A91429DC1C940A837F5908EEDFFEA5ADE3A4824E8B6C51043216F13D95"
+    },
+    {
+      "path": "outputs/pointcloud/mid360_robot_foreground_clean_margin1.json",
+      "bytes": 1055,
+      "sha256": "1E79DA838374A187A39D3798776F85ED0B21F31F1D6A494DFE1A51CA9DEBCFC8"
+    },
+    {
+      "path": "outputs/pointcloud/mid360_robot_foreground_clean_margin1.npz",
+      "bytes": 56261,
+      "sha256": "04E1D254232588594D8F06D899C5AEFB3D3DA21381699E1727807787CE3CAC84"
+    },
+    {
+      "path": "outputs/pointcloud/mid360_robot_foreground_margin1_preview.png",
+      "bytes": 401507,
+      "sha256": "9644DEB5100C934C23DAC3534F1C7405C0DC86895E371790259A973594873EA1"
+    },
+    {
+      "path": "outputs/pointcloud/mid360_robot_foreground_margin1.json",
+      "bytes": 1038,
+      "sha256": "0E5AC9B5ED788AEFCF1D99F504DE3FFB84FD8D7C0D4AFB9E6365D79938E804E7"
+    },
+    {
+      "path": "outputs/pointcloud/mid360_robot_foreground_margin1.npz",
+      "bytes": 54022,
+      "sha256": "3226C5E0D6DBD31A0FA4E054C3D6B45FD27B8A36604894AB8061BB8C72ACF086"
+    },
+    {
+      "path": "outputs/pointcloud/mid360_robot_motion_candidates_world_preview.png",
+      "bytes": 367324,
+      "sha256": "612738D9E8190D1666E24C8757596F8A599FB534DF0E05010B48CFE646D3F419"
+    },
+    {
+      "path": "outputs/pointcloud/mid360_robot_motion_candidates_world.npz",
+      "bytes": 2105,
+      "sha256": "2B3FF1F08DE96DA9D9443CD6AD4A6CE2D141742DCB7F56FDD38DAA25694C028A"
+    },
+    {
+      "path": "outputs/pointcloud/mid360_robot_motion_confirmation_world.json",
+      "bytes": 1105,
+      "sha256": "888C1EE94E0A149C2E03E0B4C7DCD000BC7B311548C00C3B41AEE1DD93A8FE42"
+    },
+    {
+      "path": "outputs/pointcloud/mid360_robot_motion_manifest.json",
+      "bytes": 2239,
+      "sha256": "0D1F673FCD319FD443D65411D88076C312F78DA40F6E179B91C27FB78871088E"
+    },
+    {
+      "path": "outputs/pointcloud/mid360_robot_moved_10s_frames.npz",
+      "bytes": 27775020,
+      "sha256": "703772C6EB2145D31519F65F042ACA5CA39C6D76F4C85364AEFB9E2568CF541B"
+    },
+    {
+      "path": "outputs/pointcloud/mid360_robot_moved_persistence_10cm_p50.npz",
+      "bytes": 20762,
+      "sha256": "0D9CAE8D5B6C242F11F8649CCCA3156A2569035BBC9096761980B3F5C99529CE"
+    },
+    {
+      "path": "outputs/pointcloud/mid360_robot_moved_persistence_5cm_p70.npz",
+      "bytes": 12379,
+      "sha256": "F0F9346F690814FC47146E3D7EF12B98C8F97B788CFD9AA24230A255BEF07F0D"
+    },
+    {
+      "path": "outputs/pointcloud/mid360_robot_persistent_clusters_margin1.json",
+      "bytes": 18162,
+      "sha256": "5221E45681CADA1E42C4E73DAA76732412F68CA70D712E13C6FE31C1E43B3B32"
+    },
+    {
+      "path": "outputs/pointcloud/mid360_robot_persistent_new_voxels_margin1_preview.png",
+      "bytes": 350459,
+      "sha256": "3885838F387A01C0A27A059974CDF4F8F1D819ECF6BCD339349D4AF44A41782D"
+    },
+    {
+      "path": "outputs/pointcloud/mid360_robot_persistent_new_voxels_margin1.npz",
+      "bytes": 1978,
+      "sha256": "AEB6D86799094D9A4234B7830D8A97897D37190C416AC9199C25CD778375E10C"
+    },
+    {
+      "path": "outputs/pointcloud/mid360_robot_scene_clean.npz",
+      "bytes": 279416,
+      "sha256": "47C1B64E2CD7DFDDC9D536A202CA54DA0B2CD1868965050BBEE1532D03B25BD8"
+    },
+    {
+      "path": "outputs/pointcloud/mid360_robot_scene_preview.png",
+      "bytes": 420606,
+      "sha256": "B8061B63BAF25FFB409FE68D212DEB467A3B92EFC7EA0065F28C401C9300B86C"
+    },
+    {
+      "path": "outputs/pointcloud/mid360_robot_scene.npz",
+      "bytes": 277582,
+      "sha256": "A491623F823816ED8FE8AE6CABD72BE4EA7951CB1DE0251CB2792022D9A619D0"
+    },
+    {
+      "path": "outputs/pointcloud/my_first_intensity_cloud.png",
+      "bytes": 253186,
+      "sha256": "9FBBE094BCB2786EBB93A20FF9CDB847961D2373279C23AB1CF3DD5D53F823E8"
+    },
+    {
+      "path": "outputs/todolist.md",
+      "bytes": 15194,
+      "sha256": "F6049ABA397D04B3D57A7FED5B1AD31DF0D764C8A6BFE2D6741AF5C7631F38D1"
+    },
+    {
+      "path": "progress.md",
+      "bytes": 17214,
+      "sha256": "150CB91C30C65F1F0F637A424B3BF790ACFDD01EF65065E014C7625048054197"
+    },
+    {
+      "path": "task_plan.md",
+      "bytes": 6454,
+      "sha256": "2EF33A1EDD5F10C23746351A10C084D7904AB59DA82BE4465ADD303DEE029A30"
+    },
+    {
+      "path": "work/mid360_background.py",
+      "bytes": 4148,
+      "sha256": "E0A598B6077472DCD9533E1FE1454AF7A09F8EA4CF0B1D3CA6C1013E285EAA81"
+    },
+    {
+      "path": "work/mid360_empty_background_10cm_p50_centers.npz",
+      "bytes": 20650,
+      "sha256": "2029DD3DA6301AC1D1A82EC9B839A22EB7EE8C032A5768A122198D5566A9D64A"
+    },
+    {
+      "path": "work/mid360_foreground.py",
+      "bytes": 7230,
+      "sha256": "DEA4F2800AFBAD85346D061BF59DF7BB4D9C92DE4E247D0FEF58D317ECEFF096"
+    },
+    {
+      "path": "work/mid360_matplotlib_viewer.py",
+      "bytes": 3786,
+      "sha256": "0B6492485FA113EBEDC5459B758E7912042201573559A52DF281F15210EDC43E"
+    },
+    {
+      "path": "work/mid360_rerun_pipeline.py",
+      "bytes": 8130,
+      "sha256": "569A3568AF79E683F69D1C95050313D9B9242652627A85D7483C3FD8C5A944F7"
+    },
+    {
+      "path": "work/mid360_rerun_viewer.py",
+      "bytes": 16120,
+      "sha256": "49A9BACD0847DB32655BA64ED51DEF973179719FA7D0D09CA94B99B1047264F9"
+    },
+    {
+      "path": "work/paramiko_interactive_login.py",
+      "bytes": 4292,
+      "sha256": "D9130A006984BC0DDD59B3EF91FE3E07E2036E8B28F91BEA4CC64C981E1F93EB"
+    },
+    {
+      "path": "work/README_RERUN_zh.md",
+      "bytes": 4360,
+      "sha256": "083A28C49CD7C3E4A4867D4A910A38DF8BD175DDEEA1DFC04825CAB9E8804E0D"
+    },
+    {
+      "path": "work/rerun_requirements.txt",
+      "bytes": 18,
+      "sha256": "7DB351011B273B991E281140ADEC914AFCC09E0F12ADAD263C267A613598C24E"
+    },
+    {
+      "path": "work/ros1_background_capture.py",
+      "bytes": 8046,
+      "sha256": "11814B779665DB1F350439E83ABACE029574B3C5F3A64DFF4899DCE48E1DAFC1"
+    },
+    {
+      "path": "work/ros1_topic_probe.py",
+      "bytes": 6580,
+      "sha256": "4A7EEA00E01E89D5DE50E6E68436CD2B3DB76033876EA02C5B36FE1DA1273F3F"
+    },
+    {
+      "path": "work/sdd/background_model/review-package.md",
+      "bytes": 1160,
+      "sha256": "B53F05DB2EAF0582CD880E7DA83F8E2EC2CB900DE5250DBB9E354849D0C82C2D"
+    },
+    {
+      "path": "work/sdd/background_model/task-brief.md",
+      "bytes": 5380,
+      "sha256": "81885B8DA6DAF227268797BA555CC0F52AF99E63C8987589603C997A3E8F9FB9"
+    },
+    {
+      "path": "work/sdd/background_model/task-report.md",
+      "bytes": 8201,
+      "sha256": "E42CA0822DFE12D2496286F9D0B40B4704A773E5EDBD476CF952C9A355CC75D1"
+    },
+    {
+      "path": "work/sdd/background_model/task-review.md",
+      "bytes": 9712,
+      "sha256": "BF945025C0FDD8F88CA961DD0DB55CD6C45505B777C9ED86628B597F9836F912"
+    },
+    {
+      "path": "work/sdd/foreground_diff/review-package.md",
+      "bytes": 988,
+      "sha256": "4843452A202913CA854F6ECC5FA80D871A294ECDAE0C84414B8532B5FCD8B043"
+    },
+    {
+      "path": "work/sdd/foreground_diff/task-brief.md",
+      "bytes": 4874,
+      "sha256": "0A681A2A2AC9326B3968498C70B9641EAD7C8A1954BEE400E0751EBB476873BC"
+    },
+    {
+      "path": "work/sdd/foreground_diff/task-report.md",
+      "bytes": 5903,
+      "sha256": "588FC2D1C2C2E4731DB4072A2280CB1345CB2733C068E414C16655FB07056FAA"
+    },
+    {
+      "path": "work/sdd/foreground_diff/task-review.md",
+      "bytes": 8022,
+      "sha256": "EBAB4719834E3B91D019AAB228D16F06FFC3DFD9294865D21964FE0D486F8226"
+    },
+    {
+      "path": "work/sdd/rerun_viewer/review-package.md",
+      "bytes": 1408,
+      "sha256": "31D22D7D55E22448EE1760ED98671D1BAC938F6F56855816739207FCED9A8959"
+    },
+    {
+      "path": "work/sdd/rerun_viewer/task-brief.md",
+      "bytes": 8095,
+      "sha256": "2FA6F523775975A317C9B16DE52593297258D815FF9BD5533ED6393BB5207AAF"
+    },
+    {
+      "path": "work/sdd/rerun_viewer/task-report.md",
+      "bytes": 17022,
+      "sha256": "1BFFEF5A80A6915F90AE2A3EC46D1FCB38A70BCB9FBA1FAB902A8509DA954332"
+    },
+    {
+      "path": "work/sdd/rerun_viewer/task-review.md",
+      "bytes": 18824,
+      "sha256": "8A31E26884D547B917FE0A5D4AC2EBB2BEF51B38EAA0BF2D65CEC2BB9ED533BE"
+    },
+    {
+      "path": "work/sdd/viewer_metadata_fix/review-package.md",
+      "bytes": 726,
+      "sha256": "0DF7F21FA6E5D07A1F824FAC890A3D8E98B2A968537F59E74E1F8F41785514AB"
+    },
+    {
+      "path": "work/sdd/viewer_metadata_fix/task-brief.md",
+      "bytes": 1610,
+      "sha256": "9CA1C0D0E685C893CAC3AAE5D4E982FF5FDF4A6EFCB34FB533B86DC9E857DC6B"
+    },
+    {
+      "path": "work/sdd/viewer_metadata_fix/task-report.md",
+      "bytes": 2730,
+      "sha256": "7A8CF78A515E7401BCCA10FEE9ADC5087E0D3676ACC595F9A608D151CFA1C33D"
+    },
+    {
+      "path": "work/sdd/viewer_metadata_fix/task-review.md",
+      "bytes": 5469,
+      "sha256": "B481307FCC7F521A3847DEAABB18FC1ADCE5F4AB8368ACF94F5B7C7E95096C75"
+    },
+    {
+      "path": "work/test_mid360_background.py",
+      "bytes": 5730,
+      "sha256": "5BD519E6ADFDADBB4BDA5393CFD310A50BE9D320F0E4199189EA5C1144E41451"
+    },
+    {
+      "path": "work/test_mid360_foreground.py",
+      "bytes": 9407,
+      "sha256": "286BC4C2753D4AB65C796742369F268BE2690317E63F599DCA78601B42D9D378"
+    },
+    {
+      "path": "work/test_mid360_matplotlib_viewer.py",
+      "bytes": 3458,
+      "sha256": "CDF2F810F18DEB48D57D7F7C9FA53B280CCF3F6E8B3E63EAD27782D571ED0F1F"
+    },
+    {
+      "path": "work/test_mid360_rerun_pipeline.py",
+      "bytes": 8149,
+      "sha256": "561817B4AC83E5EEAFF6E962A3C6DF9213E3A48C3460ACDBC5A71CBFF2858718"
+    },
+    {
+      "path": "work/test_mid360_rerun_viewer.py",
+      "bytes": 14803,
+      "sha256": "1BD857B0E93E96D148F7B1B97CC31EDB0A4139F444563513B5859FF42A940976"
+    },
+    {
+      "path": "work/test_paramiko_interactive_login.py",
+      "bytes": 1990,
+      "sha256": "D01E48A48AC2C5F02A013CBAA29196DA808F737B36D9CCBE7AFA6C2A8186DC49"
+    },
+    {
+      "path": "work/test_ros1_background_capture.py",
+      "bytes": 4427,
+      "sha256": "DD52875822CDF25E218A4C43F3E13E521601927D08B1ED1FA481A11AD595A2C3"
+    },
+    {
+      "path": "work/test_ros1_pointcloud_decode.py",
+      "bytes": 3593,
+      "sha256": "35B70993128ECA3DDA6BED6CBCB022101C23EFCA55B47007F58D6934CEA64C1C"
+    },
+    {
+      "path": "work/tools/rerun-0.36.3/README.txt",
+      "bytes": 426,
+      "sha256": "CF5F8C517261A20E6F32BDDA0ADE1576C5C98F977AB8A1A0F81F3EC1E9AB556A"
+    },
+    {
+      "path": "work/tools/rerun-0.36.3/rerun.exe",
+      "bytes": 203755008,
+      "sha256": "5AC9FA4131C37F738DE3F7D292CF47E33E70A251C4B351866FFB59B2188812E2"
+    }
+  ]
+}

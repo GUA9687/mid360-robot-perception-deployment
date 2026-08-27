@@ -1,0 +1,73 @@
+# Livox Mid-360 外部监控研发项目
+
+本目录是项目唯一正式根目录：
+
+```text
+C:\CODE\mid360雷达
+```
+
+当前阶段使用一台固定安装的 Livox Mid-360，对围栏训练区中的单台机器人进行外部观察。现有程序只订阅 ROS 1 点云，不发布控制消息、不调用机器人运动服务，也不修改已经工作的 Livox 驱动。
+
+## 从这里开始
+
+1. 查看 [PROJECT_STATUS.md](PROJECT_STATUS.md)，了解已经完成的工作和已知限制。
+2. 查看 [task_plan.md](task_plan.md)，只执行其中的 `Next Step`。
+3. 技术结论和注意点写入 [findings.md](findings.md)。
+4. 每次实验和验证追加到 [progress.md](progress.md)。
+
+## 目录
+
+```text
+docs/       设计、实施计划和迁移前历史
+work/       Python 源码、测试、requirements、项目工具
+outputs/    点云、模型、RRD、截图、manifest 和操作说明
+```
+
+大型 NPZ、RRD、PNG、Rerun EXE 和 Python venv 保存在本机项目目录，但不进入普通 Git。它们由 `outputs/pointcloud/*manifest.json` 和 `docs/history/pre-migration-file-manifest.json` 中的大小、相对路径和 SHA-256 管理。
+
+## Python 环境
+
+```powershell
+cd "C:\CODE\mid360雷达"
+python -m venv work\.venv-rerun
+work\.venv-rerun\Scripts\python.exe -m pip install -r work\rerun_requirements.txt
+```
+
+当前锁定的 Rerun SDK 为 0.36.3。
+
+## 启动实时原生 Viewer
+
+```powershell
+cd "C:\CODE\mid360雷达"
+work\.venv-rerun\Scripts\python.exe `
+  work\mid360_rerun_viewer.py `
+  --mode native `
+  --master-uri http://192.168.61.20:11311/ `
+  --publisher-node /livox_lidar_publisher2 `
+  --topic /livox/lidar
+```
+
+Rerun CLI 由程序作为受控子进程启动，并固定绑定 `127.0.0.1:9876`。不要把它改成 `0.0.0.0`。
+
+## 打开完整离线回放
+
+```powershell
+work\tools\rerun-0.36.3\rerun.exe `
+  outputs\pointcloud\mid360_rerun_robot_moved_100frames.rrd `
+  --bind 127.0.0.1 --memory-limit 2GB
+```
+
+## 测试
+
+```powershell
+python -m unittest discover -s work -p "test_*.py" -v
+work\.venv-rerun\Scripts\python.exe -m unittest `
+  work/test_mid360_rerun_pipeline.py `
+  work/test_mid360_rerun_viewer.py -v
+```
+
+## 数据和隐私
+
+- 不在 Markdown、Git 或脚本中记录 SSH 密码、令牌或私钥。
+- Rerun 匿名统计是用户级偏好，本项目不会自动修改。状态和关闭命令见 [outputs/Mid360_Rerun_使用说明.md](outputs/Mid360_Rerun_使用说明.md)。
+- 旧 Codex 工作目录是迁移备份，不再作为项目运行入口；清理它必须由用户另行明确授权。

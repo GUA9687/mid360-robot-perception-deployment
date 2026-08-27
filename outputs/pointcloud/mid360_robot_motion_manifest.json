@@ -1,0 +1,57 @@
+{
+  "created_at_local": "2026-08-27T18:56:00+08:00",
+  "source_frame": "livox_frame",
+  "world_frame": "mid360_ground",
+  "moved_capture": {
+    "raw_sequence": "mid360_robot_moved_10s_frames.npz",
+    "frames": 100,
+    "points": 1999968,
+    "observed_rate_hz": 10.007028370669888,
+    "bytes": 27775020,
+    "sha256": "703772C6EB2145D31519F65F042ACA5CA39C6D76F4C85364AEFB9E2568CF541B",
+    "strict_model": {
+      "path": "mid360_robot_moved_persistence_5cm_p70.npz",
+      "voxels": 3401,
+      "bytes": 12379,
+      "sha256": "F0F9346F690814FC47146E3D7EF12B98C8F97B788CFD9AA24230A255BEF07F0D"
+    },
+    "recommended_model": {
+      "path": "mid360_robot_moved_persistence_10cm_p50.npz",
+      "voxels": 5861,
+      "bytes": 20762,
+      "sha256": "0D9CAE8D5B6C242F11F8649CCCA3156A2569035BBC9096761980B3F5C99529CE"
+    }
+  },
+  "ground_transform": {
+    "path": "mid360_ground_frame_transform.json",
+    "bytes": 1794,
+    "sha256": "0822F7919219CF7E7AFAD751D116925690BA445B3BF8653DD392ABB0B96861B2",
+    "sensor_height_m": 1.7906501598824038,
+    "plane_inliers": 2153,
+    "plane_residual_p90_m": 0.04767128310703517
+  },
+  "motion_confirmation": {
+    "before_center_xyz_m": [-2.8409, -1.3710, 0.9614],
+    "after_center_xyz_m": [-1.4341, -1.5858, 0.8249],
+    "displacement_xyz_m": [1.4068, -0.2147, -0.1365],
+    "planar_displacement_m": 1.4231,
+    "before_extent_xyz_m": [0.2183, 0.5682, 1.2751],
+    "after_extent_xyz_m": [0.4017, 0.6460, 1.2592],
+    "confirmation_json": {
+      "path": "mid360_robot_motion_confirmation_world.json",
+      "bytes": 1105,
+      "sha256": "888C1EE94E0A149C2E03E0B4C7DCD000BC7B311548C00C3B41AEE1DD93A8FE42"
+    },
+    "candidate_points": {
+      "path": "mid360_robot_motion_candidates_world.npz",
+      "bytes": 2105,
+      "sha256": "2B3FF1F08DE96DA9D9443CD6AD4A6CE2D141742DCB7F56FDD38DAA25694C028A"
+    },
+    "preview": {
+      "path": "mid360_robot_motion_candidates_world_preview.png",
+      "bytes": 367324,
+      "sha256": "612738D9E8190D1666E24C8757596F8A599FB534DF0E05010B48CFE646D3F419"
+    }
+  },
+  "interpretation": "A similarly sized persistent cluster moved by about 1.42 m while the dominant static residual cluster stayed fixed, confirming the moving cluster is the robot."
+}

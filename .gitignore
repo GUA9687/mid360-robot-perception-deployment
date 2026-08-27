@@ -1,0 +1,33 @@
+# Python runtime and caches
+work/.venv-rerun/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+
+# Bundled/runtime binaries
+work/tools/**/rerun.exe
+*.exe
+
+# Large Mid-360 artifacts kept locally and indexed by manifests
+outputs/pointcloud/*.npz
+outputs/pointcloud/*.rrd
+outputs/pointcloud/*.png
+work/*.npz
+
+# Local logs, temporary files, and secrets
+*.log
+*.tmp
+*.bak
+.env
+.env.*
+!.env.example
+*secret*
+*token*
+*password*
+
+# Editor and OS files
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

@@ -1,0 +1,57 @@
+{
+  "captured_at_local": "2026-08-27T17:30:00+08:00",
+  "scene_label": "2026-08-27 current empty-scene development baseline",
+  "sensor_frame": "livox_frame",
+  "topic": "/livox/lidar",
+  "capture": {
+    "frames": 300,
+    "observed_rate_hz": 10.00037084987575,
+    "total_points": 5999904,
+    "valid_points_after_finite_and_5cm_range_filter": 5414538,
+    "fields": ["x", "y", "z", "intensity", "tag", "line", "timestamp"],
+    "point_step_bytes": 26,
+    "raw_sequence_uncompressed_bytes": 155997504,
+    "estimated_peak_working_bytes": 467992512
+  },
+  "files": {
+    "single_frame": {
+      "path": "mid360_empty_scene.npz",
+      "bytes": 278302,
+      "sha256": "5437098EC6742B12C193BE0A669C42D33A54DDB6BAAA5F043BA5B6DCE2CD56EE"
+    },
+    "raw_300_frame_sequence": {
+      "path": "mid360_empty_30s_frames.npz",
+      "bytes": 83240416,
+      "sha256": "8B86A60AB8E27179736D45314E3218678FFEFB906986812323B0616E3A55D511"
+    },
+    "strict_background": {
+      "path": "mid360_empty_background_5cm.npz",
+      "voxel_size_m": 0.05,
+      "min_presence_ratio": 0.7,
+      "threshold_frames": 210,
+      "kept_voxels": 3248,
+      "bytes": 12861,
+      "sha256": "491215DF129795ECB9EE44D566D4AA4B10BB05A2653FF071FA146D8B5538F21D"
+    },
+    "recommended_development_background": {
+      "path": "mid360_empty_background_10cm_p50.npz",
+      "voxel_size_m": 0.1,
+      "min_presence_ratio": 0.5,
+      "threshold_frames": 150,
+      "kept_voxels": 5838,
+      "bytes": 22495,
+      "sha256": "D0E98BDCDC265BC14B7ADB48B8702173F5001E0DE044CDF169021FCEB28DFB76"
+    },
+    "recommended_preview": {
+      "path": "mid360_empty_background_10cm_p50_preview.png",
+      "bytes": 493439,
+      "sha256": "07D452AF711207C70DDAC9C9D6CAC4AF6B55F51D69097BFD7C3175C767BA768E"
+    }
+  },
+  "notes": [
+    "This is a development baseline, not a permanent map.",
+    "Movable barriers, carts, boxes and people may change between captures.",
+    "The recommended model is intentionally broader than the strict 5 cm model because Mid-360 uses non-repetitive scanning.",
+    "Ground alignment and fenced-area ROI cropping are not applied yet."
+  ]
+}

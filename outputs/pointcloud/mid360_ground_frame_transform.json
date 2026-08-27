@@ -1,0 +1,40 @@
+{
+  "name": "mid360_ground_frame_v1",
+  "created_at_local": "2026-08-27T19:00:00+08:00",
+  "source_background": "mid360_empty_background_10cm_p50.npz",
+  "source_frame": "livox_frame",
+  "target_frame": "mid360_ground",
+  "method": "deterministic RANSAC candidate search followed by SVD refinement; floor selected using the photographed mounting height and the paired ceiling-plane check",
+  "plane_in_lidar": {
+    "equation": "normal dot point + d = 0",
+    "normal": [-0.9808170828061723, 0.014867336411107795, 0.1943625796896849],
+    "d": 1.7906501598824038,
+    "inlier_threshold_m": 0.08,
+    "inliers": 2153,
+    "absolute_residual_m": {
+      "p50": 0.02495308260761253,
+      "p90": 0.04767128310703517,
+      "p99": 0.05893828592361964,
+      "max": 0.07963524464797356
+    }
+  },
+  "ground_origin_in_lidar": [1.7563002661422653, -0.026622198321575658, -0.34803538439649073],
+  "rotation_world_from_lidar_rows": [
+    [0.014583749396069889, 0.9998894750461368, -0.002889973272139862],
+    [-0.19438406397938798, 0.0, -0.9809254995517536],
+    [-0.9808170828061723, 0.014867336411107795, 0.1943625796896849]
+  ],
+  "translation_convention": "world = R * (lidar - ground_origin_in_lidar)",
+  "sensor_origin_in_world": [0.0, 0.0, 1.7906501598824038],
+  "checks": {
+    "rotation_determinant": 1.0,
+    "orthogonality_max_error": 1.1102230246251565e-16,
+    "world_z_is_up_from_ground_toward_sensor": true,
+    "world_x_hint": "projection of lidar +Y onto the fitted ground plane"
+  },
+  "limitations": [
+    "This is an initial development calibration derived from the current empty-scene point cloud, not a surveyed external calibration.",
+    "World yaw is defined by projected lidar +Y, not by a measured room axis.",
+    "Recompute this transform if the lidar bracket moves."
+  ]
+}

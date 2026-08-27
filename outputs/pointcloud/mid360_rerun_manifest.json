@@ -1,0 +1,81 @@
+{
+  "created_at_local": "2026-08-27T21:20:02+08:00",
+  "rerun_version": "0.36.3",
+  "sdk_environment": "work/.venv-rerun",
+  "viewer_binary": {
+    "path": "work/tools/rerun-0.36.3/rerun.exe",
+    "bytes": 203755008,
+    "sha256": "5AC9FA4131C37F738DE3F7D292CF47E33E70A251C4B351866FFB59B2188812E2"
+  },
+  "layers": [
+    "world/background",
+    "world/lidar/raw_100ms",
+    "world/lidar/dense_500ms",
+    "world/lidar/foreground",
+    "world/motion/displacement",
+    "world/motion/before_after_boxes",
+    "diagnostics/input_points",
+    "diagnostics/raw_points",
+    "diagnostics/dense_points",
+    "diagnostics/foreground_points",
+    "diagnostics/processing_ms"
+  ],
+  "offline_rrd": {
+    "path": "mid360_rerun_robot_moved_100frames.rrd",
+    "frames": 100,
+    "bytes": 51510871,
+    "sha256": "80DDF790956F1B2C5C8159995E63E36D9875A84D75BCE39D96A5658B7285BE65",
+    "rerun_verify": "passed",
+    "entity_paths": 13,
+    "chunks": 116,
+    "timelines_sorted": true
+  },
+  "offline_smoke_rrd": {
+    "path": "mid360_rerun_smoke_5frames.rrd",
+    "frames": 5,
+    "bytes": 1647005,
+    "sha256": "96DE1AFE7B29E3A64348307B4DE1ABC7703A02C6586D132F6BB8D7773DB10216"
+  },
+  "live_smoke_rrd": {
+    "path": "mid360_rerun_live_smoke_20frames.rrd",
+    "frames": 20,
+    "observed_rate_hz": 10.027206449831601,
+    "raw_final_points": 18041,
+    "dense_final_points": 90380,
+    "foreground_final_points": 3337,
+    "bytes": 9322720,
+    "sha256": "F418F5A190E6985534F0EE7E75E9CDA236BB7C4CAAE580E6016BC2EF9343502A",
+    "rerun_verify": "passed"
+  },
+  "continuous_native_check": {
+    "bounded_verification_frames": 150,
+    "observed_rate_hz": 10.001241295002506,
+    "raw_final_points": 18024,
+    "dense_final_points": 90481,
+    "foreground_final_points": 3459,
+    "listener_address": "127.0.0.1",
+    "grpc_port": 9876,
+    "shutdown_flush_errors": 0,
+    "bounded_run_left_listener": false,
+    "bounded_run_left_child_process": false,
+    "visual_layers_present": true,
+    "current_live_mode_started": true
+  },
+  "screenshot": {
+    "path": "mid360_rerun_viewer_screenshot_clean.png",
+    "bytes": 1528202,
+    "sha256": "2BA1DEAC71F66D54E40E0E58F69F053927F23FA325B213CD9AF793EC44AC1020"
+  },
+  "tests": {
+    "system_python_full_suite": "58/58 passed",
+    "rerun_targeted_venv": "24/24 passed",
+    "py_compile_system_and_venv": "passed",
+    "actual_rerun_cli_argument_compatibility": "passed",
+    "offline_100_frame_rrd_verify": "passed",
+    "review": "spec compliant and code quality approved after fix round 5"
+  },
+  "privacy": {
+    "rerun_analytics_currently_enabled": true,
+    "project_changed_analytics_setting": false
+  }
+}
