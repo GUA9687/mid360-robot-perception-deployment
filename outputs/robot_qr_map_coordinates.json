@@ -1,0 +1,117 @@
+{
+  "schema": "t4b-qr-map-readonly-audit-v1",
+  "audited_at_local": "2026-08-28T16:14:10+08:00",
+  "audit_boundary": "read-only SSH, file/config/source/log/ROS graph inspection; no publish, service call, navigation, control, restart, or remote write",
+  "robot": {
+    "ssh_address": "192.168.2.123",
+    "hostname": "cstipc",
+    "machine_id": "93f5ae602561414595032eeaf1e03620",
+    "os": "Ubuntu 22.04.5 LTS",
+    "architecture": "aarch64",
+    "kernel": "5.10.160",
+    "board": "LubanCat-RK3588",
+    "ssh_host_key_type": "ssh-ed25519",
+    "ssh_host_key_fingerprint": "SHA256:ssQYPqPTWUXQJIzZ+YZDukunDIy1K2PMg+P/I0N9F9E"
+  },
+  "runtime_node": {
+    "name": "/agv_code_reader_node",
+    "executable": "/opt/tetraelc/applet/TRobot_BASE/core_ros2/install/agv_code_reader/lib/agv_code_reader/agv_code_reader_node",
+    "agv_code_file": "/opt/tetraelc/applet/robot_base/TRobot_BASE/core/config/agvcode.csv",
+    "agv_code_file_sha256": "2c31b4bb964a9569e6a4983dcdf1c6087e7aa720de4a0917248c47c46cac0d18",
+    "protocol_type": 1,
+    "reader_ip": "192.168.61.33",
+    "reader_port": 3000,
+    "charge_tag_id": "12345678",
+    "camera_to_base_offset": {
+      "x_m": 0.0,
+      "y_m": -0.195,
+      "theta_rad": -1.5708
+    },
+    "publishers": [
+      "/agv/result",
+      "/agv/charge"
+    ],
+    "agv_result_type": "common_msgs/msg/AgvCodeResult",
+    "agv_result_fields": [
+      "header",
+      "agv_code_id",
+      "x",
+      "y",
+      "yaw",
+      "is_detected"
+    ],
+    "known_subscribers_to_agv_result": [
+      "/ekf_2d_node",
+      "/t4b_hmi"
+    ]
+  },
+  "coordinate_semantics": {
+    "frame_recommendation": "reuse this QR world frame as training_map",
+    "units": {
+      "x_y": "metres",
+      "yaw": "radians"
+    },
+    "source_formula": "T_world_base = T_world_qr * T_qr_camera_observation * T_camera_base",
+    "source_files": [
+      "/opt/tetraelc/applet/TRobot_BASE/core_ros2/src/agv_code_reader/src/AgvCodeResult.cpp",
+      "/opt/tetraelc/applet/TRobot_BASE/core_ros2/src/agv_code_reader/src/agv_code_reader_logic.cpp"
+    ],
+    "origin_qr_code_id": "00000013",
+    "positive_y_reference_qr_code_id": "00000021",
+    "negative_y_reference_qr_code_ids": [
+      "00000012",
+      "00000011"
+    ],
+    "negative_x_reference_qr_code_ids": [
+      "00000014",
+      "00000017",
+      "00000018"
+    ]
+  },
+  "qr_codes": [
+    {"code_id": "00000013", "x_m": 0.0, "y_m": 0.0, "yaw_rad": 0.0},
+    {"code_id": "00000012", "x_m": 0.0, "y_m": -1.0, "yaw_rad": 0.0},
+    {"code_id": "00000011", "x_m": 0.0, "y_m": -2.0, "yaw_rad": 0.0},
+    {"code_id": "00000014", "x_m": -1.0, "y_m": -2.0, "yaw_rad": 0.0},
+    {"code_id": "00000017", "x_m": -2.0, "y_m": -2.0, "yaw_rad": 0.0},
+    {"code_id": "00000018", "x_m": -2.0, "y_m": -1.0, "yaw_rad": 0.0},
+    {"code_id": "00000021", "x_m": 0.0, "y_m": 1.0, "yaw_rad": 0.0}
+  ],
+  "navigation_graph": {
+    "map_node_runtime_map_path": "/opt/tetraelc/resource/map",
+    "map_node_runtime_map_name": "b66be34aa21c9a3858b551a2c35bab10",
+    "default_mapinfo_file": "/opt/tetraelc/resource/map/default_mapinfo/d72361222a7a8011514fd701b386ec32.mapinfo",
+    "default_mapinfo_sha256": "b01d281c2130b497ec8bb14a04d661238f4b134736de630ce6e2a4bed8c587c7",
+    "default_mapinfo_resolution_m": 0.05,
+    "default_mapinfo_bounds": {
+      "min_xy_m": [-2.0, -2.0],
+      "max_xy_m": [0.0, 1.37]
+    },
+    "location_marks": [
+      {"name": "LM0", "x_m": 0.0, "y_m": 1.37, "dir_rad": -1.571},
+      {"name": "LM1", "x_m": 0.0, "y_m": 1.0, "dir_rad": -1.571},
+      {"name": "LM2", "x_m": 0.0, "y_m": -2.0, "dir_rad": -1.571},
+      {"name": "LM3", "x_m": -2.0, "y_m": -2.0, "dir_rad": 1.571},
+      {"name": "LM4", "x_m": -2.0, "y_m": -1.0, "dir_rad": 1.571}
+    ],
+    "directed_edges": [
+      ["LM0", "LM1"], ["LM1", "LM0"],
+      ["LM1", "LM2"], ["LM2", "LM1"],
+      ["LM2", "LM3"], ["LM3", "LM2"],
+      ["LM3", "LM4"], ["LM4", "LM3"]
+    ],
+    "caveat": "runtime map_name does not match the only default_mapinfo filename on disk; treat map_name as an active business/map ID and the default_mapinfo file as corroborating coordinate evidence, not as proven filename equality"
+  },
+  "runtime_evidence": {
+    "startup_log_loaded_all_qr_rows": true,
+    "startup_log_failed_to_open_csv": false,
+    "agv_result_echo_within_6_s": false,
+    "location_echo_within_6_s": false,
+    "interpretation": "coordinate definitions and runtime loading are confirmed, but no fresh QR detection/global location message was observed during the bounded read-only sample"
+  },
+  "recommended_alignment_references": [
+    {"role": "origin", "code_id": "00000013", "training_map_xy_m": [0.0, 0.0]},
+    {"role": "positive_y_axis", "code_id": "00000021", "training_map_xy_m": [0.0, 1.0]},
+    {"role": "non_collinear_check", "code_id": "00000017", "training_map_xy_m": [-2.0, -2.0]}
+  ]
+}

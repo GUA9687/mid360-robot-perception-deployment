@@ -96,3 +96,12 @@
 - 合并后的 `main` 重新验证：全套 84/84、Rerun 定向 50/50、双环境编译、正式运动 RRD 和 overall motion acceptance 均通过。
 - 删除已合并的本地功能分支 `feature/robot-tracking-motion-compensation`；当前只保留 `main`。
 - 下一阶段切换为训练场坐标对齐和虚拟围栏，仍只读监控、不发送机器人动作。
+- 用户授权只读登录机器人 `192.168.2.123` 检查二维码地图坐标。当前网络和 SSH/22 可达，Paramiko 无认证握手的 ED25519 指纹与既有记录一致。
+- Windows `ssh-keyscan` 因 KEX 兼容提示未返回 key；未重复同一失败方式，改用 Paramiko 握手完成主机身份验证。下一步通过本机遮罩输入建立 root SSH 会话。
+- 用户在本机遮罩框完成认证；登录身份为 `cstipc`、machine-id 与既有记录一致。全程只读，未启动/停止服务、未发布、未调用服务、未写远端文件。
+- 定位活动 `agv_code_reader_node`、`map_node` 和二维码 CSV；ROS 参数、配置文件、源码和启动日志四类证据相互一致。
+- 确认二维码原点 `00000013=(0,0)`，共 7 个固定坐标；默认地图 JSON 的 5 个 LocationMark 与二维码坐标吻合。
+- 有界读取 `/agv/result` 和 `/location` 未收到新消息；记录为“当前无 fresh sample”，不影响静态坐标合同结论。
+- SSH 远端 shell已 `exit`；本地 helper 因 stdin 读取未自然退出，使用 Ctrl+C 结束本地 helper，确认无遗留登录进程，远端已先注销。
+- 保存本地证据报告 `outputs/robot_qr_map_coordinates.json`；下一步选择 QR13、QR21、QR17 三个非共线参考点做雷达/二维码坐标配准。
+- 更新 PROJECT_STATUS/Todo 的首个组合补丁因上下文匹配失败，重新读取当前文件后拆分为精确小补丁完成；没有产生部分写入。

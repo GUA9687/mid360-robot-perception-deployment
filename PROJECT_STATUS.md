@@ -20,6 +20,7 @@
 - 实现只针对已关联机器人点的 500 ms 平移补偿层，原始全场点云保持不变。
 - 两段静止 100 帧序列均达到 99% 跟踪覆盖率；换位前中心跨度改善约 40.67%，换位后改善约 48.68%。
 - 生成两个带 28 个实体路径的跟踪 RRD，并通过完整性和离线视觉检查。
+- 只读核验机器人二维码地图：活动 `agv_code_reader_node` 加载 7 个世界坐标，原点为 `00000013=(0,0)`；配置、ROS 参数、源码和启动日志一致。
 
 ## 当前基线
 
@@ -40,7 +41,7 @@
 
 ## 当前唯一下一步
 
-将 `mid360_ground` 的 XY 与二维码/训练场坐标对齐，并建立训练区虚拟围栏。逐帧跟踪和运动补偿已经本地合并到 `main`。
+让机器人分别静止在 QR13 `(0,0)`、QR21 `(0,1)`、QR17 `(-2,-2)`，同步采集 Mid-360 机器人中心，求解 `mid360_ground → training_map` 二维刚体变换。
 
 完成标准：
 
@@ -54,7 +55,7 @@
 ## 已知限制和注意点
 
 - 当前前景仍含围栏、墙面和非重复扫描残留；显式位置门控用于防止跳到远处残留簇。
-- 机器人平移补偿代码和合成测试已完成，但现有两段数据都是静止记录，仍需真实连续运动数据证明拖影改善。
+- 机器人平移补偿已完成 300 帧连续运动验收；默认 0.5 s 低延迟层改善较小，1.0～1.5 s 对低速运动更明显。
 - 2026-08-28 的 50 帧实时 smoke 在旧种子附近没有找到机器人，状态保持 UNINITIALIZED；说明机器人当前不在该已确认位置或当前场景已变化，不能自动猜测新身份。
 - 世界 Z 已与地面对齐，但 X/Y 尚未与二维码地图航向对齐。
 - 同型多机器人遮挡后的 ID 保持不属于当前阶段。
@@ -74,4 +75,5 @@
 - `outputs/pointcloud/mid360_robot_continuous_motion_retake_30s_frames.npz`
 - `outputs/pointcloud/mid360_robot_continuous_motion_retake_30s_tracking.rrd`
 - `outputs/pointcloud/mid360_robot_motion_compensation_metrics.json`
+- `outputs/robot_qr_map_coordinates.json`
 - `outputs/Mid360_Rerun_使用说明.md`
