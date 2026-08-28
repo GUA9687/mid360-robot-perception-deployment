@@ -80,6 +80,8 @@ python work\mid360_robot_tracking_eval.py
 
 指标写入 `outputs\pointcloud\mid360_robot_tracking_static_metrics.json`。
 
+正式连续运动验收见 `outputs\pointcloud\mid360_robot_motion_compensation_metrics.json`。默认 500 ms 保持较低延迟；对低速机器人，同一录制在 1.0～1.5 s 诊断窗口会显示更明显的拖影收紧。当前补偿只处理平移，不处理偏航旋转。
+
 ## 测试
 
 ```powershell

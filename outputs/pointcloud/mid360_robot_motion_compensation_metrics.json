@@ -1,0 +1,80 @@
+{
+  "schema": "mid360-motion-compensation-evaluation-v1",
+  "created_at_local": "2026-08-28T12:00:00+08:00",
+  "source": {
+    "path": "mid360_robot_continuous_motion_retake_30s_frames.npz",
+    "frames": 300,
+    "duration_s": 29.90010650001932,
+    "points": 6000000,
+    "observed_rate_hz": 9.99996438139131,
+    "bytes": 83443614,
+    "sha256": "C71609C448F745EC09D51FFBAB021FA5419A6B1740721ADAC43630B99767DE42"
+  },
+  "tracking": {
+    "initial_xy_m": [-2.766, -1.4057],
+    "tracking_frames": 299,
+    "tracking_coverage": 0.9966666666666667,
+    "coasting_frames": 0,
+    "lost_frames": 0,
+    "planar_trajectory_span_m": 2.47740431405069,
+    "max_planar_jump_m": 0.1074534540213753,
+    "compensated_center_error_p95_m": 0.01865745240463695
+  },
+  "window_comparisons": {
+    "0.5_s": {
+      "evaluated_windows": 291,
+      "window_motion_median": 0.0492277024621527,
+      "uncompensated_span_median_m": 0.3450703065215942,
+      "compensated_span_median_m": 0.3455105156037914,
+      "improvement_ratio_median": 0.013507724271292099,
+      "improvement_ratio_mean": 0.02027252567318637,
+      "positive_improvement_fraction": 0.7869415807560137,
+      "improvement_p90": 0.05704981549576127
+    },
+    "1.0_s": {
+      "evaluated_windows": 294,
+      "window_motion_median": 0.09748050703687339,
+      "uncompensated_span_median_m": 0.3088339123722887,
+      "compensated_span_median_m": 0.2940746357429639,
+      "improvement_ratio_median": 0.05014701002534677,
+      "improvement_ratio_mean": 0.06409243273622367,
+      "positive_improvement_fraction": 0.9013605442176871,
+      "improvement_p90": 0.1359111200580287
+    },
+    "1.5_s": {
+      "evaluated_windows": 296,
+      "window_motion_median": 0.1461118376841969,
+      "uncompensated_span_median_m": 0.3181777414880191,
+      "compensated_span_median_m": 0.2852738658304843,
+      "improvement_ratio_median": 0.10592163666819016,
+      "improvement_ratio_mean": 0.11258794478643336,
+      "positive_improvement_fraction": 0.9527027027027027,
+      "improvement_p90": 0.21881146240267363
+    }
+  },
+  "acceptance_thresholds": {
+    "tracking_coverage_min": 0.95,
+    "lost_frames_max": 0,
+    "planar_trajectory_span_min_m": 1.5,
+    "compensated_center_error_p95_max_m": 0.05,
+    "default_0.5_s_improvement_median_min": 0.0,
+    "default_0.5_s_positive_fraction_min": 0.75,
+    "diagnostic_1.5_s_improvement_median_min": 0.1
+  },
+  "acceptance": {
+    "tracking_coverage_pass": true,
+    "lost_frames_pass": true,
+    "trajectory_span_pass": true,
+    "compensated_center_error_pass": true,
+    "default_0.5_s_measurable_improvement_pass": true,
+    "default_0.5_s_positive_fraction_pass": true,
+    "diagnostic_1.5_s_clear_improvement_pass": true,
+    "overall_motion_acceptance": true
+  },
+  "interpretation": {
+    "capture_quality": "accepted; no third capture required",
+    "default_window": "0.5 s keeps latency low but the robot moves only about 4.9 cm per window, so the median visual tightening is modest",
+    "window_sensitivity": "the same recording reaches about 5.0% median improvement at 1.0 s and 10.6% at 1.5 s, confirming the translation compensation direction",
+    "limitation": "translation only; robot yaw rotation is not compensated"
+  }
+}

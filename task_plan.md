@@ -6,11 +6,11 @@
 
 ## Next Step
 
-等待用户将机器人放回上一次换位后的已确认起点并确认场地可低速移动；先做短静止确认，再采集约 10 秒连续运动序列。
+静止和连续运动验收均已完成；下一步决定是否将 `feature/robot-tracking-motion-compensation` 合并到 `main`。
 
 ## Current Phase
 
-Phase 6：静止跟踪已验收，停在连续运动数据的物理动作门。
+Phase 6：逐帧机器人跟踪与运动补偿已完成静止和连续运动验收。
 
 ## Phases
 
@@ -74,9 +74,9 @@ Phase 6：静止跟踪已验收，停在连续运动数据的物理动作门。
 - [x] 编写可执行实施计划。
 - [x] 按 TDD 实现候选、跟踪、Rerun 图层和补偿窗口。
 - [x] 用两段静止序列完成离线验收：两段覆盖率均 99%，overall acceptance=true。
-- [ ] 在用户现场确认后采集运动序列并完成补偿验收。
+- [x] 在用户现场确认后采集两段运动序列；正式 30 秒序列 299/300 帧 TRACKING，运动补偿 overall acceptance=true。
 
-**Status:** in_progress
+**Status:** complete
 
 ## Decisions Made
 

@@ -104,6 +104,27 @@
     "state": "UNINITIALIZED",
     "interpretation": "robot was not confirmed near the recorded after_move seed; no distant foreground was auto-associated"
   },
+  "continuous_motion_acceptance": {
+    "metrics_path": "mid360_robot_motion_compensation_metrics.json",
+    "metrics_bytes": 3237,
+    "metrics_sha256": "4BE3FE8A36F9958A0468AA29629A940521681AAC9483DD3BC8A5930AB9D0E0CF",
+    "source_path": "mid360_robot_continuous_motion_retake_30s_frames.npz",
+    "source_bytes": 83443614,
+    "source_sha256": "C71609C448F745EC09D51FFBAB021FA5419A6B1740721ADAC43630B99767DE42",
+    "tracking_rrd_path": "mid360_robot_continuous_motion_retake_30s_tracking.rrd",
+    "tracking_rrd_bytes": 164871322,
+    "tracking_rrd_sha256": "6CCCB25333DB09A0A50B37AD35E52C9765807D5889472E03B1405EC52941BD10",
+    "frames": 300,
+    "duration_s": 29.90010650001932,
+    "observed_rate_hz": 9.99996438139131,
+    "tracking_coverage": 0.9966666666666667,
+    "planar_trajectory_span_m": 2.47740431405069,
+    "default_0_5_s_improvement_median": 0.013507724271292099,
+    "diagnostic_1_0_s_improvement_median": 0.05014701002534677,
+    "diagnostic_1_5_s_improvement_median": 0.10592163666819016,
+    "overall_acceptance": true,
+    "third_capture_required": false
+  },
   "screenshot": {
     "path": "mid360_rerun_viewer_screenshot_clean.png",
     "bytes": 1528202,

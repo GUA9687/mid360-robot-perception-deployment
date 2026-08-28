@@ -40,15 +40,15 @@
 
 ## 当前唯一下一步
 
-采集一段机器人约 10 秒低速连续移动点云，量化验证绿色补偿层相对蓝色未补偿层的拖影改善。
+决定是否将 `feature/robot-tracking-motion-compensation` 合并到 `main`。算法、静止验收和连续运动验收均已完成。
 
 完成标准：
 
-- 用户先把机器人放回上一次换位后的已确认起点，并确认场地可开始低速移动。
-- 先采集短静止片段确认当前起点仍能 TRACKING。
-- 再采集约 10 秒连续低速运动点云。
-- 沿运动方向比较补偿前后的 P95-P05 长度，并报告改善比例。
-- 当前中心与补偿点中心系统偏差不超过 5 cm，处理保持约 10 Hz。
+- 正式运动序列为 300 帧、29.90 秒、600 万点、约 10.000 Hz。
+- 299/300 帧 TRACKING，覆盖率 99.67%，无 COASTING/LOST。
+- 平面轨迹跨度约 2.48 m，补偿中心误差 P95 约 1.87 cm。
+- 默认 0.5 s 窗口改善中位数约 1.35%，78.69% 窗口为正改善。
+- 同一数据在 1.0 s/1.5 s 窗口中位改善约 5.01%/10.59%，证明低速情况下窗口长度决定可见拖影幅度。
 
 ## 已知限制和注意点
 
@@ -70,4 +70,7 @@
 - `outputs/pointcloud/mid360_robot_tracking_before_100frames.rrd`
 - `outputs/pointcloud/mid360_robot_tracking_after_100frames.rrd`
 - `outputs/pointcloud/mid360_robot_tracking_static_metrics.json`
+- `outputs/pointcloud/mid360_robot_continuous_motion_retake_30s_frames.npz`
+- `outputs/pointcloud/mid360_robot_continuous_motion_retake_30s_tracking.rrd`
+- `outputs/pointcloud/mid360_robot_motion_compensation_metrics.json`
 - `outputs/Mid360_Rerun_使用说明.md`

@@ -1,0 +1,87 @@
+{
+  "evaluated_windows": 291,
+  "window_motion_median": 0.0492277024621527,
+  "window_motion_p90": 0.061843652136704085,
+  "uncomp_span_median": 0.3450703065215942,
+  "comp_span_median": 0.3455105156037914,
+  "improvement_ratio_median": 0.013507724271292099,
+  "improvement_ratio_mean": 0.02027252567318637,
+  "improvement_ratio_p10": -0.0077205054860740585,
+  "improvement_ratio_p90": 0.05704981549576127,
+  "positive_improvement_fraction": 0.7869415807560137,
+  "windows_improvement_at_least_5pct_fraction": 0.14432989690721648,
+  "best_windows": [
+    {
+      "frame": 72,
+      "window_motion_m": 0.05529093537623908,
+      "uncomp_span_m": 0.21431526360791175,
+      "comp_span_m": 0.19313321872417855,
+      "improvement_ratio": 0.09883591363089106
+    },
+    {
+      "frame": 95,
+      "window_motion_m": 0.04885291417728257,
+      "uncomp_span_m": 0.24252991287863046,
+      "comp_span_m": 0.22188186423360845,
+      "improvement_ratio": 0.08513609063701322
+    },
+    {
+      "frame": 126,
+      "window_motion_m": 0.05087898237669976,
+      "uncomp_span_m": 0.19881768365314434,
+      "comp_span_m": 0.18194729483558758,
+      "improvement_ratio": 0.08485356286007584
+    },
+    {
+      "frame": 115,
+      "window_motion_m": 0.052861222273165705,
+      "uncomp_span_m": 0.2163429664421661,
+      "comp_span_m": 0.19861686770857112,
+      "improvement_ratio": 0.08193517462160538
+    },
+    {
+      "frame": 123,
+      "window_motion_m": 0.04684285248706944,
+      "uncomp_span_m": 0.19994499349257233,
+      "comp_span_m": 0.18444542649354578,
+      "improvement_ratio": 0.07751915528508757
+    }
+  ],
+  "worst_windows": [
+    {
+      "frame": 21,
+      "window_motion_m": 0.05599373568190475,
+      "uncomp_span_m": 0.25562418119327823,
+      "comp_span_m": 0.2621574683212513,
+      "improvement_ratio": -0.025558173320986644
+    },
+    {
+      "frame": 184,
+      "window_motion_m": 0.05171104289736962,
+      "uncomp_span_m": 0.38162652650744294,
+      "comp_span_m": 0.3910322853790852,
+      "improvement_ratio": -0.024646501797769504
+    },
+    {
+      "frame": 48,
+      "window_motion_m": 0.06472276420439979,
+      "uncomp_span_m": 0.3376926079558529,
+      "comp_span_m": 0.345202299749498,
+      "improvement_ratio": -0.02223824749704595
+    },
+    {
+      "frame": 180,
+      "window_motion_m": 0.052394081825049205,
+      "uncomp_span_m": 0.37065512578349935,
+      "comp_span_m": 0.3788085897623549,
+      "improvement_ratio": -0.02199744023941541
+    },
+    {
+      "frame": 179,
+      "window_motion_m": 0.050131691638576274,
+      "uncomp_span_m": 0.37125342338743633,
+      "comp_span_m": 0.3793603703798326,
+      "improvement_ratio": -0.02183669289410428
+    }
+  ]
+}
