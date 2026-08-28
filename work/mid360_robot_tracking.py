@@ -443,3 +443,147 @@ class RobotTracker:
             points=candidate.points_xyz,
             association_distance=distance,
         )
+
+
+class RobotPointWindow:
+    """Copy-owning, time-bounded robot measurements for translation compensation."""
+
+    def __init__(self, window_seconds):
+        self.window_seconds = _finite_float(window_seconds, "window_seconds")
+        if self.window_seconds <= 0:
+            raise ValueError("window_seconds must be positive")
+        self._frames = []
+        self._last_time = None
+
+    @staticmethod
+    def _center(center_xyz):
+        try:
+            center = np.asarray(center_xyz, dtype=np.float64)
+        except (TypeError, ValueError) as error:
+            raise ValueError("center_xyz must be numeric") from error
+        if center.shape != (3,) or not np.isfinite(center).all():
+            raise ValueError("center_xyz must be finite with shape (3,)")
+        return center
+
+    def add(self, receive_time, points_xyz, center_xyz):
+        receive_time = _finite_float(receive_time, "receive_time")
+        if self._last_time is not None and receive_time <= self._last_time:
+            raise ValueError("receive_time must be strictly increasing")
+        points = _finite_xyz(points_xyz, "points_xyz")
+        center = self._center(center_xyz)
+        self._last_time = receive_time
+        self._frames.append((receive_time, points.copy(), center.copy()))
+        self._frames = [
+            frame
+            for frame in self._frames
+            if receive_time - frame[0] <= self.window_seconds
+        ]
+
+    def compensated(self, current_center_xyz):
+        current_center = self._center(current_center_xyz)
+        if not self._frames:
+            return np.empty((0, 3), dtype=np.float64)
+        return np.concatenate(
+            [
+                points + (current_center - historical_center)
+                for _, points, historical_center in self._frames
+            ],
+            axis=0,
+        )
+
+
+@dataclass(frozen=True)
+class RobotFrameOutput:
+    """Tracking result, candidate set, and robot-only compensated cloud."""
+
+    track: RobotTrackResult
+    candidates: tuple[RobotCandidate, ...]
+    compensated_points_xyz: np.ndarray
+
+
+def process_robot_frame(foreground_xyz, receive_time, tracker, point_window, config):
+    """Generate candidates, advance tracking, and compensate valid robot points."""
+    if not isinstance(tracker, RobotTracker):
+        raise ValueError("tracker must be RobotTracker")
+    if not isinstance(point_window, RobotPointWindow):
+        raise ValueError("point_window must be RobotPointWindow")
+    if not isinstance(config, RobotTrackingConfig):
+        raise ValueError("config must be RobotTrackingConfig")
+    candidates = tuple(generate_robot_candidates(foreground_xyz, config))
+    track = tracker.step(receive_time, candidates)
+    if (
+        track.state is TrackState.TRACKING
+        and track.position_xyz is not None
+        and len(track.current_points_xyz)
+    ):
+        point_window.add(receive_time, track.current_points_xyz, track.position_xyz)
+        compensated = point_window.compensated(track.position_xyz)
+    else:
+        compensated = np.empty((0, 3), dtype=np.float64)
+    return RobotFrameOutput(
+        track=track,
+        candidates=candidates,
+        compensated_points_xyz=compensated.copy(),
+    )
+
+
+class RobotTrackingMetrics:
+    """Bounded scalar tracking metrics; never retains point clouds."""
+
+    def __init__(self):
+        self.total_frames = 0
+        self.state_counts = {state: 0 for state in TrackState}
+        self._centers = []
+        self._speeds = []
+        self._max_planar_jump = 0.0
+        self._last_center = None
+        self._compensated_points_final = 0
+
+    def update(self, output):
+        if not isinstance(output, RobotFrameOutput):
+            raise ValueError("output must be RobotFrameOutput")
+        track = output.track
+        if not isinstance(track, RobotTrackResult):
+            raise ValueError("output.track must be RobotTrackResult")
+        self.total_frames += 1
+        self.state_counts[track.state] += 1
+        self._compensated_points_final = int(len(output.compensated_points_xyz))
+        if track.state is TrackState.TRACKING and track.position_xyz is not None:
+            center = np.asarray(track.position_xyz, dtype=np.float64).copy()
+            speed = float(np.linalg.norm(track.velocity_xy))
+            self._centers.append(center)
+            self._speeds.append(speed)
+            if self._last_center is not None:
+                jump = float(np.linalg.norm(center[:2] - self._last_center[:2]))
+                self._max_planar_jump = max(self._max_planar_jump, jump)
+            self._last_center = center
+
+    def summary(self):
+        tracking_frames = self.state_counts[TrackState.TRACKING]
+        if self._centers:
+            centers = np.asarray(self._centers, dtype=np.float64)
+            spread = np.percentile(centers, 95.0, axis=0) - np.percentile(
+                centers, 5.0, axis=0
+            )
+            spread_value = spread.tolist()
+            planar_span = float(np.linalg.norm(spread[:2]))
+            speed_median = float(np.median(self._speeds))
+        else:
+            spread_value = None
+            planar_span = None
+            speed_median = None
+        return {
+            "total_frames": int(self.total_frames),
+            "tracking_frames": int(tracking_frames),
+            "tracking_coverage": (
+                float(tracking_frames / self.total_frames) if self.total_frames else 0.0
+            ),
+            "state_counts": {
+                state.name: int(self.state_counts[state]) for state in TrackState
+            },
+            "center_p95_minus_p05_xyz_m": spread_value,
+            "planar_center_span_m": planar_span,
+            "speed_median_mps": speed_median,
+            "max_planar_jump_m": float(self._max_planar_jump),
+            "compensated_points_final": int(self._compensated_points_final),
+        }

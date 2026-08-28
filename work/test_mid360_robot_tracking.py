@@ -16,6 +16,10 @@ if tracking is None:
     RobotTracker = None
     RobotTrackResult = None
     TrackState = None
+    RobotPointWindow = None
+    RobotTrackingMetrics = None
+    RobotFrameOutput = None
+    process_robot_frame = None
 else:
     RobotCandidate = tracking.RobotCandidate
     RobotTrackingConfig = tracking.RobotTrackingConfig
@@ -23,6 +27,10 @@ else:
     RobotTracker = getattr(tracking, "RobotTracker", None)
     RobotTrackResult = getattr(tracking, "RobotTrackResult", None)
     TrackState = getattr(tracking, "TrackState", None)
+    RobotPointWindow = getattr(tracking, "RobotPointWindow", None)
+    RobotTrackingMetrics = getattr(tracking, "RobotTrackingMetrics", None)
+    RobotFrameOutput = getattr(tracking, "RobotFrameOutput", None)
+    process_robot_frame = getattr(tracking, "process_robot_frame", None)
 
 
 class RobotCandidateTests(unittest.TestCase):
@@ -301,6 +309,120 @@ class RobotTrackerTests(unittest.TestCase):
             RobotTracker(np.array([0.0, np.nan]), self.config())
         with self.assertRaises(ValueError):
             RobotTracker(np.array([0.0, 0.0]), self.config()).step(0.0, [object()])
+
+
+class RobotCompensationTests(unittest.TestCase):
+    """Tests robot-only point-window translation and bounded scalar metrics."""
+
+    def setUp(self):
+        self.assertIsNotNone(RobotPointWindow, "RobotPointWindow is not implemented")
+
+    def test_window_keeps_inclusive_boundary_and_compensates_pure_translation(self):
+        """Catches frame-count windows or shifting in the wrong direction."""
+        window = RobotPointWindow(0.5)
+        old_points = np.array([[-0.1, 0.0, 0.5], [0.1, 0.0, 0.5]])
+        current_points = np.array([[0.9, 0.0, 0.5], [1.1, 0.0, 0.5]])
+        window.add(0.0, old_points, np.array([0.0, 0.0, 0.5]))
+        window.add(0.5, current_points, np.array([1.0, 0.0, 0.5]))
+
+        compensated = window.compensated(np.array([1.0, 0.0, 0.5]))
+
+        self.assertEqual(compensated.shape, (4, 3))
+        self.assertTrue(np.allclose(np.median(compensated[:2], axis=0), [1.0, 0.0, 0.5]))
+        self.assertTrue(np.allclose(compensated[2:], current_points))
+
+    def test_window_evicts_by_time_and_owns_input_arrays(self):
+        """Catches stale frames, aliases, or a non-empty uninitialized window."""
+        window = RobotPointWindow(0.5)
+        self.assertEqual(window.compensated(np.array([0.0, 0.0, 0.0])).shape, (0, 3))
+        points = np.array([[0.0, 0.0, 0.5], [0.2, 0.0, 0.5]])
+        center = np.array([0.1, 0.0, 0.5])
+        window.add(0.0, points, center)
+        points[:] = 99.0
+        center[:] = 99.0
+        window.add(0.5001, np.array([[1.0, 0.0, 0.5]]), np.array([1.0, 0.0, 0.5]))
+
+        compensated = window.compensated(np.array([1.0, 0.0, 0.5]))
+
+        self.assertEqual(compensated.shape, (1, 3))
+        self.assertTrue(np.allclose(compensated[0], [1.0, 0.0, 0.5]))
+
+    def test_window_rejects_bad_time_points_and_center(self):
+        """Catches zero dt, malformed arrays, and NaN compensation shifts."""
+        window = RobotPointWindow(0.5)
+        window.add(1.0, np.zeros((1, 3)), np.zeros(3))
+        with self.assertRaises(ValueError):
+            window.add(1.0, np.zeros((1, 3)), np.zeros(3))
+        with self.assertRaises(ValueError):
+            window.add(2.0, np.zeros((1, 2)), np.zeros(3))
+        with self.assertRaises(ValueError):
+            window.compensated(np.array([0.0, np.nan, 0.0]))
+
+    def test_process_frame_only_adds_real_tracking_measurements(self):
+        """Catches COASTING frames carrying stale robot points into compensation."""
+        config = RobotTrackingConfig(
+            z_min_m=0.0,
+            z_max_m=2.0,
+            min_points=2,
+            min_horizontal_extent_m=0.0,
+            min_height_m=0.0,
+            confirm_hits=1,
+            max_missed_frames=1,
+        )
+        tracker = RobotTracker(np.array([0.0, 0.0]), config)
+        window = RobotPointWindow(0.5)
+        robot_points = np.array(
+            [[-0.1, 0.0, 0.2], [0.0, 0.1, 0.8], [0.1, 0.0, 1.2]], dtype=float
+        )
+
+        tracked = process_robot_frame(robot_points, 0.0, tracker, window, config)
+        coasted = process_robot_frame(np.empty((0, 3)), 0.1, tracker, window, config)
+
+        self.assertEqual(tracked.track.state, TrackState.TRACKING)
+        self.assertGreater(len(tracked.compensated_points_xyz), 0)
+        self.assertEqual(coasted.track.state, TrackState.COASTING)
+        self.assertEqual(coasted.track.current_points_xyz.shape, (0, 3))
+        self.assertEqual(coasted.compensated_points_xyz.shape, (0, 3))
+
+    def test_metrics_report_literal_coverage_spread_speed_and_jump(self):
+        """Catches hidden misses or metrics computed from point-cloud storage."""
+        metrics = RobotTrackingMetrics()
+
+        def output(state, x=None, speed=0.0, compensated=0):
+            position = None if x is None else np.array([x, 0.0, 0.5])
+            result = RobotTrackResult(
+                state=state,
+                position_xyz=position,
+                velocity_xy=np.array([speed, 0.0]),
+                extent_xyz=None if position is None else np.array([0.4, 0.6, 1.2]),
+                current_points_xyz=(
+                    np.empty((0, 3)) if position is None else np.zeros((2, 3))
+                ),
+                candidate_count=1,
+                association_distance_m=None,
+                hit_count=1,
+                missed_frames=0,
+            )
+            return RobotFrameOutput(
+                track=result,
+                candidates=(),
+                compensated_points_xyz=np.zeros((compensated, 3)),
+            )
+
+        metrics.update(output(TrackState.TRACKING, 0.0, speed=1.0, compensated=2))
+        metrics.update(output(TrackState.TRACKING, 0.1, speed=1.0, compensated=4))
+        metrics.update(output(TrackState.LOST))
+        summary = metrics.summary()
+
+        self.assertEqual(summary["total_frames"], 3)
+        self.assertAlmostEqual(summary["tracking_coverage"], 2 / 3)
+        self.assertEqual(summary["state_counts"]["TRACKING"], 2)
+        self.assertEqual(summary["state_counts"]["LOST"], 1)
+        self.assertAlmostEqual(summary["center_p95_minus_p05_xyz_m"][0], 0.09)
+        self.assertAlmostEqual(summary["planar_center_span_m"], 0.09)
+        self.assertAlmostEqual(summary["speed_median_mps"], 1.0)
+        self.assertAlmostEqual(summary["max_planar_jump_m"], 0.1)
+        self.assertEqual(summary["compensated_points_final"], 0)
 
 
 if __name__ == "__main__":
