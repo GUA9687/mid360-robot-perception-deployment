@@ -29,13 +29,33 @@ def _integer(value, name, minimum):
     return result
 
 
+def _contains_boolean(value):
+    if isinstance(value, (bool, np.bool_)):
+        return True
+    if isinstance(value, np.ndarray):
+        if value.dtype.kind == "b":
+            return True
+        if value.dtype.kind != "O":
+            return False
+        return any(isinstance(item, (bool, np.bool_)) for item in value.flat)
+    if isinstance(value, (list, tuple)):
+        try:
+            object_array = np.asarray(value, dtype=object)
+        except (TypeError, ValueError):
+            return False
+        return any(
+            isinstance(item, (bool, np.bool_)) for item in object_array.flat
+        )
+    return False
+
+
 def _finite_xyz(xyz, name="xyz"):
+    if _contains_boolean(xyz):
+        raise ValueError(f"{name} must not contain boolean coordinates")
     try:
         raw = np.asarray(xyz)
     except (TypeError, ValueError) as error:
         raise ValueError(f"{name} must be numeric") from error
-    if raw.dtype.kind == "b":
-        raise ValueError(f"{name} must not contain boolean coordinates")
     try:
         points = np.asarray(raw, dtype=np.float64)
     except (TypeError, ValueError) as error:
@@ -246,12 +266,16 @@ def _validated_candidate(candidate):
     if not isinstance(candidate, RobotCandidate):
         raise ValueError("candidates must contain RobotCandidate values")
     points = _finite_xyz(candidate.points_xyz, "candidate points")
+    if _contains_boolean(candidate.center_xyz) or _contains_boolean(candidate.extent_xyz):
+        raise ValueError("candidate center and extent must not contain booleans")
     center = np.asarray(candidate.center_xyz, dtype=np.float64)
     extent = np.asarray(candidate.extent_xyz, dtype=np.float64)
     if center.shape != (3,) or extent.shape != (3,):
         raise ValueError("candidate center and extent must have shape (3,)")
     if not np.isfinite(center).all() or not np.isfinite(extent).all():
         raise ValueError("candidate center and extent must be finite")
+    if isinstance(candidate.point_count, (bool, np.bool_)):
+        raise ValueError("candidate point count is invalid")
     if np.any(extent < 0) or int(candidate.point_count) != len(points):
         raise ValueError("candidate extent or point count is invalid")
     return candidate
@@ -264,9 +288,9 @@ class RobotTracker:
         if not isinstance(config, RobotTrackingConfig):
             raise ValueError("config must be RobotTrackingConfig")
         try:
-            raw_hint = np.asarray(initial_xy)
-            if raw_hint.dtype.kind == "b":
+            if _contains_boolean(initial_xy):
                 raise ValueError("initial_xy must not contain booleans")
+            raw_hint = np.asarray(initial_xy)
             hint = np.asarray(raw_hint, dtype=np.float64)
         except (TypeError, ValueError) as error:
             raise ValueError("initial_xy must be numeric") from error
@@ -468,9 +492,9 @@ class RobotPointWindow:
     @staticmethod
     def _center(center_xyz):
         try:
-            raw_center = np.asarray(center_xyz)
-            if raw_center.dtype.kind == "b":
+            if _contains_boolean(center_xyz):
                 raise ValueError("center_xyz must not contain booleans")
+            raw_center = np.asarray(center_xyz)
             center = np.asarray(raw_center, dtype=np.float64)
         except (TypeError, ValueError) as error:
             raise ValueError("center_xyz must be numeric") from error

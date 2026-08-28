@@ -139,6 +139,7 @@ class RobotCandidateTests(unittest.TestCase):
             np.array([[0.0, 0.0, np.nan]]),
             np.array(["not", "numeric", "xyz"]),
             np.array([[True, False, True]], dtype=bool),
+            [[True, 0.0, 1.0]],
         ]
         for points in invalid_arrays:
             with self.subTest(points=repr(points)):
@@ -312,6 +313,28 @@ class RobotTrackerTests(unittest.TestCase):
             RobotTracker(np.array([True, False]), self.config())
         with self.assertRaises(ValueError):
             RobotTracker(np.array([0.0, 0.0]), self.config()).step(0.0, [object()])
+        bool_center = RobotCandidate(
+            points_xyz=np.zeros((1, 3)),
+            center_xyz=np.array([True, False, True]),
+            min_xyz=np.zeros(3),
+            max_xyz=np.ones(3),
+            extent_xyz=np.ones(3),
+            point_count=1,
+        )
+        bool_extent = RobotCandidate(
+            points_xyz=np.zeros((1, 3)),
+            center_xyz=np.zeros(3),
+            min_xyz=np.zeros(3),
+            max_xyz=np.ones(3),
+            extent_xyz=np.array([True, False, True]),
+            point_count=1,
+        )
+        for candidate in (bool_center, bool_extent):
+            with self.subTest(candidate=candidate):
+                with self.assertRaises(ValueError):
+                    RobotTracker(np.array([0.0, 0.0]), self.config()).step(
+                        0.0, [candidate]
+                    )
 
 
 class RobotCompensationTests(unittest.TestCase):
