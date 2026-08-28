@@ -1,0 +1,257 @@
+{
+  "schema_version": 1,
+  "created_at_local": "2026-08-28T18:52:00+08:00",
+  "source_frame": "mid360_ground",
+  "target_frame": "training_map",
+  "coordinate_convention": "column vector: p_training = R_training_from_mid360 @ p_mid360 + t_training_from_mid360",
+  "transform": {
+    "rotation_training_from_mid360_rows": [
+      [
+        0.11696028116727654,
+        0.9931365931377576
+      ],
+      [
+        -0.9931365931377576,
+        0.11696028116727657
+      ]
+    ],
+    "translation_training_from_mid360_m": [
+      1.7281750220195802,
+      -1.6687187336750955
+    ],
+    "yaw_training_from_mid360_rad": -1.4535677268517413,
+    "yaw_training_from_mid360_deg": -83.28329598502964,
+    "homogeneous_2d": [
+      [
+        0.11696028116727654,
+        0.9931365931377576,
+        1.7281750220195802
+      ],
+      [
+        -0.9931365931377576,
+        0.11696028116727657,
+        -1.6687187336750955
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "inverse_transform": {
+    "rotation_mid360_from_training_rows": [
+      [
+        0.11696028116727654,
+        -0.9931365931377576
+      ],
+      [
+        0.9931365931377576,
+        0.11696028116727657
+      ]
+    ],
+    "translation_mid360_from_training_m": [
+      -1.859393474548912,
+      -1.5211400414345542
+    ],
+    "homogeneous_2d": [
+      [
+        0.11696028116727654,
+        -0.9931365931377576,
+        -1.859393474548912
+      ],
+      [
+        0.9931365931377576,
+        0.11696028116727657,
+        -1.5211400414345542
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "fit": {
+    "method": "weighted 2D rigid Kabsch fit",
+    "valid_reference_count": 3,
+    "references": [
+      {
+        "id": "QR21",
+        "training_map_xy_m": [
+          0.006099999882280827,
+          0.9925264079846041
+        ],
+        "training_map_yaw_rad": 0.043512621452237346,
+        "location_score": 0.9992729653612169,
+        "mid360_ground_robot_center_xy_m": [
+          -2.8304785472111886,
+          -1.401833686089177
+        ],
+        "mid360_ground_robot_center_z_m": 0.7741459712396184,
+        "tracking_coverage": 0.91,
+        "normalized_fit_weight": 0.36548273478389676,
+        "transformed_mid360_xy_m": [
+          0.004909124151465161,
+          0.9783742255769843
+        ],
+        "residual_xy_m": [
+          0.0011908757308156659,
+          0.01415218240761984
+        ],
+        "residual_norm_m": 0.01420219884048911,
+        "capture_report": "outputs/pointcloud/mid360_qr21_reference.json"
+      },
+      {
+        "id": "QR13",
+        "training_map_xy_m": [
+          0.0039,
+          0.0165
+        ],
+        "training_map_yaw_rad": -0.0437,
+        "location_score": 0.99914,
+        "mid360_ground_robot_center_xy_m": [
+          -1.8861696058212314,
+          -1.4990605460819268
+        ],
+        "mid360_ground_robot_center_z_m": 0.9569526167317814,
+        "tracking_coverage": 0.99,
+        "normalized_fit_weight": 0.36543518731872526,
+        "transformed_mid360_xy_m": [
+          0.018796210950526415,
+          0.029174779773676107
+        ],
+        "residual_xy_m": [
+          -0.014896210950526415,
+          -0.012674779773676106
+        ],
+        "residual_norm_m": 0.01955881241266381,
+        "capture": {
+          "path": "outputs/pointcloud/mid360_qr13_static_100frames.npz",
+          "sha256": "0FB0EBC794ED8A48363F96F60E887F9A86CB7DEC682147898A73D887F32227C8",
+          "size_bytes": 27758200,
+          "frame_count": 100,
+          "total_points": 2000064,
+          "raw_valid_points": 1806645,
+          "message_stamp_rate_hz": 9.998972160340097
+        }
+      },
+      {
+        "id": "REF-A-XM0P5-Y0",
+        "target_training_map_xy_m": [
+          -0.5,
+          0.0
+        ],
+        "training_map_xy_m": [
+          -0.5021287018705302,
+          -0.011430943951029036
+        ],
+        "training_map_yaw_rad": 0.041954362737972734,
+        "location_score": 0.7357016764423878,
+        "mid360_ground_robot_center_xy_m": [
+          -1.9109421960964956,
+          -2.0394094253437522
+        ],
+        "mid360_ground_robot_center_z_m": 1.066604890357328,
+        "tracking_coverage": 0.99,
+        "normalized_fit_weight": 0.2690820778973779,
+        "transformed_mid360_xy_m": [
+          -0.520741443229205,
+          -0.009422011164036181
+        ],
+        "residual_xy_m": [
+          0.018612741358674856,
+          -0.0020089327869928543
+        ],
+        "residual_norm_m": 0.018720842711469492,
+        "capture": {
+          "path": "outputs/pointcloud/mid360_ref_a_xm0p5_y0_static_100frames.npz",
+          "sha256": "4D413ECCFFF4FCD53C16BC7B3C6FDC1A03E8AF0763E3285C0B8F9B3928E1E39E",
+          "size_bytes": 27766507,
+          "frame_count": 100,
+          "total_points": 2000064,
+          "raw_valid_points": 1806393,
+          "message_stamp_rate_hz": 9.999755229583524
+        }
+      }
+    ],
+    "rmse_m": 0.017651435699173244,
+    "weighted_rmse_m": 0.017544803603098888,
+    "max_residual_m": 0.01955881241266381,
+    "similarity_transform_diagnostic": {
+      "scale": 1.0081620711198886,
+      "scale_error_from_one_percent": 0.8162071119888636,
+      "rmse_m": 0.0174945397229188
+    }
+  },
+  "occlusion_observations": [
+    {
+      "id": "QR17",
+      "training_map_target_xy_m": [
+        -2.0,
+        -2.0
+      ],
+      "training_map_arrival_xy_m": [
+        -2.0155922398683557,
+        -1.9858378482738013
+      ],
+      "location_score": 0.9978521334752155,
+      "predicted_mid360_ground_xy_m": [
+        -0.10704,
+        -3.74133
+      ],
+      "robot_height_returns_at_prediction": false,
+      "accepted_as_fit_reference": false,
+      "reason": "No raw returns in the predicted robot-height ROI; persistent difference clusters failed rigid-motion and robot-geometry checks.",
+      "capture": {
+        "path": "outputs/pointcloud/mid360_qr17_static_100frames.npz",
+        "sha256": "5D79B9C505B64406CAD1AAE465F9D4788B1CFB696A4177FC301A189FE9D5E674",
+        "size_bytes": 27756768,
+        "frame_count": 100,
+        "total_points": 2000064,
+        "raw_valid_points": 1807010,
+        "message_stamp_rate_hz": 9.999961130697884
+      },
+      "diagnostic_plot": "outputs/pointcloud/mid360_qr17_visibility_diagnostic.png"
+    },
+    {
+      "id": "QR14",
+      "training_map_target_xy_m": [
+        -1.0,
+        -2.0
+      ],
+      "training_map_arrival_xy_m": [
+        -1.0087,
+        -1.9988
+      ],
+      "location_score": 0.96867,
+      "predicted_mid360_ground_xy_m": [
+        0.00992,
+        -2.7482
+      ],
+      "robot_height_returns_at_prediction": false,
+      "accepted_as_fit_reference": false,
+      "reason": "The QR14 and QR17 persistent difference cluster was stationary in Mid-360 coordinates despite a 1 m robot move, so it was rejected as an occlusion/background artifact.",
+      "capture": {
+        "path": "outputs/pointcloud/mid360_qr14_static_100frames.npz",
+        "sha256": "2740C2465C47637143B6E847664C3289E3DC07315B83F698F6123197DE49B818",
+        "size_bytes": 27768869,
+        "frame_count": 100,
+        "total_points": 1999968,
+        "raw_valid_points": 1806914,
+        "message_stamp_rate_hz": 9.99991850485893
+      }
+    }
+  ],
+  "quality": {
+    "status": "engineering_first_pass",
+    "usable_for_visualization_and_boundary_prototyping": true,
+    "safety_certified": false,
+    "robot_geometry_center_warning": "The Mid-360 observations are tracked foreground geometry centers, not a dedicated base_link marker. Keep robot yaw consistent or estimate geometry-center-to-base offset for higher accuracy.",
+    "blind_region_warning": "QR14 and QR17 are not continuously observable from the current wall-mounted single-lidar viewpoint. This is a sensor-placement/occlusion limitation, not a tracking-ID failure."
+  },
+  "artifacts": {
+    "fit_residual_plot": "outputs/pointcloud/mid360_training_map_calibration_residuals.png",
+    "qr17_visibility_plot": "outputs/pointcloud/mid360_qr17_visibility_diagnostic.png"
+  }
+}

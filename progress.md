@@ -125,5 +125,8 @@
 - 底层 MoveCtrl Stop 验证后，直接发送 QR21 `(0,1,0)` 单位姿目标，服务返回 0；机器人约 18.7 s 到达，最终 `finish`、`cmd_vel=0`，全程急停/碰撞条均未触发。
 - 发现 `move_base` 不动态应用速度参数；备份远端 YAML，修改为 `linear_vel=0.15, linear_acc=0.2, angular_vel=0.3, angular_acc=0.3`，单独重启 `trobot-slam-ros2.service`。新 PID 读回新参数，全局定位恢复，机器人保持 QR21 静止。
 - 采集 `mid360_qr21_static_100frames.npz`：100 帧、2,000,064 点、约 10.0012 Hz；保存 `mid360_qr21_reference.json`，记录 QR21 训练地坐标与 Mid-360 机器人中心的首个实测对应。
+- 自动导航 QR21→QR13、QR13→QR17、QR17→QR14、QR14→REF-A；每次 MoveCtrl 返回 0、到达 `finish`，急停/碰撞条未触发。
+- QR13 和 REF-A 分别采集 100 帧并达到 99% TRACKING、无 LOST；QR14/QR17 亦保存 100 帧原始数据，但经原始 ROI、持续差分簇和刚体关系三重检查确认为墙装雷达遮挡盲区，未伪造机器人中心。
+- 用 QR21、QR13、REF-A 求得 `mid360_ground → training_map` 加权二维刚体变换：yaw `-83.2833°`、平移 `[1.72818,-1.66872] m`、RMSE 约 1.77 cm、最大误差约 1.96 cm；保存正逆齐次矩阵、逐点残差、盲区观测和工件哈希。
 - 提交前字节校验发现 Python `write_text` 在 Windows 把后端 LF 转成 CRLF，导致落盘 map/CSV 哈希与 WebSocket/SSH 原文件不同；确认只存在换行转换后用 `write_bytes` 恢复 LF，两个 SHA-256 随即与机器人原文件完全一致。
 - Git 首次提交导出文件时提示未来 checkout 可能把 CSV/mapinfo 转为 CRLF；仓库 blob 哈希当前仍与机器人一致。新增 `.gitattributes` 将两类文件固定为 LF，防止未来 checkout 破坏可复核哈希。
