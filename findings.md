@@ -66,3 +66,28 @@
 - 默认地图 JSON 的节点坐标与二维码表吻合：LM1 `(0,1)`、LM2 `(0,-2)`、LM3 `(-2,-2)`、LM4 `(-2,-1)`，另有 LM0 `(0,1.37)`；分辨率 0.05 m。
 - `/map_node` 运行参数 `map_name=b66be...` 与磁盘默认 mapinfo 文件名 `d723...` 不同；只能确认两者坐标内容吻合，不能声称活动 map ID 等于默认文件名。
 - 对 `/agv/result` 和 `/location` 各做 6 秒只读 `echo --once` 均无新消息；坐标定义及节点加载已确认，但当时没有观测到新的二维码检测/融合定位消息。
+
+## 2026-08-28 专用 SSH 与导航前检查
+
+- 用户授权持久专用 root SSH 公钥。生成独立 ED25519 key，公钥指纹 `SHA256:YoL18NKSN4Rh//F2NCXlN5YJUiV4BDpY/dX2MlF8tZM`；未覆盖已有 key。
+- 远端先备份 `/root/.ssh/authorized_keys` 到 `authorized_keys.codex-backup-20260828-162750`，再追加 `from="192.168.2.125",restrict` 公钥；原有 1 行变 2 行，owner/mode 为 root:root/600。
+- `BatchMode=yes`、禁用 password/keyboard-interactive、严格专用 known_hosts 的 root 登录验证成功；本机私钥仅当前用户和 SYSTEM 可读。
+- 导航前只读检查不通过：`/waypoint_nav ground_verified=False`；`/move_state` 新鲜值为 `failed`；`/livox_location` 和 `/location_status` 无发布者，`/location` 在有 publisher 的情况下 6 秒无数据；只有 `/odom` 约 47 Hz。
+- `/pose_nav` 是独立状态机接口，不经过 waypoint_nav，但源码要求机器人处于 Task、充电状态为 Standby、且不在 mapping。日志显示 16:32:36 充电状态机从 Standby 进入 Charging，因此没有发送 QR21 目标。
+
+## 2026-08-28 后台工具导出交叉核验
+
+- 本地 `robot_backend.exe` 运行，子进程监听 `0.0.0.0:8765` 和 `0.0.0.0:2333`；在不受信任网络中不建议长期保持运行。
+- Chrome `file://` 页面因浏览器控制策略无法自动化，未点击页面；改用同一后端 WebSocket 的只读命令。后端已是目标 IP `172.20.0.47`，没有发送 SetRobotIp。
+- 只发送 `GetRobotIp` 和 `ExportMapFromRobot`；明确未发送 ImportMapToRobot、ConfirmChargeStation、RobotBasePointNavCmd、RobotBaseChargeCmd。
+- 导出得到 5 站点、8 条有向路径、7 个二维码。地图和二维码 SHA-256 与 SSH 直接读取结果完全一致，逐行二维码坐标也一致，overall_match=true。
+
+## 2026-08-28 本次项目目录探查
+
+- 正式项目根为 `C:\\CODE\\mid360雷达`，当前 `main` 工作区干净，最新提交为 `653ef71 docs: record robot QR map coordinates`；当前没有本地功能分支。
+- 项目组织为：`work/` 放生产 Python、测试、依赖和操作说明；`outputs/` 放本地大体量点云、背景模型、RRD、PNG、指标和审计报告；`docs/` 放迁移历史、设计规格、实施计划和 SDD 审查材料；根目录放 `README.md`、`PROJECT_STATUS.md`、`task_plan.md`、`findings.md`、`progress.md`。
+- 已跟踪 Git 文件 71 个；本地 `outputs/pointcloud/` 中有 22 个 NPZ、12 个 RRD 和 11 个 PNG，合计约 762 MB，依照 `.gitignore` 不进入普通 Git，并通过 manifest/指标中的路径、大小和 SHA-256 管理。
+- 代码链路已确认由 `mid360_rerun_viewer.py` 编排：输入层通过离线 NPZ 或只读 TCPROS `/livox/lidar`，`mid360_rerun_pipeline.py` 做结构化点解码、背景差分、地面变换和 500 ms 全场时间窗，`mid360_robot_tracking.py` 做候选/关联/状态机/机器人点窗补偿，Viewer 负责 Rerun 图层和诊断，`mid360_robot_tracking_eval.py` 负责离线静止/运动指标。
+- 二维码审计报告已经把 `training_map` 的原点、轴向和 7 个二维码坐标固定下来，但尚未生成 `mid360_ground → training_map` 的实测二维刚体变换 JSON，也尚未把围栏或越界状态接入查看器；当前仍是只读监控边界。
+- 本次探查只读取源码、文档、Git 状态和本地工件元数据，没有启动 ROS/Rerun、没有读写设备、没有修改源码或运行态；后续需要在真实场地采集 QR13/QR21/QR17 三个参考点后才能进行坐标配准。
+- 文档漂移：`outputs/Mid360_Rerun_使用说明.md` 第 102 行仍写着“持续聚类尚未接入每帧实时输出”，与当前 `mid360_rerun_viewer.py` 已接入的跟踪图层/诊断相矛盾；`outputs/todolist.md` 顶部仍保留旧 SSH 指纹 `SHA256:UufJ...`，而最新只读审计报告记录的当前指纹是 `SHA256:ssQY...`。这些文件需要在下一次文档整理时修正，不能作为当前实现状态的唯一依据。

@@ -21,6 +21,8 @@
 - 两段静止 100 帧序列均达到 99% 跟踪覆盖率；换位前中心跨度改善约 40.67%，换位后改善约 48.68%。
 - 生成两个带 28 个实体路径的跟踪 RRD，并通过完整性和离线视觉检查。
 - 只读核验机器人二维码地图：活动 `agv_code_reader_node` 加载 7 个世界坐标，原点为 `00000013=(0,0)`；配置、ROS 参数、源码和启动日志一致。
+- 配置工具从 `172.20.0.47` 导出的地图/二维码与 SSH 直接读取文件哈希及内容完全一致：5 站点、8 路径、7 二维码。
+- 安装受来源 IP 和 restrict 限制的专用 root SSH key，免密码 BatchMode 验证通过；密码和私钥内容未进入项目或 Git。
 
 ## 当前基线
 
@@ -41,7 +43,7 @@
 
 ## 当前唯一下一步
 
-让机器人分别静止在 QR13 `(0,0)`、QR21 `(0,1)`、QR17 `(-2,-2)`，同步采集 Mid-360 机器人中心，求解 `mid360_ground → training_map` 二维刚体变换。
+先解除充电并恢复新鲜 `/location`；当前 `move_state=failed`、无 fresh 全局定位、状态机已进入 Charging，因此 QR21 Go To 被安全阻止且没有发送。
 
 完成标准：
 
@@ -76,4 +78,7 @@
 - `outputs/pointcloud/mid360_robot_continuous_motion_retake_30s_tracking.rrd`
 - `outputs/pointcloud/mid360_robot_motion_compensation_metrics.json`
 - `outputs/robot_qr_map_coordinates.json`
+- `outputs/robot_ssh_access_setup.json`
+- `outputs/robot_export_172.20.0.47/export_summary.json`
+- `outputs/robot_export_172.20.0.47/comparison.json`
 - `outputs/Mid360_Rerun_使用说明.md`

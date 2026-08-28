@@ -1,0 +1,82 @@
+{
+  "schema": "robot-backend-map-export-v1",
+  "exported_at_local": "2026-08-28T17:41:35+0800",
+  "backend_websocket": "ws://127.0.0.1:8765",
+  "previous_robot_ip": "172.20.0.47",
+  "target_robot_ip": "172.20.0.47",
+  "set_robot_ip_performed": false,
+  "set_robot_ip_ok": null,
+  "export_ip": "172.20.0.47",
+  "backend_map_filename": "d72361222a7a8011514fd701b386ec32.mapinfo",
+  "backend_qr_filename": "agvcode.csv",
+  "map_output": "outputs/robot_export_172.20.0.47/exported_map.mapinfo",
+  "qr_output": "outputs/robot_export_172.20.0.47/exported_agvcode.csv",
+  "map_bytes": 10055,
+  "qr_bytes": 212,
+  "map_sha256": "B01D281C2130B497EC8BB14A04D661238F4B134736DE630CE6E2A4BED8C587C7",
+  "qr_sha256": "2C31B4BB964A9569E6A4983DCDF1C6087E7AA720DE4A0917248C47C46CAC0D18",
+  "map_top_keys": [
+    "advancedCurveList",
+    "advancedPointList",
+    "floor",
+    "header"
+  ],
+  "station_count": 5,
+  "path_count": 8,
+  "qr_count": 7,
+  "qr_codes": [
+    {
+      "codeid": "00000013",
+      "x": "0.000",
+      "y": "0.000",
+      "yaw": "0.000"
+    },
+    {
+      "codeid": "00000012",
+      "x": "0.000",
+      "y": "-1.000",
+      "yaw": "0.000"
+    },
+    {
+      "codeid": "00000011",
+      "x": "0.000",
+      "y": "-2.000",
+      "yaw": "0.000"
+    },
+    {
+      "codeid": "00000014",
+      "x": "-1.000",
+      "y": "-2.000",
+      "yaw": "0.000"
+    },
+    {
+      "codeid": "00000017",
+      "x": "-2.000",
+      "y": "-2.000",
+      "yaw": "0.000"
+    },
+    {
+      "codeid": "00000018",
+      "x": "-2.000",
+      "y": "-1.000",
+      "yaw": "0.000"
+    },
+    {
+      "codeid": "00000021",
+      "x": "0.000",
+      "y": "1.000",
+      "yaw": "0.000"
+    }
+  ],
+  "ignored_telemetry_messages": 1160,
+  "commands_sent": [
+    "GetRobotIp",
+    "ExportMapFromRobot"
+  ],
+  "commands_not_sent": [
+    "ImportMapToRobot",
+    "ConfirmChargeStation",
+    "RobotBasePointNavCmd",
+    "RobotBaseChargeCmd"
+  ]
+}

@@ -6,7 +6,7 @@
 
 ## Next Step
 
-让机器人分别静止在二维码 `00000013`、`00000021`、`00000017` 上，同步采集机器人二维码坐标与 Mid-360 中心，求解 `mid360_ground → training_map` 二维刚体变换。
+先解除机器人充电状态并恢复新鲜二维码/全局定位；只有 Task + Charge Standby + fresh `/location` + 可用取消链路全部通过后，才允许 Go To QR21。
 
 ## Current Phase
 
@@ -113,3 +113,7 @@ Phase 7：只读核验二维码地图坐标定义。
 | 尚无可用 Git `user.name` / `user.email` | 1 | 不修改全局或仓库配置；仅本次自动基线提交临时使用明确的 `Codex <codex@localhost>`，后续用户提交仍需配置自己的身份 |
 | 150 帧 Viewer 详情检查遇到进程结束竞态 | 1 | 已取得运行时 loopback 监听和最终清理证据；持续模式启动后再核验完整进程命令行和窗口状态 |
 | 二维码核验后的组合文档补丁上下文不匹配 | 1 | 重新读取 PROJECT_STATUS/Todo 当前文本并拆为小补丁，确认无部分写入后完成更新 |
+| 专用 key 生成命令把 `-or` 写进 Test-Path 参数 | 1 | 命令在生成前退出；确认路径不存在后改为两个带括号 Test-Path 条件 |
+| 私钥导出公钥的初次 exact_match=false | 1 | 指纹一致；发现 Windows ssh-keygen -y 保留 comment，改为比较算法和 base64 两个核心 token 后通过 |
+| Edge/Chrome 均无法自动化本地 file:// 页面 | 1 | 未绕过策略；审计网页源码后调用已运行后端的只读 ExportMapFromRobot 命令，未执行导入或控制 |
+| 后端导出文本在 Windows 落盘后哈希不一致 | 1 | 定位为 write_text 将 LF 转 CRLF；逐字节确认后改用 LF bytes，map/CSV 哈希恢复为机器人原文件值 |

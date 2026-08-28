@@ -1,0 +1,128 @@
+{
+  "schema": "robot-backend-export-comparison-v1",
+  "robot_ip": "172.20.0.47",
+  "map_hash_matches_ssh_audit": true,
+  "qr_hash_matches_ssh_audit": true,
+  "qr_rows_match_ssh_audit": true,
+  "station_count": 5,
+  "path_count": 8,
+  "qr_count": 7,
+  "stations": [
+    {
+      "name": "LM1",
+      "x": 0.0,
+      "y": 1.0,
+      "dir": -1.571
+    },
+    {
+      "name": "LM2",
+      "x": 0.0,
+      "y": -2.0,
+      "dir": -1.571
+    },
+    {
+      "name": "LM3",
+      "x": -2.0,
+      "y": -2.0,
+      "dir": 1.571
+    },
+    {
+      "name": "LM4",
+      "x": -2.0,
+      "y": -1.0,
+      "dir": 1.571
+    },
+    {
+      "name": "LM0",
+      "x": 0.0,
+      "y": 1.37,
+      "dir": -1.571
+    }
+  ],
+  "paths": [
+    {
+      "start": "LM1",
+      "end": "LM2"
+    },
+    {
+      "start": "LM2",
+      "end": "LM1"
+    },
+    {
+      "start": "LM2",
+      "end": "LM3"
+    },
+    {
+      "start": "LM3",
+      "end": "LM2"
+    },
+    {
+      "start": "LM3",
+      "end": "LM4"
+    },
+    {
+      "start": "LM4",
+      "end": "LM3"
+    },
+    {
+      "start": "LM0",
+      "end": "LM1"
+    },
+    {
+      "start": "LM1",
+      "end": "LM0"
+    }
+  ],
+  "qr_codes": [
+    {
+      "codeid": "00000013",
+      "x": "0.000",
+      "y": "0.000",
+      "yaw": "0.000"
+    },
+    {
+      "codeid": "00000012",
+      "x": "0.000",
+      "y": "-1.000",
+      "yaw": "0.000"
+    },
+    {
+      "codeid": "00000011",
+      "x": "0.000",
+      "y": "-2.000",
+      "yaw": "0.000"
+    },
+    {
+      "codeid": "00000014",
+      "x": "-1.000",
+      "y": "-2.000",
+      "yaw": "0.000"
+    },
+    {
+      "codeid": "00000017",
+      "x": "-2.000",
+      "y": "-2.000",
+      "yaw": "0.000"
+    },
+    {
+      "codeid": "00000018",
+      "x": "-2.000",
+      "y": "-1.000",
+      "yaw": "0.000"
+    },
+    {
+      "codeid": "00000021",
+      "x": "0.000",
+      "y": "1.000",
+      "yaw": "0.000"
+    }
+  ],
+  "overall_match": true,
+  "safety_boundary": {
+    "read_only_export": true,
+    "import_sent": false,
+    "control_sent": false,
+    "clear_sent": false,
+    "charge_confirmation_sent": false
+  }
+}

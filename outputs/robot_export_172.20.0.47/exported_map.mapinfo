@@ -1,0 +1,518 @@
+{
+  "advancedCurveList": [
+    {
+      "startPos": {
+        "instanceName": "LM1"
+      },
+      "endPos": {
+        "instanceName": "LM2"
+      },
+      "property": [
+        {
+          "key": "weight",
+          "type": "double",
+          "doubleValue": 1.0
+        },
+        {
+          "key": "maxspeed",
+          "type": "double",
+          "doubleValue": 0.0
+        },
+        {
+          "key": "maxacc",
+          "type": "double",
+          "doubleValue": 0.0
+        },
+        {
+          "key": "maxrot",
+          "type": "double",
+          "doubleValue": 0.0
+        },
+        {
+          "key": "maxrotacc",
+          "type": "double",
+          "doubleValue": 0.0
+        },
+        {
+          "key": "passing",
+          "type": "bool",
+          "boolValue": true
+        },
+        {
+          "key": "advancearea",
+          "type": "bool",
+          "boolValue": false
+        },
+        {
+          "key": "reverse",
+          "type": "bool",
+          "boolValue": false
+        }
+      ]
+    },
+    {
+      "startPos": {
+        "instanceName": "LM2"
+      },
+      "endPos": {
+        "instanceName": "LM1"
+      },
+      "property": [
+        {
+          "key": "weight",
+          "type": "double",
+          "doubleValue": 1.0
+        },
+        {
+          "key": "maxspeed",
+          "type": "double",
+          "doubleValue": 0.0
+        },
+        {
+          "key": "maxacc",
+          "type": "double",
+          "doubleValue": 0.0
+        },
+        {
+          "key": "maxrot",
+          "type": "double",
+          "doubleValue": 0.0
+        },
+        {
+          "key": "maxrotacc",
+          "type": "double",
+          "doubleValue": 0.0
+        },
+        {
+          "key": "passing",
+          "type": "bool",
+          "boolValue": true
+        },
+        {
+          "key": "advancearea",
+          "type": "bool",
+          "boolValue": false
+        },
+        {
+          "key": "reverse",
+          "type": "bool",
+          "boolValue": false
+        }
+      ]
+    },
+    {
+      "startPos": {
+        "instanceName": "LM2"
+      },
+      "endPos": {
+        "instanceName": "LM3"
+      },
+      "property": [
+        {
+          "key": "weight",
+          "type": "double",
+          "doubleValue": 1.0
+        },
+        {
+          "key": "maxspeed",
+          "type": "double",
+          "doubleValue": 0.0
+        },
+        {
+          "key": "maxacc",
+          "type": "double",
+          "doubleValue": 0.0
+        },
+        {
+          "key": "maxrot",
+          "type": "double",
+          "doubleValue": 0.0
+        },
+        {
+          "key": "maxrotacc",
+          "type": "double",
+          "doubleValue": 0.0
+        },
+        {
+          "key": "passing",
+          "type": "bool",
+          "boolValue": true
+        },
+        {
+          "key": "advancearea",
+          "type": "bool",
+          "boolValue": false
+        },
+        {
+          "key": "reverse",
+          "type": "bool",
+          "boolValue": false
+        }
+      ]
+    },
+    {
+      "startPos": {
+        "instanceName": "LM3"
+      },
+      "endPos": {
+        "instanceName": "LM2"
+      },
+      "property": [
+        {
+          "key": "weight",
+          "type": "double",
+          "doubleValue": 1.0
+        },
+        {
+          "key": "maxspeed",
+          "type": "double",
+          "doubleValue": 0.0
+        },
+        {
+          "key": "maxacc",
+          "type": "double",
+          "doubleValue": 0.0
+        },
+        {
+          "key": "maxrot",
+          "type": "double",
+          "doubleValue": 0.0
+        },
+        {
+          "key": "maxrotacc",
+          "type": "double",
+          "doubleValue": 0.0
+        },
+        {
+          "key": "passing",
+          "type": "bool",
+          "boolValue": true
+        },
+        {
+          "key": "advancearea",
+          "type": "bool",
+          "boolValue": false
+        },
+        {
+          "key": "reverse",
+          "type": "bool",
+          "boolValue": false
+        }
+      ]
+    },
+    {
+      "startPos": {
+        "instanceName": "LM3"
+      },
+      "endPos": {
+        "instanceName": "LM4"
+      },
+      "property": [
+        {
+          "key": "weight",
+          "type": "double",
+          "doubleValue": 1.0
+        },
+        {
+          "key": "maxspeed",
+          "type": "double",
+          "doubleValue": 0.0
+        },
+        {
+          "key": "maxacc",
+          "type": "double",
+          "doubleValue": 0.0
+        },
+        {
+          "key": "maxrot",
+          "type": "double",
+          "doubleValue": 0.0
+        },
+        {
+          "key": "maxrotacc",
+          "type": "double",
+          "doubleValue": 0.0
+        },
+        {
+          "key": "passing",
+          "type": "bool",
+          "boolValue": true
+        },
+        {
+          "key": "advancearea",
+          "type": "bool",
+          "boolValue": false
+        },
+        {
+          "key": "reverse",
+          "type": "bool",
+          "boolValue": false
+        }
+      ]
+    },
+    {
+      "startPos": {
+        "instanceName": "LM4"
+      },
+      "endPos": {
+        "instanceName": "LM3"
+      },
+      "property": [
+        {
+          "key": "weight",
+          "type": "double",
+          "doubleValue": 1.0
+        },
+        {
+          "key": "maxspeed",
+          "type": "double",
+          "doubleValue": 0.0
+        },
+        {
+          "key": "maxacc",
+          "type": "double",
+          "doubleValue": 0.0
+        },
+        {
+          "key": "maxrot",
+          "type": "double",
+          "doubleValue": 0.0
+        },
+        {
+          "key": "maxrotacc",
+          "type": "double",
+          "doubleValue": 0.0
+        },
+        {
+          "key": "passing",
+          "type": "bool",
+          "boolValue": true
+        },
+        {
+          "key": "advancearea",
+          "type": "bool",
+          "boolValue": false
+        },
+        {
+          "key": "reverse",
+          "type": "bool",
+          "boolValue": false
+        }
+      ]
+    },
+    {
+      "startPos": {
+        "instanceName": "LM0"
+      },
+      "endPos": {
+        "instanceName": "LM1"
+      },
+      "property": [
+        {
+          "key": "weight",
+          "type": "double",
+          "doubleValue": 1.0
+        },
+        {
+          "key": "maxspeed",
+          "type": "double",
+          "doubleValue": 0.0
+        },
+        {
+          "key": "maxacc",
+          "type": "double",
+          "doubleValue": 0.0
+        },
+        {
+          "key": "maxrot",
+          "type": "double",
+          "doubleValue": 0.0
+        },
+        {
+          "key": "maxrotacc",
+          "type": "double",
+          "doubleValue": 0.0
+        },
+        {
+          "key": "passing",
+          "type": "bool",
+          "boolValue": true
+        },
+        {
+          "key": "advancearea",
+          "type": "bool",
+          "boolValue": false
+        },
+        {
+          "key": "reverse",
+          "type": "bool",
+          "boolValue": false
+        }
+      ]
+    },
+    {
+      "startPos": {
+        "instanceName": "LM1"
+      },
+      "endPos": {
+        "instanceName": "LM0"
+      },
+      "property": [
+        {
+          "key": "weight",
+          "type": "double",
+          "doubleValue": 1.0
+        },
+        {
+          "key": "maxspeed",
+          "type": "double",
+          "doubleValue": 0.0
+        },
+        {
+          "key": "maxacc",
+          "type": "double",
+          "doubleValue": 0.0
+        },
+        {
+          "key": "maxrot",
+          "type": "double",
+          "doubleValue": 0.0
+        },
+        {
+          "key": "maxrotacc",
+          "type": "double",
+          "doubleValue": 0.0
+        },
+        {
+          "key": "passing",
+          "type": "bool",
+          "boolValue": true
+        },
+        {
+          "key": "advancearea",
+          "type": "bool",
+          "boolValue": false
+        },
+        {
+          "key": "reverse",
+          "type": "bool",
+          "boolValue": false
+        }
+      ]
+    }
+  ],
+  "advancedPointList": [
+    {
+      "className": "LocationMark",
+      "classType": 0,
+      "instanceName": "LM1",
+      "pos": {
+        "x": 0.000,
+        "y": 1.000,
+        "z": 0,
+        "lat": 0,
+        "lon": 0
+      },
+      "dir": -1.571,
+      "property": [
+        {
+          "key": "spin",
+          "type": "bool",
+          "boolValue": true
+        }
+      ]
+    },
+    {
+      "className": "LocationMark",
+      "classType": 0,
+      "instanceName": "LM2",
+      "pos": {
+        "x": 0.000,
+        "y": -2.000,
+        "z": 0,
+        "lat": 0,
+        "lon": 0
+      },
+      "dir": -1.571,
+      "property": [
+        {
+          "key": "spin",
+          "type": "bool",
+          "boolValue": true
+        }
+      ]
+    },
+    {
+      "className": "LocationMark",
+      "classType": 0,
+      "instanceName": "LM3",
+      "pos": {
+        "x": -2.000,
+        "y": -2.000,
+        "z": 0,
+        "lat": 0,
+        "lon": 0
+      },
+      "dir": 1.571,
+      "property": [
+        {
+          "key": "spin",
+          "type": "bool",
+          "boolValue": true
+        }
+      ]
+    },
+    {
+      "className": "LocationMark",
+      "classType": 0,
+      "instanceName": "LM4",
+      "pos": {
+        "x": -2.000,
+        "y": -1.000,
+        "z": 0,
+        "lat": 0,
+        "lon": 0
+      },
+      "dir": 1.571,
+      "property": [
+        {
+          "key": "spin",
+          "type": "bool",
+          "boolValue": true
+        }
+      ]
+    },
+    {
+      "className": "LocationMark",
+      "classType": 0,
+      "instanceName": "LM0",
+      "pos": {
+        "x": 0.000,
+        "y": 1.370,
+        "z": 0,
+        "lat": 0,
+        "lon": 0
+      },
+      "dir": -1.571,
+      "property": [
+        {
+          "key": "spin",
+          "type": "bool",
+          "boolValue": true
+        }
+      ]
+    }
+  ],
+  "floor": 0,
+  "header": {
+    "minPos": {
+      "x": -2.000,
+      "y": -2.000
+    },
+    "maxPos": {
+      "x": 0.000,
+      "y": 1.370
+    },
+    "resolution": 0.05
+  }
+}

@@ -40,6 +40,13 @@
 - 当前持续 Viewer：从 `C:\CODE\mid360雷达` 运行，只读订阅点云。
 - 下一研发动作：逐帧机器人持续聚类和 500 ms 平移补偿。
 
+## 2026-08-28：项目目录深入探查
+
+- 应用户要求只读扫描 `C:\CODE\mid360雷达`，确认正式项目根、Git `main` 干净状态、`work/docs/outputs` 分层和 71 个已跟踪文件。
+- 读取 `README.md`、`PROJECT_STATUS.md`、Rerun 中文说明、跟踪设计/实施计划、背景/前景/Viewer SDD 报告及关键 JSON 指标。
+- 确认当前已完成闭环是“Mid-360 点云 → 背景差分 → `mid360_ground` → 单机器人候选/跟踪 → 机器人点平移补偿 → Rerun/离线评估”；二维码坐标合同已只读核验，但坐标配准、虚拟围栏、越界判定和任何机器人控制仍未实现。
+- 本次没有启动实时进程、连接 ROS、修改远端或本地源码；仅按探查工作流补充本地 findings/progress 记录。
+
 ## 2026-08-28：持续跟踪与运动补偿设计
 
 - 用户以“继续”推进 `task_plan.md` 中唯一 Next Step。
@@ -105,3 +112,12 @@
 - SSH 远端 shell已 `exit`；本地 helper 因 stdin 读取未自然退出，使用 Ctrl+C 结束本地 helper，确认无遗留登录进程，远端已先注销。
 - 保存本地证据报告 `outputs/robot_qr_map_coordinates.json`；下一步选择 QR13、QR21、QR17 三个非共线参考点做雷达/二维码坐标配准。
 - 更新 PROJECT_STATUS/Todo 的首个组合补丁因上下文匹配失败，重新读取当前文件后拆分为精确小补丁完成；没有产生部分写入。
+- 用户授权安装专用 SSH 公钥并将 QR21 作为首个目标。首次 PowerShell key 生成命令因 `Test-Path $key -or` 语法错误在生成前退出；确认无文件后改用括号条件成功。
+- 生成专用 ED25519 key 和专用 known_hosts；移除 Administrators 显式 ACL。最初公钥一致性比较误把 ssh-keygen 输出中的 comment 计入核心，指纹相同；改为比较前两个 token 后 core_match=true。
+- 远端备份 authorized_keys 并追加来源 IP + restrict 公钥；免密码 BatchMode root 登录成功。保存 `outputs/robot_ssh_access_setup.json`。
+- 导航前只读检查发现定位和状态门不满足：无 fresh `/location`、move_state=failed、充电状态进入 Charging。未调用 `/pose_nav`、`/nav_stop`、充电或马达服务。
+- 用户提供已打开的本地配置工具。Computer Use 无法确认 Edge file URL 而停止；用户改用 Chrome，但 Chrome 页面级控制策略仍禁止 `file://`，没有执行页面点击。
+- 第一次本地文件盘点 PowerShell 在 foreach 后直接接管道产生 empty pipe error；确认无副作用后改为数组变量。一次 Bash here-doc 写法在 PowerShell 中也被解析拒绝，改用 PowerShell here-string 管道。
+- 审计 index.html 后，通过 `ws://127.0.0.1:8765` 发送网页同款只读 GetRobotIp/ExportMapFromRobot。后端目标已为 172.20.0.47，未切换 IP。
+- 保存 `outputs/robot_export_172.20.0.47/` 三个导出/比较文件；地图、二维码哈希和二维码 7 行逐字段均与 SSH 审计一致。
+- 提交前字节校验发现 Python `write_text` 在 Windows 把后端 LF 转成 CRLF，导致落盘 map/CSV 哈希与 WebSocket/SSH 原文件不同；确认只存在换行转换后用 `write_bytes` 恢复 LF，两个 SHA-256 随即与机器人原文件完全一致。

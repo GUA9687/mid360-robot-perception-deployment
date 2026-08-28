@@ -1,0 +1,59 @@
+{
+  "schema": "t4b-dedicated-ssh-access-v1",
+  "installed_at_local": "2026-08-28T16:27:50+08:00",
+  "robot": {
+    "ssh_access_address": "192.168.2.123",
+    "observed_destination_address": "192.168.61.11",
+    "hostname": "cstipc",
+    "user": "root",
+    "host_key_fingerprint": "SHA256:ssQYPqPTWUXQJIzZ+YZDukunDIy1K2PMg+P/I0N9F9E"
+  },
+  "local": {
+    "private_key_path": "C:/Users/29695/.ssh/mid360_t4b_root_ed25519",
+    "public_key_path": "C:/Users/29695/.ssh/mid360_t4b_root_ed25519.pub",
+    "known_hosts_path": "C:/Users/29695/.ssh/mid360_t4b_known_hosts",
+    "public_key_fingerprint": "SHA256:YoL18NKSN4Rh//F2NCXlN5YJUiV4BDpY/dX2MlF8tZM",
+    "source_ip": "192.168.2.125",
+    "private_key_passphrase": false,
+    "private_key_acl": [
+      "MSI/29695: read",
+      "NT AUTHORITY/SYSTEM: read"
+    ],
+    "administrators_group_access_removed": true
+  },
+  "remote": {
+    "authorized_keys_path": "/root/.ssh/authorized_keys",
+    "authorized_keys_owner": "root:root",
+    "authorized_keys_mode": "600",
+    "lines_before": 1,
+    "lines_after": 2,
+    "backup_path": "/root/.ssh/authorized_keys.codex-backup-20260828-162750",
+    "entry_options": [
+      "from=192.168.2.125",
+      "restrict"
+    ],
+    "comment": "mid360-t4b-root-20260828"
+  },
+  "verification": {
+    "batch_mode": true,
+    "password_authentication_disabled_for_test": true,
+    "keyboard_interactive_disabled_for_test": true,
+    "strict_host_key_checking": true,
+    "identities_only": true,
+    "root_uid": 0,
+    "dedicated_key_entry_count": 1,
+    "backup_present": true,
+    "login_success": true,
+    "ssh_connection": "192.168.2.125 -> 192.168.61.11:22"
+  },
+  "security_notes": [
+    "The private key has no passphrase to support unattended access; its Windows ACL is the primary local protection.",
+    "The remote key is restricted to the observed source IP and OpenSSH restrict mode.",
+    "Changing the Windows source IP will intentionally break this key until the authorized_keys source restriction is updated.",
+    "No private-key material or robot password is stored in this project or Git."
+  ],
+  "rollback": {
+    "remote": "Remove the authorized_keys line ending with mid360-t4b-root-20260828, or restore the recorded backup after verifying unrelated keys.",
+    "local": "Delete the dedicated private/public key and known_hosts files only after remote access has been revoked and the exact paths have been rechecked."
+  }
+}
