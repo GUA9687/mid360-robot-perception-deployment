@@ -1,6 +1,6 @@
 # Mid-360 项目状态
 
-更新时间：2026-08-27
+更新时间：2026-08-28
 
 ## 已完成
 
@@ -16,6 +16,10 @@
 - 将正式项目迁移到 `C:\CODE\mid360雷达`，并重建项目 Python 环境。
 - 初始化本地 Git `main`，基线提交为 `537e558`；大型工件由 `.gitignore` 和 manifest 管理。
 - 已从新项目根启动持续 Rerun；Python 与 Rerun 命令行均使用新路径，旧项目根进程为零。
+- 实现二维候选、显式种子、α-β 单目标跟踪、COASTING/LOST 状态机、机器人轨迹和包围盒。
+- 实现只针对已关联机器人点的 500 ms 平移补偿层，原始全场点云保持不变。
+- 两段静止 100 帧序列均达到 99% 跟踪覆盖率；换位前中心跨度改善约 40.67%，换位后改善约 48.68%。
+- 生成两个带 28 个实体路径的跟踪 RRD，并通过完整性和离线视觉检查。
 
 ## 当前基线
 
@@ -31,23 +35,26 @@
 | 当前模式 | 只读感知，不控制机器人 |
 | Git 基线 | `537e558 chore: establish canonical Mid-360 project baseline` |
 | 正式项目根 | `C:\CODE\mid360雷达` |
+| 跟踪状态码 | `0 UNINITIALIZED / 1 TRACKING / 2 COASTING / 3 LOST` |
+| 静止跟踪验收 | overall acceptance = true，两段覆盖率均 99% |
 
 ## 当前唯一下一步
 
-将已确认的机器人持续聚类接入每帧 Rerun 输出，并根据机器人轨迹对 500 ms 点云进行第一版平移补偿。
+采集一段机器人约 10 秒低速连续移动点云，量化验证绿色补偿层相对蓝色未补偿层的拖影改善。
 
 完成标准：
 
-- 每帧输出一个稳定的机器人候选中心、包围盒、置信状态和点数。
-- 机器人静止时中心抖动可量化。
-- 机器人移动时，补偿后的 500 ms 点云拖影明显小于未补偿层。
-- 原始层和未补偿密集层继续保留，便于对照。
-- 不引入机器人控制、神经网络或多目标 ID。
+- 用户先把机器人放回上一次换位后的已确认起点，并确认场地可开始低速移动。
+- 先采集短静止片段确认当前起点仍能 TRACKING。
+- 再采集约 10 秒连续低速运动点云。
+- 沿运动方向比较补偿前后的 P95-P05 长度，并报告改善比例。
+- 当前中心与补偿点中心系统偏差不超过 5 cm，处理保持约 10 Hz。
 
 ## 已知限制和注意点
 
-- 当前前景仍含围栏、墙面和非重复扫描残留；持续聚类尚未接入实时输出。
-- 当前 500 ms 密集层未做运动补偿，移动目标会拖影。
+- 当前前景仍含围栏、墙面和非重复扫描残留；显式位置门控用于防止跳到远处残留簇。
+- 机器人平移补偿代码和合成测试已完成，但现有两段数据都是静止记录，仍需真实连续运动数据证明拖影改善。
+- 2026-08-28 的 50 帧实时 smoke 在旧种子附近没有找到机器人，状态保持 UNINITIALIZED；说明机器人当前不在该已确认位置或当前场景已变化，不能自动猜测新身份。
 - 世界 Z 已与地面对齐，但 X/Y 尚未与二维码地图航向对齐。
 - 同型多机器人遮挡后的 ID 保持不属于当前阶段。
 - Rerun Web Viewer 受浏览器/Wasm 内存限制，不应无限保留历史。
@@ -60,4 +67,7 @@
 - `outputs/pointcloud/mid360_ground_frame_transform.json`
 - `outputs/pointcloud/mid360_robot_motion_confirmation_world.json`
 - `outputs/pointcloud/mid360_rerun_robot_moved_100frames.rrd`
+- `outputs/pointcloud/mid360_robot_tracking_before_100frames.rrd`
+- `outputs/pointcloud/mid360_robot_tracking_after_100frames.rrd`
+- `outputs/pointcloud/mid360_robot_tracking_static_metrics.json`
 - `outputs/Mid360_Rerun_使用说明.md`

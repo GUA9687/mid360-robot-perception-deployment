@@ -1,5 +1,5 @@
 {
-  "created_at_local": "2026-08-27T21:20:02+08:00",
+  "created_at_local": "2026-08-28T11:28:01+08:00",
   "rerun_version": "0.36.3",
   "sdk_environment": "work/.venv-rerun",
   "viewer_binary": {
@@ -14,11 +14,22 @@
     "world/lidar/foreground",
     "world/motion/displacement",
     "world/motion/before_after_boxes",
+    "world/robot/current_points",
+    "world/robot/box",
+    "world/robot/center",
+    "world/robot/trajectory",
+    "world/robot/compensated_500ms",
     "diagnostics/input_points",
     "diagnostics/raw_points",
     "diagnostics/dense_points",
     "diagnostics/foreground_points",
-    "diagnostics/processing_ms"
+    "diagnostics/processing_ms",
+    "diagnostics/robot_candidate_count",
+    "diagnostics/robot_point_count",
+    "diagnostics/robot_track_state_code",
+    "diagnostics/robot_speed_mps",
+    "diagnostics/robot_missed_frames",
+    "diagnostics/robot_compensated_points"
   ],
   "offline_rrd": {
     "path": "mid360_rerun_robot_moved_100frames.rrd",
@@ -59,7 +70,39 @@
     "bounded_run_left_listener": false,
     "bounded_run_left_child_process": false,
     "visual_layers_present": true,
-    "current_live_mode_started": true
+    "current_live_mode_started": false
+  },
+  "static_robot_tracking": {
+    "metrics_path": "mid360_robot_tracking_static_metrics.json",
+    "metrics_bytes": 4246,
+    "metrics_sha256": "92325F1E5A8F416F0DC3F023702EB78B25ECAB3D8C69D85FEEAC52224F1223A4",
+    "overall_acceptance": true,
+    "before": {
+      "rrd_path": "mid360_robot_tracking_before_100frames.rrd",
+      "rrd_bytes": 52874879,
+      "rrd_sha256": "FC7C9EFE7E05ADA79FF904729A91B15491EB5CD62FC132627A5B2526968F002F",
+      "tracking_coverage": 0.99,
+      "filtered_planar_span_m": 0.15858419005619154,
+      "improvement_ratio": 0.40668026470082097
+    },
+    "after": {
+      "rrd_path": "mid360_robot_tracking_after_100frames.rrd",
+      "rrd_bytes": 54931533,
+      "rrd_sha256": "DAC3A47074A871996FC16479AE1A3277EE020F391FEF5D99336EE9F1B857E76F",
+      "tracking_coverage": 0.99,
+      "filtered_planar_span_m": 0.012228158611848571,
+      "improvement_ratio": 0.4867760007275149
+    }
+  },
+  "live_robot_tracking_smoke": {
+    "rrd_path": "mid360_robot_tracking_live_smoke_50frames.rrd",
+    "rrd_bytes": 24882321,
+    "rrd_sha256": "AE018E5233BECD98BADBE1A6FE3C26040A3917F6B6BA86D63D13059971A80B36",
+    "frames": 50,
+    "observed_rate_hz": 9.995809511842786,
+    "tracking_frames": 0,
+    "state": "UNINITIALIZED",
+    "interpretation": "robot was not confirmed near the recorded after_move seed; no distant foreground was auto-associated"
   },
   "screenshot": {
     "path": "mid360_rerun_viewer_screenshot_clean.png",
@@ -67,12 +110,13 @@
     "sha256": "2BA1DEAC71F66D54E40E0E58F69F053927F23FA325B213CD9AF793EC44AC1020"
   },
   "tests": {
-    "system_python_full_suite": "58/58 passed",
-    "rerun_targeted_venv": "24/24 passed",
+    "system_python_full_suite": "84/84 passed",
+    "rerun_targeted_venv": "tracking/viewer/pipeline suites passed",
     "py_compile_system_and_venv": "passed",
     "actual_rerun_cli_argument_compatibility": "passed",
-    "offline_100_frame_rrd_verify": "passed",
-    "review": "spec compliant and code quality approved after fix round 5"
+    "offline_100_frame_rrd_verify": "original and both tracking RRDs passed",
+    "review": "spec compliant and code quality approved after fix round 5",
+    "robot_tracking_review": "clean pass; Critical 0, Important 0, Minor 0 after c744943"
   },
   "privacy": {
     "rerun_analytics_currently_enabled": true,

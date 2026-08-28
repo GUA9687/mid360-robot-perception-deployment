@@ -54,3 +54,32 @@
 - 写入 `docs/superpowers/specs/2026-08-28-mid360-robot-tracking-motion-compensation-design.md`，等待用户书面审阅。
 - 用户授权自行完成和测试，等同确认书面规格并选择内联执行。
 - 写入 `docs/superpowers/plans/2026-08-28-mid360-robot-tracking-motion-compensation.md`，任务拆分为候选、跟踪、补偿、Viewer、离线评估和静态里程碑六部分。
+- 在功能分支 `feature/robot-tracking-motion-compensation` 开始实施；基线测试 58/58 通过。
+- Task 1 TDD RED：候选 API 不存在导致 5 个行为测试按预期失败。
+- Task 1 GREEN：实现配置验证、XY 网格 8 邻域连通、三维点恢复、分位数包围范围、几何过滤、复制所有权和确定排序；新测试 5/5、全套 63/63、编译通过。
+- Task 1 提交：`e48c4da feat: add deterministic Mid-360 robot candidates`。
+- Task 2 TDD RED：跟踪器接口不存在导致 6 个新增状态/关联测试按预期失败，Task 1 的 5 个候选测试保持通过。
+- Task 2 GREEN：实现稳定整数状态码、初始连续命中、恒速度预测、距离/几何/点数评分、α-β 更新、COASTING/LOST 和显式提示重初始化；跟踪测试 11/11、全套 69/69、编译通过。
+- Task 2 提交：`e32927f feat: track one Mid-360 robot over time`。
+- Task 3 TDD RED：机器人点时间窗、补偿编排和指标接口不存在导致 5 个新增测试按预期失败，已有 11 个测试保持通过。
+- Task 3 GREEN：实现严格时间窗、复制所有权、纯平移补偿、仅 TRACKING 写窗和有限标量指标；跟踪模块 16/16、全套 74/74、system/venv 编译通过。
+- Task 3 提交：`668e885 feat: compensate tracked robot point windows`。
+- Task 4 Viewer RED：CLI、种子解析、跟踪摘要和 Rerun 图层 4 个新增测试按预期失败；修正测试自身的 FakeRerun 作用域问题后确认失败均来自缺失功能。
+- Task 4 GREEN：接入跟踪 CLI、motion JSON 种子、逐帧编排、Rerun 机器人点/包围盒/中心/轨迹/绿色补偿层、状态诊断和 stale entity 清理；Viewer 20/20、全套 78/78、Rerun venv 44/44、双环境编译通过。
+- 真实 moved 序列 5 帧 RRD smoke：4 帧 TRACKING、覆盖率 80%（首帧用于确认）、平面中心跨度约 1.05 cm、最终补偿点 1,337；RRD verify 通过。
+- Task 4 提交：`f0725f5 feat: visualize tracked Mid-360 robot in Rerun`。
+- Task 5 evaluator RED：缺失离线评估模块导致 4 个可重复报告测试按预期失败。
+- Task 5 evaluator GREEN：实现 before/after 精确种子、纯离线跟踪、原始/滤波中心跨度、透明 acceptance checks、100 帧完整性和确定 JSON 输出；评估测试 4/4 通过。
+- 完整静止评估 overall acceptance=True：两段覆盖率均 99%；换位前跨度 0.2673→0.1586 m（改善 40.67%），换位后 0.02383→0.01223 m（改善 48.68%）。
+- 生成 before/after 两个 100 帧 RRD，大小约 52.9/54.9 MB，SHA-256 分别为 `FC7C9EFE...F002F` 和 `DAC3A470...E76F`；2 files verified without error，28 个实体路径、所有 timeline 有序。
+- 打开 after 离线 RRD 做只读视觉检查：世界点云中黄色机器人包围盒可见，机器人速度/丢失帧等诊断曲线显示正常；随后关闭离线窗口，没有连接实时设备。
+- 50 帧实时只读 RRD smoke：约 9.9958 Hz，文件通过 RRD verify；旧种子附近没有建立跟踪，50 帧均为 UNINITIALIZED，未错误跳到其他前景簇。
+- 到达物理动作门：需要用户把机器人放回上一次换位后的已确认起点并确认场地可低速连续移动；在确认前不采集运动验收数据。
+- 独立代码审查发现 2 个 Important、1 个 Minor：静止 acceptance 缺速度/补偿偏差/种子偏移，无限 live 指标列表无界，布尔坐标会被静默转成 0/1。
+- 按系统化调试先重放两段数据量化阈值：before/after 补偿中心误差 P95 约 4.844/0.339 cm，种子偏移约 3.573/1.165 cm，速度中位数约 0.0947/0.00969 m/s。
+- TDD RED 覆盖布尔坐标、固定样本环、补偿中心误差和三类 acceptance；GREEN 后跟踪/评估定向测试 22/22。
+- 修复实现：布尔坐标显式拒绝；指标默认 10,000 样本环；报告新增过滤中心中位数、补偿误差 median/P95、种子偏移和明确阈值。重新生成静止指标后 overall acceptance 仍为 true。
+- 复核确认两个 Important 已关闭，剩余 Minor 为混合 Python 列表及手工候选 center/extent 的布尔值仍可能先被提升为数值。
+- 新增混合布尔坐标、布尔候选中心和布尔候选尺寸 RED 测试；实现递归前置布尔元素检查后 GREEN，全套 84/84、双环境编译通过。
+- 布尔输入修复提交：`c744943 fix: reject boolean robot coordinates`，等待最终复核。
+- 最终独立复核确认所有先前发现关闭：Critical 0、Important 0、Minor 0，结论 CLEAN PASS；18 个跟踪定向测试和全套 84 个测试均通过。

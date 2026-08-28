@@ -57,6 +57,29 @@ work\tools\rerun-0.36.3\rerun.exe `
   --bind 127.0.0.1 --memory-limit 2GB
 ```
 
+## 单机器人跟踪与补偿
+
+跟踪默认启用，并从 `outputs\pointcloud\mid360_robot_motion_confirmation_world.json` 读取最近确认位置。显式指定初始位置的离线示例：
+
+```powershell
+work\.venv-rerun\Scripts\python.exe work\mid360_rerun_viewer.py `
+  --sequence outputs\pointcloud\mid360_robot_moved_10s_frames.npz `
+  --mode rrd `
+  --output-rrd outputs\pointcloud\mid360_robot_tracking_after_100frames.rrd `
+  --initial-robot-x -1.4341 `
+  --initial-robot-y -1.5858
+```
+
+跟踪状态码为 `0=UNINITIALIZED`、`1=TRACKING`、`2=COASTING`、`3=LOST`。绿色 `world/robot/compensated_500ms` 只平移已关联的机器人点；蓝色全场密集层、墙、地面和围栏不参与补偿。第一版只补偿平移，不估计机器人偏航。
+
+完整静止评估：
+
+```powershell
+python work\mid360_robot_tracking_eval.py
+```
+
+指标写入 `outputs\pointcloud\mid360_robot_tracking_static_metrics.json`。
+
 ## 测试
 
 ```powershell
