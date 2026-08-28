@@ -52,3 +52,5 @@
 - 提出 ROI 辅助时序跟踪、全场自动聚类和点云神经网络三条路线；用户批准第一条传统几何方案。
 - 确定运动补偿只作用于窗口内的机器人候选点，不能按机器人位移平移整个场景。
 - 写入 `docs/superpowers/specs/2026-08-28-mid360-robot-tracking-motion-compensation-design.md`，等待用户书面审阅。
+- 用户授权自行完成和测试，等同确认书面规格并选择内联执行。
+- 写入 `docs/superpowers/plans/2026-08-28-mid360-robot-tracking-motion-compensation.md`，任务拆分为候选、跟踪、补偿、Viewer、离线评估和静态里程碑六部分。
