@@ -138,6 +138,7 @@ class RobotCandidateTests(unittest.TestCase):
             np.zeros((3, 2)),
             np.array([[0.0, 0.0, np.nan]]),
             np.array(["not", "numeric", "xyz"]),
+            np.array([[True, False, True]], dtype=bool),
         ]
         for points in invalid_arrays:
             with self.subTest(points=repr(points)):
@@ -308,6 +309,8 @@ class RobotTrackerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             RobotTracker(np.array([0.0, np.nan]), self.config())
         with self.assertRaises(ValueError):
+            RobotTracker(np.array([True, False]), self.config())
+        with self.assertRaises(ValueError):
             RobotTracker(np.array([0.0, 0.0]), self.config()).step(0.0, [object()])
 
 
@@ -357,6 +360,10 @@ class RobotCompensationTests(unittest.TestCase):
             window.add(2.0, np.zeros((1, 2)), np.zeros(3))
         with self.assertRaises(ValueError):
             window.compensated(np.array([0.0, np.nan, 0.0]))
+        with self.assertRaises(ValueError):
+            RobotPointWindow(0.5).add(
+                0.0, np.zeros((1, 3)), np.array([True, False, True])
+            )
 
     def test_process_frame_only_adds_real_tracking_measurements(self):
         """Catches COASTING frames carrying stale robot points into compensation."""
@@ -423,6 +430,68 @@ class RobotCompensationTests(unittest.TestCase):
         self.assertAlmostEqual(summary["speed_median_mps"], 1.0)
         self.assertAlmostEqual(summary["max_planar_jump_m"], 0.1)
         self.assertEqual(summary["compensated_points_final"], 0)
+
+    def test_metrics_use_a_fixed_sample_ring_while_online_counts_keep_growing(self):
+        """Catches unlimited live Viewer memory growth from center/speed history."""
+        try:
+            metrics = RobotTrackingMetrics(max_samples=3)
+        except TypeError:
+            self.fail("RobotTrackingMetrics does not expose a bounded sample capacity")
+
+        for index in range(5):
+            position = np.array([index * 0.1, 0.0, 0.5])
+            result = RobotTrackResult(
+                state=TrackState.TRACKING,
+                position_xyz=position,
+                velocity_xy=np.array([1.0, 0.0]),
+                extent_xyz=np.array([0.4, 0.6, 1.2]),
+                current_points_xyz=np.array([position]),
+                candidate_count=1,
+                association_distance_m=0.01,
+                hit_count=index + 1,
+                missed_frames=0,
+            )
+            metrics.update(
+                RobotFrameOutput(
+                    track=result,
+                    candidates=(),
+                    compensated_points_xyz=np.array([position]),
+                )
+            )
+
+        summary = metrics.summary()
+        self.assertEqual(summary["total_frames"], 5)
+        self.assertEqual(summary["state_counts"]["TRACKING"], 5)
+        self.assertEqual(summary["retained_tracking_samples"], 3)
+        self.assertAlmostEqual(summary["center_p95_minus_p05_xyz_m"][0], 0.18)
+
+    def test_metrics_report_filtered_center_and_compensated_center_error(self):
+        """Catches static acceptance passing a systematically shifted compensated cloud."""
+        metrics = RobotTrackingMetrics()
+        position = np.array([1.0, 2.0, 0.5])
+        result = RobotTrackResult(
+            state=TrackState.TRACKING,
+            position_xyz=position,
+            velocity_xy=np.zeros(2),
+            extent_xyz=np.array([0.4, 0.6, 1.2]),
+            current_points_xyz=np.array([position]),
+            candidate_count=1,
+            association_distance_m=0.0,
+            hit_count=1,
+            missed_frames=0,
+        )
+        metrics.update(
+            RobotFrameOutput(
+                track=result,
+                candidates=(),
+                compensated_points_xyz=np.array([[1.02, 2.0, 0.5]]),
+            )
+        )
+        summary = metrics.summary()
+
+        self.assertEqual(summary["filtered_center_median_xyz_m"], [1.0, 2.0, 0.5])
+        self.assertAlmostEqual(summary["compensated_center_error_median_m"], 0.02)
+        self.assertAlmostEqual(summary["compensated_center_error_p95_m"], 0.02)
 
 
 if __name__ == "__main__":

@@ -24,12 +24,18 @@ class RobotTrackingEvaluatorTests(unittest.TestCase):
             "max_planar_jump_m": 0.2,
             "planar_center_span_m": 0.15,
             "raw_measurement_planar_span_m": 0.25,
+            "speed_median_mps": 0.10,
+            "compensated_center_error_p95_m": 0.04,
+            "tracked_center_seed_offset_m": 0.03,
         }
         after = {
             "tracking_coverage": 0.89,
             "max_planar_jump_m": 0.1,
             "planar_center_span_m": 0.02,
             "raw_measurement_planar_span_m": 0.03,
+            "speed_median_mps": 0.01,
+            "compensated_center_error_p95_m": 0.01,
+            "tracked_center_seed_offset_m": 0.02,
         }
 
         acceptance = evaluator.static_acceptance(before, after, gate_m=0.5)
@@ -39,6 +45,11 @@ class RobotTrackingEvaluatorTests(unittest.TestCase):
         self.assertTrue(acceptance["before_span_improved_at_least_20_percent"])
         self.assertFalse(acceptance["after_tracking_coverage_at_least_0_90"])
         self.assertTrue(acceptance["after_planar_span_at_most_0_05_m"])
+        self.assertTrue(acceptance["before_speed_median_at_most_0_15_mps"])
+        self.assertTrue(
+            acceptance["before_compensated_center_error_p95_at_most_0_05_m"]
+        )
+        self.assertTrue(acceptance["before_seed_offset_at_most_0_10_m"])
         self.assertFalse(acceptance["overall_static_acceptance"])
 
     def test_evaluate_static_sequences_uses_exact_before_after_seeds(self):
@@ -53,6 +64,9 @@ class RobotTrackingEvaluatorTests(unittest.TestCase):
                 "max_planar_jump_m": 0.1,
                 "planar_center_span_m": 0.02,
                 "raw_measurement_planar_span_m": 0.04,
+                "speed_median_mps": 0.01,
+                "compensated_center_error_p95_m": 0.01,
+                "filtered_center_median_xyz_m": [initial_xy[0], initial_xy[1], 0.8],
             }
 
         with tempfile.TemporaryDirectory() as directory:

@@ -133,6 +133,30 @@ def static_acceptance(before, after, gate_m):
             "planar_center_span_m", np.inf
         )
         <= 0.05,
+        "before_speed_median_at_most_0_15_mps": before.get(
+            "speed_median_mps", np.inf
+        )
+        <= 0.15,
+        "after_speed_median_at_most_0_15_mps": after.get(
+            "speed_median_mps", np.inf
+        )
+        <= 0.15,
+        "before_compensated_center_error_p95_at_most_0_05_m": before.get(
+            "compensated_center_error_p95_m", np.inf
+        )
+        <= 0.05,
+        "after_compensated_center_error_p95_at_most_0_05_m": after.get(
+            "compensated_center_error_p95_m", np.inf
+        )
+        <= 0.05,
+        "before_seed_offset_at_most_0_10_m": before.get(
+            "tracked_center_seed_offset_m", np.inf
+        )
+        <= 0.10,
+        "after_seed_offset_at_most_0_10_m": after.get(
+            "tracked_center_seed_offset_m", np.inf
+        )
+        <= 0.10,
     }
     checks["overall_static_acceptance"] = bool(all(checks.values()))
     return checks
@@ -166,9 +190,29 @@ def evaluate_static_sequences(
     after = sequence_runner(Path(after_path), after_seed, **runner_kwargs)
     require_expected_frame_count(before, expected_frames)
     require_expected_frame_count(after, expected_frames)
+    for metrics, seed in ((before, before_seed), (after, after_seed)):
+        center = metrics.get("filtered_center_median_xyz_m")
+        if center is None:
+            metrics["tracked_center_seed_offset_m"] = None
+        else:
+            center = np.asarray(center, dtype=np.float64)
+            if center.shape != (3,) or not np.isfinite(center).all():
+                raise ValueError("filtered center median must be finite XYZ")
+            metrics["tracked_center_seed_offset_m"] = float(
+                np.linalg.norm(center[:2] - seed)
+            )
     return {
         "schema": "mid360-static-tracking-evaluation-v1",
         "configuration": asdict(config),
+        "acceptance_thresholds": {
+            "tracking_coverage_min": 0.90,
+            "max_planar_jump_m": config.association_gate_m,
+            "before_span_improvement_min_ratio": 0.20,
+            "after_planar_span_max_m": 0.05,
+            "static_speed_median_max_mps": 0.15,
+            "compensated_center_error_p95_max_m": 0.05,
+            "tracked_center_seed_offset_max_m": 0.10,
+        },
         "sequences": {
             "before": {"source": Path(before_path).name, "initial_xy_m": before_seed.tolist(), **before},
             "after": {"source": Path(after_path).name, "initial_xy_m": after_seed.tolist(), **after},

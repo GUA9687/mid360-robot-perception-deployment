@@ -1,12 +1,27 @@
 {
   "acceptance": {
+    "after_compensated_center_error_p95_at_most_0_05_m": true,
     "after_max_jump_within_gate": true,
     "after_planar_span_at_most_0_05_m": true,
+    "after_seed_offset_at_most_0_10_m": true,
+    "after_speed_median_at_most_0_15_mps": true,
     "after_tracking_coverage_at_least_0_90": true,
+    "before_compensated_center_error_p95_at_most_0_05_m": true,
     "before_max_jump_within_gate": true,
+    "before_seed_offset_at_most_0_10_m": true,
     "before_span_improved_at_least_20_percent": true,
+    "before_speed_median_at_most_0_15_mps": true,
     "before_tracking_coverage_at_least_0_90": true,
     "overall_static_acceptance": true
+  },
+  "acceptance_thresholds": {
+    "after_planar_span_max_m": 0.05,
+    "before_span_improvement_min_ratio": 0.2,
+    "compensated_center_error_p95_max_m": 0.05,
+    "max_planar_jump_m": 0.5,
+    "static_speed_median_max_mps": 0.15,
+    "tracked_center_seed_offset_max_m": 0.1,
+    "tracking_coverage_min": 0.9
   },
   "configuration": {
     "alpha": 0.6,
@@ -35,7 +50,14 @@
         0.010862554370049349,
         0.02598692663642055
       ],
+      "compensated_center_error_median_m": 0.0013152929641178496,
+      "compensated_center_error_p95_m": 0.003388716016755233,
       "compensated_points_final": 2005,
+      "filtered_center_median_xyz_m": [
+        -1.4227790534167353,
+        -1.5830457797646522,
+        1.017921986503815
+      ],
       "initial_xy_m": [
         -1.4341,
         -1.5858
@@ -49,6 +71,7 @@
         0.030546349287033037
       ],
       "raw_measurement_planar_span_m": 0.023826162901934556,
+      "retained_tracking_samples": 99,
       "source": "mid360_robot_moved_10s_frames.npz",
       "speed_median_mps": 0.00969462760003834,
       "state_counts": {
@@ -58,6 +81,7 @@
         "UNINITIALIZED": 1
       },
       "total_frames": 100,
+      "tracked_center_seed_offset_m": 0.011651161343228042,
       "tracking_coverage": 0.99,
       "tracking_frames": 99
     },
@@ -67,7 +91,14 @@
         0.15631400996171108,
         0.15802137770841873
       ],
+      "compensated_center_error_median_m": 0.02315380280131151,
+      "compensated_center_error_p95_m": 0.04843982033870255,
       "compensated_points_final": 590,
+      "filtered_center_median_xyz_m": [
+        -2.863140021728319,
+        -1.3989640815849123,
+        0.8701406626857014
+      ],
       "initial_xy_m": [
         -2.8409,
         -1.371
@@ -81,6 +112,7 @@
         0.2590165138244629
       ],
       "raw_measurement_planar_span_m": 0.26728285041155103,
+      "retained_tracking_samples": 99,
       "source": "mid360_robot_clean_10s_frames.npz",
       "speed_median_mps": 0.09471015647386156,
       "state_counts": {
@@ -90,6 +122,7 @@
         "UNINITIALIZED": 1
       },
       "total_frames": 100,
+      "tracked_center_seed_offset_m": 0.03572965750414826,
       "tracking_coverage": 0.99,
       "tracking_frames": 99
     }

@@ -1,6 +1,7 @@
 """Pure NumPy single-robot candidates, tracking, and point compensation."""
 
 from dataclasses import dataclass
+from collections import deque
 from enum import IntEnum
 import math
 
@@ -30,7 +31,13 @@ def _integer(value, name, minimum):
 
 def _finite_xyz(xyz, name="xyz"):
     try:
-        points = np.asarray(xyz, dtype=np.float64)
+        raw = np.asarray(xyz)
+    except (TypeError, ValueError) as error:
+        raise ValueError(f"{name} must be numeric") from error
+    if raw.dtype.kind == "b":
+        raise ValueError(f"{name} must not contain boolean coordinates")
+    try:
+        points = np.asarray(raw, dtype=np.float64)
     except (TypeError, ValueError) as error:
         raise ValueError(f"{name} must be numeric") from error
     if points.ndim != 2 or points.shape[1] != 3:
@@ -257,7 +264,10 @@ class RobotTracker:
         if not isinstance(config, RobotTrackingConfig):
             raise ValueError("config must be RobotTrackingConfig")
         try:
-            hint = np.asarray(initial_xy, dtype=np.float64)
+            raw_hint = np.asarray(initial_xy)
+            if raw_hint.dtype.kind == "b":
+                raise ValueError("initial_xy must not contain booleans")
+            hint = np.asarray(raw_hint, dtype=np.float64)
         except (TypeError, ValueError) as error:
             raise ValueError("initial_xy must be numeric") from error
         if hint.shape != (2,) or not np.isfinite(hint).all():
@@ -458,7 +468,10 @@ class RobotPointWindow:
     @staticmethod
     def _center(center_xyz):
         try:
-            center = np.asarray(center_xyz, dtype=np.float64)
+            raw_center = np.asarray(center_xyz)
+            if raw_center.dtype.kind == "b":
+                raise ValueError("center_xyz must not contain booleans")
+            center = np.asarray(raw_center, dtype=np.float64)
         except (TypeError, ValueError) as error:
             raise ValueError("center_xyz must be numeric") from error
         if center.shape != (3,) or not np.isfinite(center).all():
@@ -530,11 +543,14 @@ def process_robot_frame(foreground_xyz, receive_time, tracker, point_window, con
 class RobotTrackingMetrics:
     """Bounded scalar tracking metrics; never retains point clouds."""
 
-    def __init__(self):
+    def __init__(self, max_samples=10000):
+        max_samples = _integer(max_samples, "max_samples", 1)
+        self.max_samples = max_samples
         self.total_frames = 0
         self.state_counts = {state: 0 for state in TrackState}
-        self._centers = []
-        self._speeds = []
+        self._centers = deque(maxlen=max_samples)
+        self._speeds = deque(maxlen=max_samples)
+        self._compensated_center_errors = deque(maxlen=max_samples)
         self._max_planar_jump = 0.0
         self._last_center = None
         self._compensated_points_final = 0
@@ -553,6 +569,14 @@ class RobotTrackingMetrics:
             speed = float(np.linalg.norm(track.velocity_xy))
             self._centers.append(center)
             self._speeds.append(speed)
+            if len(output.compensated_points_xyz):
+                compensated = _finite_xyz(
+                    output.compensated_points_xyz, "compensated_points_xyz"
+                )
+                compensated_center = np.median(compensated, axis=0)
+                self._compensated_center_errors.append(
+                    float(np.linalg.norm(compensated_center - center))
+                )
             if self._last_center is not None:
                 jump = float(np.linalg.norm(center[:2] - self._last_center[:2]))
                 self._max_planar_jump = max(self._max_planar_jump, jump)
@@ -568,10 +592,21 @@ class RobotTrackingMetrics:
             spread_value = spread.tolist()
             planar_span = float(np.linalg.norm(spread[:2]))
             speed_median = float(np.median(self._speeds))
+            filtered_center_median = np.median(centers, axis=0).tolist()
         else:
             spread_value = None
             planar_span = None
             speed_median = None
+            filtered_center_median = None
+        if self._compensated_center_errors:
+            compensated_errors = np.asarray(
+                self._compensated_center_errors, dtype=np.float64
+            )
+            compensated_error_median = float(np.median(compensated_errors))
+            compensated_error_p95 = float(np.percentile(compensated_errors, 95.0))
+        else:
+            compensated_error_median = None
+            compensated_error_p95 = None
         return {
             "total_frames": int(self.total_frames),
             "tracking_frames": int(tracking_frames),
@@ -581,9 +616,13 @@ class RobotTrackingMetrics:
             "state_counts": {
                 state.name: int(self.state_counts[state]) for state in TrackState
             },
+            "retained_tracking_samples": int(len(self._centers)),
             "center_p95_minus_p05_xyz_m": spread_value,
             "planar_center_span_m": planar_span,
+            "filtered_center_median_xyz_m": filtered_center_median,
             "speed_median_mps": speed_median,
+            "compensated_center_error_median_m": compensated_error_median,
+            "compensated_center_error_p95_m": compensated_error_p95,
             "max_planar_jump_m": float(self._max_planar_jump),
             "compensated_points_final": int(self._compensated_points_final),
         }
