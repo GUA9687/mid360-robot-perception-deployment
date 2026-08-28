@@ -121,3 +121,4 @@
 - 审计 index.html 后，通过 `ws://127.0.0.1:8765` 发送网页同款只读 GetRobotIp/ExportMapFromRobot。后端目标已为 172.20.0.47，未切换 IP。
 - 保存 `outputs/robot_export_172.20.0.47/` 三个导出/比较文件；地图、二维码哈希和二维码 7 行逐字段均与 SSH 审计一致。
 - 提交前字节校验发现 Python `write_text` 在 Windows 把后端 LF 转成 CRLF，导致落盘 map/CSV 哈希与 WebSocket/SSH 原文件不同；确认只存在换行转换后用 `write_bytes` 恢复 LF，两个 SHA-256 随即与机器人原文件完全一致。
+- Git 首次提交导出文件时提示未来 checkout 可能把 CSV/mapinfo 转为 CRLF；仓库 blob 哈希当前仍与机器人一致。新增 `.gitattributes` 将两类文件固定为 LF，防止未来 checkout 破坏可复核哈希。
