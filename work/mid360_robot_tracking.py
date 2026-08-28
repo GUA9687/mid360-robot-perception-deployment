@@ -1,6 +1,7 @@
 """Pure NumPy single-robot candidates, tracking, and point compensation."""
 
 from dataclasses import dataclass
+from enum import IntEnum
 import math
 
 import numpy as np
@@ -208,3 +209,237 @@ def generate_robot_candidates(foreground_xyz, config):
         )
     )
     return candidates
+
+
+class TrackState(IntEnum):
+    """Stable numeric states logged by the Viewer diagnostics."""
+
+    UNINITIALIZED = 0
+    TRACKING = 1
+    COASTING = 2
+    LOST = 3
+
+
+@dataclass(frozen=True)
+class RobotTrackResult:
+    """Copy-owned, per-frame single-target tracking result."""
+
+    state: TrackState
+    position_xyz: np.ndarray | None
+    velocity_xy: np.ndarray
+    extent_xyz: np.ndarray | None
+    current_points_xyz: np.ndarray
+    candidate_count: int
+    association_distance_m: float | None
+    hit_count: int
+    missed_frames: int
+
+
+def _validated_candidate(candidate):
+    if not isinstance(candidate, RobotCandidate):
+        raise ValueError("candidates must contain RobotCandidate values")
+    points = _finite_xyz(candidate.points_xyz, "candidate points")
+    center = np.asarray(candidate.center_xyz, dtype=np.float64)
+    extent = np.asarray(candidate.extent_xyz, dtype=np.float64)
+    if center.shape != (3,) or extent.shape != (3,):
+        raise ValueError("candidate center and extent must have shape (3,)")
+    if not np.isfinite(center).all() or not np.isfinite(extent).all():
+        raise ValueError("candidate center and extent must be finite")
+    if np.any(extent < 0) or int(candidate.point_count) != len(points):
+        raise ValueError("candidate extent or point count is invalid")
+    return candidate
+
+
+class RobotTracker:
+    """Explicit-hint, single-target α-β tracker with bounded coasting."""
+
+    def __init__(self, initial_xy, config):
+        if not isinstance(config, RobotTrackingConfig):
+            raise ValueError("config must be RobotTrackingConfig")
+        try:
+            hint = np.asarray(initial_xy, dtype=np.float64)
+        except (TypeError, ValueError) as error:
+            raise ValueError("initial_xy must be numeric") from error
+        if hint.shape != (2,) or not np.isfinite(hint).all():
+            raise ValueError("initial_xy must be finite with shape (2,)")
+        self.config = config
+        self.initial_xy = hint.copy()
+        self.state = TrackState.UNINITIALIZED
+        self.position_xyz = None
+        self.velocity_xy = np.zeros(2, dtype=np.float64)
+        self.extent_xyz = None
+        self.hit_count = 0
+        self.missed_frames = 0
+        self._reference_point_count = None
+        self._last_time = None
+        self._pending_candidate = None
+        self._pending_time = None
+        self._pending_hits = 0
+
+    def _result(self, *, candidate_count, points=None, association_distance=None):
+        return RobotTrackResult(
+            state=self.state,
+            position_xyz=None if self.position_xyz is None else self.position_xyz.copy(),
+            velocity_xy=self.velocity_xy.copy(),
+            extent_xyz=None if self.extent_xyz is None else self.extent_xyz.copy(),
+            current_points_xyz=(
+                np.empty((0, 3), dtype=np.float64)
+                if points is None
+                else np.asarray(points, dtype=np.float64).copy()
+            ),
+            candidate_count=int(candidate_count),
+            association_distance_m=(
+                None if association_distance is None else float(association_distance)
+            ),
+            hit_count=int(self.hit_count),
+            missed_frames=int(self.missed_frames),
+        )
+
+    def _select_near(self, candidates, target_xy, gate, reference_extent=None, reference_count=None):
+        best = None
+        best_score = math.inf
+        best_distance = None
+        for candidate in candidates:
+            distance = float(np.linalg.norm(candidate.center_xyz[:2] - target_xy))
+            if distance > gate:
+                continue
+            score = distance / gate
+            if reference_extent is not None:
+                scale = np.maximum(reference_extent, 0.1)
+                score += 0.20 * float(
+                    np.linalg.norm((candidate.extent_xyz - reference_extent) / scale)
+                )
+            if reference_count is not None:
+                score += 0.05 * abs(
+                    math.log((candidate.point_count + 1) / (reference_count + 1))
+                )
+            key = (score, -candidate.point_count, candidate.center_xyz[0], candidate.center_xyz[1])
+            if best is None or key < best_score:
+                best = candidate
+                best_score = key
+                best_distance = distance
+        return best, best_distance
+
+    def _reset_pending(self):
+        self._pending_candidate = None
+        self._pending_time = None
+        self._pending_hits = 0
+
+    def _initialize_from(self, candidate, receive_time):
+        previous = self._pending_candidate
+        previous_time = self._pending_time
+        self.position_xyz = candidate.center_xyz.astype(np.float64).copy()
+        if previous is not None and previous_time is not None and receive_time > previous_time:
+            self.velocity_xy = (
+                candidate.center_xyz[:2] - previous.center_xyz[:2]
+            ) / (receive_time - previous_time)
+        else:
+            self.velocity_xy = np.zeros(2, dtype=np.float64)
+        self.extent_xyz = candidate.extent_xyz.astype(np.float64).copy()
+        self._reference_point_count = float(candidate.point_count)
+        self.state = TrackState.TRACKING
+        self.hit_count = max(self.config.confirm_hits, self._pending_hits)
+        self.missed_frames = 0
+        self._reset_pending()
+
+    def _attempt_initialization(self, receive_time, candidates, result_state):
+        candidate, distance = self._select_near(
+            candidates, self.initial_xy, self.config.initial_gate_m
+        )
+        if candidate is None:
+            self._reset_pending()
+            self.state = result_state
+            return self._result(candidate_count=len(candidates))
+        if self._pending_candidate is not None:
+            pending_distance = float(
+                np.linalg.norm(
+                    candidate.center_xyz[:2] - self._pending_candidate.center_xyz[:2]
+                )
+            )
+            if pending_distance <= self.config.association_gate_m:
+                self._pending_hits += 1
+            else:
+                self._pending_hits = 1
+        else:
+            self._pending_hits = 1
+        previous_candidate = self._pending_candidate
+        previous_time = self._pending_time
+        self._pending_candidate = candidate
+        self._pending_time = receive_time
+        if self._pending_hits >= self.config.confirm_hits:
+            if previous_candidate is not None:
+                self._pending_candidate = previous_candidate
+                self._pending_time = previous_time
+            self._initialize_from(candidate, receive_time)
+            return self._result(
+                candidate_count=len(candidates),
+                points=candidate.points_xyz,
+                association_distance=distance,
+            )
+        self.state = result_state
+        return self._result(candidate_count=len(candidates))
+
+    def step(self, receive_time, candidates):
+        """Advance one strictly-monotonic frame and return a copy-owned result."""
+        receive_time = _finite_float(receive_time, "receive_time")
+        if self._last_time is not None and receive_time <= self._last_time:
+            raise ValueError("receive_time must be strictly increasing")
+        try:
+            candidate_list = list(candidates)
+        except TypeError as error:
+            raise ValueError("candidates must be iterable") from error
+        for candidate in candidate_list:
+            _validated_candidate(candidate)
+
+        previous_time = self._last_time
+        self._last_time = receive_time
+        if self.state in (TrackState.UNINITIALIZED, TrackState.LOST):
+            return self._attempt_initialization(receive_time, candidate_list, self.state)
+
+        dt = receive_time - previous_time
+        prediction_xy = self.position_xyz[:2] + self.velocity_xy * dt
+        candidate, distance = self._select_near(
+            candidate_list,
+            prediction_xy,
+            self.config.association_gate_m,
+            self.extent_xyz,
+            self._reference_point_count,
+        )
+        if candidate is None:
+            self.missed_frames += 1
+            self.hit_count = 0
+            self.position_xyz[:2] = prediction_xy
+            if self.missed_frames <= self.config.max_missed_frames:
+                self.state = TrackState.COASTING
+                return self._result(candidate_count=len(candidate_list))
+            self.state = TrackState.LOST
+            self.position_xyz = None
+            self.extent_xyz = None
+            self.velocity_xy = np.zeros(2, dtype=np.float64)
+            self._reference_point_count = None
+            self._reset_pending()
+            return self._result(candidate_count=len(candidate_list))
+
+        residual = candidate.center_xyz[:2] - prediction_xy
+        self.position_xyz[:2] = prediction_xy + self.config.alpha * residual
+        self.velocity_xy = self.velocity_xy + self.config.beta * residual / dt
+        self.position_xyz[2] = (
+            self.position_xyz[2]
+            + self.config.alpha * (candidate.center_xyz[2] - self.position_xyz[2])
+        )
+        self.extent_xyz = (
+            (1.0 - self.config.extent_alpha) * self.extent_xyz
+            + self.config.extent_alpha * candidate.extent_xyz
+        )
+        self._reference_point_count = (
+            (1.0 - self.config.extent_alpha) * self._reference_point_count
+            + self.config.extent_alpha * candidate.point_count
+        )
+        self.state = TrackState.TRACKING
+        self.hit_count += 1
+        self.missed_frames = 0
+        return self._result(
+            candidate_count=len(candidate_list),
+            points=candidate.points_xyz,
+            association_distance=distance,
+        )

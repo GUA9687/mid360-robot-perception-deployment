@@ -5,15 +5,24 @@ import unittest
 import numpy as np
 
 try:
-    from work.mid360_robot_tracking import (
-        RobotCandidate,
-        RobotTrackingConfig,
-        generate_robot_candidates,
-    )
+    import work.mid360_robot_tracking as tracking
 except (ImportError, ModuleNotFoundError):
+    tracking = None
+
+if tracking is None:
     RobotCandidate = None
     RobotTrackingConfig = None
     generate_robot_candidates = None
+    RobotTracker = None
+    RobotTrackResult = None
+    TrackState = None
+else:
+    RobotCandidate = tracking.RobotCandidate
+    RobotTrackingConfig = tracking.RobotTrackingConfig
+    generate_robot_candidates = tracking.generate_robot_candidates
+    RobotTracker = getattr(tracking, "RobotTracker", None)
+    RobotTrackResult = getattr(tracking, "RobotTrackResult", None)
+    TrackState = getattr(tracking, "TrackState", None)
 
 
 class RobotCandidateTests(unittest.TestCase):
@@ -142,6 +151,156 @@ class RobotCandidateTests(unittest.TestCase):
             with self.subTest(overrides=overrides):
                 with self.assertRaises(ValueError):
                     self.permissive_config(**overrides)
+
+
+class RobotTrackerTests(unittest.TestCase):
+    """Tests the observable state, association, and filtering contracts."""
+
+    def setUp(self):
+        self.assertIsNotNone(RobotTracker, "RobotTracker is not implemented")
+
+    @staticmethod
+    def config(**overrides):
+        values = {
+            "initial_gate_m": 0.5,
+            "association_gate_m": 0.4,
+            "confirm_hits": 2,
+            "max_missed_frames": 2,
+            "alpha": 0.6,
+            "beta": 0.15,
+            "extent_alpha": 0.4,
+        }
+        values.update(overrides)
+        return RobotTrackingConfig(**values)
+
+    @staticmethod
+    def candidate_at(x, y=0.0, *, extent=(0.4, 0.6, 1.2), count=30):
+        center = np.array([x, y, 0.8], dtype=np.float64)
+        extent = np.asarray(extent, dtype=np.float64)
+        offsets = np.linspace(-0.5, 0.5, count)[:, None] * extent[None, :]
+        points = center + offsets
+        return RobotCandidate(
+            points_xyz=points,
+            center_xyz=center,
+            min_xyz=center - extent / 2,
+            max_xyz=center + extent / 2,
+            extent_xyz=extent,
+            point_count=count,
+        )
+
+    def establish_track(self, tracker):
+        first = tracker.step(0.0, [self.candidate_at(0.02)])
+        second = tracker.step(0.1, [self.candidate_at(0.08)])
+        self.assertEqual(first.state, TrackState.UNINITIALIZED)
+        self.assertEqual(second.state, TrackState.TRACKING)
+        return second
+
+    def test_state_codes_and_confirmation_prevent_one_frame_false_track(self):
+        """Catches a single foreground flash immediately becoming TRACKING."""
+        self.assertEqual(
+            [state.value for state in TrackState],
+            [0, 1, 2, 3],
+        )
+        tracker = RobotTracker(np.array([0.0, 0.0]), self.config())
+
+        first = tracker.step(0.0, [self.candidate_at(0.02)])
+        second = tracker.step(0.1, [self.candidate_at(0.08)])
+
+        self.assertEqual(first.state, TrackState.UNINITIALIZED)
+        self.assertIsNone(first.position_xyz)
+        self.assertEqual(first.current_points_xyz.shape, (0, 3))
+        self.assertEqual(second.state, TrackState.TRACKING)
+        self.assertEqual(second.hit_count, 2)
+        self.assertGreater(len(second.current_points_xyz), 0)
+
+    def test_prediction_gate_rejects_large_distant_distractor(self):
+        """Catches selecting the largest cluster instead of the predicted robot."""
+        tracker = RobotTracker(np.array([0.0, 0.0]), self.config())
+        self.establish_track(tracker)
+
+        result = tracker.step(
+            0.2,
+            [self.candidate_at(3.0, count=300), self.candidate_at(0.15, count=25)],
+        )
+
+        self.assertEqual(result.state, TrackState.TRACKING)
+        self.assertLess(result.position_xyz[0], 0.3)
+        self.assertEqual(result.candidate_count, 2)
+        self.assertLess(result.association_distance_m, 0.2)
+
+    def test_geometry_breaks_equal_distance_tie(self):
+        """Catches an equal-distance wall fragment winning over robot-like geometry."""
+        tracker = RobotTracker(np.array([0.0, 0.0]), self.config())
+        self.establish_track(tracker)
+
+        result = tracker.step(
+            0.2,
+            [
+                self.candidate_at(-0.02, extent=(1.1, 1.1, 0.25)),
+                self.candidate_at(0.18, extent=(0.4, 0.6, 1.2)),
+            ],
+        )
+
+        self.assertGreater(result.position_xyz[0], 0.05)
+
+    def test_alpha_beta_filter_converges_on_constant_velocity(self):
+        """Catches a tracker that never estimates velocity or lags unboundedly."""
+        tracker = RobotTracker(
+            np.array([0.0, 0.0]),
+            self.config(confirm_hits=1, alpha=0.7, beta=0.25),
+        )
+        result = None
+        for index in range(11):
+            result = tracker.step(index * 0.1, [self.candidate_at(index * 0.1)])
+
+        self.assertEqual(result.state, TrackState.TRACKING)
+        self.assertAlmostEqual(result.position_xyz[0], 1.0, delta=0.04)
+        self.assertAlmostEqual(result.velocity_xy[0], 1.0, delta=0.25)
+
+    def test_coasting_reacquires_then_lost_requires_initial_hint(self):
+        """Catches stale points during coasting and unconstrained LOST reattachment."""
+        tracker = RobotTracker(np.array([0.0, 0.0]), self.config())
+        self.establish_track(tracker)
+
+        coast = tracker.step(0.2, [])
+        self.assertEqual(coast.state, TrackState.COASTING)
+        self.assertEqual(coast.missed_frames, 1)
+        self.assertEqual(coast.current_points_xyz.shape, (0, 3))
+
+        recovered = tracker.step(0.3, [self.candidate_at(0.16)])
+        self.assertEqual(recovered.state, TrackState.TRACKING)
+        self.assertEqual(recovered.missed_frames, 0)
+
+        tracker.step(0.4, [])
+        tracker.step(0.5, [])
+        lost = tracker.step(0.6, [])
+        self.assertEqual(lost.state, TrackState.LOST)
+        self.assertIsNone(lost.position_xyz)
+
+        still_lost = tracker.step(0.7, [self.candidate_at(4.0)])
+        pending = tracker.step(0.8, [self.candidate_at(0.1)])
+        reinitialized = tracker.step(0.9, [self.candidate_at(0.12)])
+        self.assertEqual(still_lost.state, TrackState.LOST)
+        self.assertEqual(pending.state, TrackState.LOST)
+        self.assertEqual(reinitialized.state, TrackState.TRACKING)
+
+    def test_time_and_candidate_inputs_are_validated_and_results_own_arrays(self):
+        """Catches zero dt, NaN time, wrong candidate types, or aliased outputs."""
+        tracker = RobotTracker(np.array([0.0, 0.0]), self.config(confirm_hits=1))
+        candidate = self.candidate_at(0.05)
+        result = tracker.step(1.0, [candidate])
+        saved = result.current_points_xyz.copy()
+        candidate.points_xyz[:] = 99.0
+        self.assertTrue(np.array_equal(result.current_points_xyz, saved))
+
+        with self.assertRaises(ValueError):
+            tracker.step(1.0, [self.candidate_at(0.1)])
+        with self.assertRaises(ValueError):
+            tracker.step(np.nan, [])
+        with self.assertRaises(ValueError):
+            RobotTracker(np.array([0.0, np.nan]), self.config())
+        with self.assertRaises(ValueError):
+            RobotTracker(np.array([0.0, 0.0]), self.config()).step(0.0, [object()])
 
 
 if __name__ == "__main__":
