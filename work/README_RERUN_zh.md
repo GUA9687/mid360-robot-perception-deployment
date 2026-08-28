@@ -68,3 +68,33 @@ work\.venv-rerun\Scripts\python.exe work\mid360_rerun_viewer.py `
 ```
 
 常用校准文件均有默认值；如激光雷达支架移动，显式传入重新标定的 `--transform`，并同时提供匹配的 `--background`。可以使用 `--motion-json PATH` 覆盖动作确认标注；若该文件路径不存在，程序不记录该静态标注。
+
+## 单机器人逐帧跟踪
+
+跟踪默认启用，并从 `--motion-json` 的 `after_move.center_median_xyz_m` 读取初始 XY。也可以显式指定：
+
+```powershell
+work\.venv-rerun\Scripts\python.exe work\mid360_rerun_viewer.py `
+  --sequence outputs\pointcloud\mid360_robot_moved_10s_frames.npz `
+  --mode rrd --output-rrd outputs\pointcloud\tracking.rrd `
+  --initial-robot-x -1.4341 --initial-robot-y -1.5858
+```
+
+常用参数：
+
+- `--robot-gate-m`：预测位置到候选的最大平面关联距离，默认 0.50 m。
+- `--robot-max-missed`：允许短时预测而没有测量的最大帧数，默认 5。
+- `--robot-grid-m`：候选的 XY 连通网格大小，默认 0.15 m。
+- `--disable-robot-tracking`：完全保留旧的背景/raw/dense/foreground 行为，不要求初始位置。
+
+状态码：`0=UNINITIALIZED`、`1=TRACKING`、`2=COASTING`、`3=LOST`。COASTING 只显示预测中心，不沿用旧机器人点；LOST 不输出中心、包围盒或补偿点。
+
+新增图层：
+
+- `world/robot/current_points`：当前有效机器人候选点，橙红色。
+- `world/robot/box`：平滑包围盒。
+- `world/robot/center`：滤波中心。
+- `world/robot/trajectory`：有长度上限的中心轨迹。
+- `world/robot/compensated_500ms`：绿色机器人补偿点。
+
+绿色层只平移已关联的机器人点，绝不平移墙、地面、围栏或蓝色全场密集层。第一版只补偿平移，不估计偏航旋转。

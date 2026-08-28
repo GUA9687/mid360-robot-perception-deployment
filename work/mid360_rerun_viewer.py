@@ -26,6 +26,16 @@ from mid360_rerun_pipeline import (
     load_ground_transform,
     prepare_frame_layers,
 )
+from mid360_robot_tracking import (
+    RobotFrameOutput,
+    RobotPointWindow,
+    RobotTrackResult,
+    RobotTracker,
+    RobotTrackingConfig,
+    RobotTrackingMetrics,
+    TrackState,
+    process_robot_frame,
+)
 from ros1_topic_probe import POINTCLOUD2_MD5, decode_pointcloud_points, recv_exact, ros_header
 
 
@@ -42,6 +52,16 @@ def _positive_float(value):
         raise argparse.ArgumentTypeError("must be a number") from error
     if not np.isfinite(result) or result <= 0:
         raise argparse.ArgumentTypeError("must be finite and positive")
+    return result
+
+
+def _finite_float_argument(value):
+    try:
+        result = float(value)
+    except (TypeError, ValueError) as error:
+        raise argparse.ArgumentTypeError("must be a number") from error
+    if not np.isfinite(result):
+        raise argparse.ArgumentTypeError("must be finite")
     return result
 
 
@@ -85,6 +105,12 @@ def parse_args(argv=None):
     parser.add_argument("--web-port", type=_positive_int, default=9090)
     parser.add_argument("--no-open-browser", action="store_true")
     parser.add_argument("--hold-seconds", type=float, default=0.0)
+    parser.add_argument("--initial-robot-x", type=_finite_float_argument)
+    parser.add_argument("--initial-robot-y", type=_finite_float_argument)
+    parser.add_argument("--robot-gate-m", type=_positive_float, default=0.50)
+    parser.add_argument("--robot-max-missed", type=_nonnegative_int, default=5)
+    parser.add_argument("--robot-grid-m", type=_positive_float, default=0.15)
+    parser.add_argument("--disable-robot-tracking", action="store_true")
     args = parser.parse_args(argv)
     if args.mode == "rrd" and args.output_rrd is None:
         parser.error("--output-rrd is required in rrd mode")
@@ -96,7 +122,54 @@ def parse_args(argv=None):
         parser.error("--rerun-exe must name an existing file for native/web mode")
     if not np.isfinite(args.hold_seconds) or args.hold_seconds < 0:
         parser.error("--hold-seconds must be finite and non-negative")
+    if (args.initial_robot_x is None) != (args.initial_robot_y is None):
+        parser.error("--initial-robot-x and --initial-robot-y must be provided together")
     return args
+
+
+def resolve_tracking_setup(args):
+    """Validate tracking configuration and resolve the explicit world-XY seed."""
+    if args.disable_robot_tracking:
+        return None, None
+    config = RobotTrackingConfig(
+        grid_size_m=args.robot_grid_m,
+        initial_gate_m=max(0.80, args.robot_gate_m),
+        association_gate_m=args.robot_gate_m,
+        max_missed_frames=args.robot_max_missed,
+        window_seconds=args.window_ms / 1000.0,
+    )
+    if args.initial_robot_x is not None:
+        return config, np.array(
+            [args.initial_robot_x, args.initial_robot_y], dtype=np.float64
+        )
+    try:
+        motion = json.loads(Path(args.motion_json).read_text(encoding="utf-8"))
+        center = np.asarray(
+            motion["after_move"]["center_median_xyz_m"], dtype=np.float64
+        )
+    except (OSError, KeyError, TypeError, ValueError, json.JSONDecodeError) as error:
+        raise ValueError(
+            "initial robot XY is unavailable; provide both --initial-robot-x and "
+            "--initial-robot-y or a valid --motion-json"
+        ) from error
+    if center.shape != (3,) or not np.isfinite(center).all():
+        raise ValueError("initial robot center in motion JSON must be finite XYZ")
+    return config, center[:2].copy()
+
+
+def tracking_summary(args, metrics, initial_xy):
+    """Return explicit JSON-safe tracking enablement and metrics."""
+    if args.disable_robot_tracking:
+        return {
+            "robot_tracking_enabled": False,
+            "robot_initial_xy_m": None,
+            "robot_tracking": None,
+        }
+    return {
+        "robot_tracking_enabled": True,
+        "robot_initial_xy_m": np.asarray(initial_xy, dtype=np.float64).tolist(),
+        "robot_tracking": metrics.summary(),
+    }
 
 
 def bounded_frames(source, max_frames):
@@ -252,11 +325,26 @@ def iter_live_sequence(master_uri, publisher_node, topic):
 class RerunLogger:
     """Small lazy-import logging boundary for frame layers and diagnostics."""
 
-    def __init__(self, rr, transform, background_model, motion_path=None):
+    def __init__(
+        self,
+        rr,
+        transform,
+        background_model,
+        motion_path=None,
+        trajectory_limit=500,
+    ):
+        if (
+            isinstance(trajectory_limit, bool)
+            or not isinstance(trajectory_limit, int)
+            or trajectory_limit <= 0
+        ):
+            raise ValueError("trajectory_limit must be a positive integer")
         self.rr = rr
         self.transform = transform
         self.background_model = background_model
         self.motion_path = motion_path
+        self.trajectory_limit = trajectory_limit
+        self._robot_trajectory = []
         self._static_logged = False
 
     def log_static(self):
@@ -291,7 +379,107 @@ class RerunLogger:
             )
         self._static_logged = True
 
-    def log_frame(self, frame_index, input_points, raw_xyz, dense_xyz, foreground_xyz, processing_ms, dense_updated):
+    def _clear(self, path):
+        self.rr.log(path, self.rr.Clear(recursive=False))
+
+    def _log_robot(self, output):
+        rr = self.rr
+        track = output.track
+        tracking_measurement = (
+            track.state is TrackState.TRACKING and len(track.current_points_xyz) > 0
+        )
+        if tracking_measurement:
+            rr.log(
+                "world/robot/current_points",
+                rr.Points3D(
+                    track.current_points_xyz,
+                    colors=[255, 110, 20, 255],
+                    radii=rr.Radius.ui_points(2.0),
+                ),
+            )
+            rr.log(
+                "world/robot/box",
+                rr.Boxes3D(
+                    centers=[track.position_xyz],
+                    sizes=[track.extent_xyz],
+                    colors=[[255, 170, 0, 180]],
+                    labels=["robot"],
+                    show_labels=True,
+                ),
+            )
+            if len(output.compensated_points_xyz):
+                rr.log(
+                    "world/robot/compensated_500ms",
+                    rr.Points3D(
+                        output.compensated_points_xyz,
+                        colors=[50, 255, 120, 220],
+                        radii=rr.Radius.ui_points(2.0),
+                    ),
+                )
+            else:
+                self._clear("world/robot/compensated_500ms")
+            self._robot_trajectory.append(np.asarray(track.position_xyz).copy())
+            self._robot_trajectory = self._robot_trajectory[-self.trajectory_limit :]
+            rr.log(
+                "world/robot/trajectory",
+                rr.LineStrips3D(
+                    [self._robot_trajectory],
+                    colors=[255, 210, 0, 255],
+                    radii=rr.Radius.ui_points(2.0),
+                ),
+            )
+        else:
+            self._clear("world/robot/current_points")
+            self._clear("world/robot/box")
+            self._clear("world/robot/compensated_500ms")
+
+        if track.position_xyz is not None:
+            rr.log(
+                "world/robot/center",
+                rr.Points3D(
+                    [track.position_xyz],
+                    colors=[255, 230, 0, 255],
+                    radii=rr.Radius.ui_points(5.0),
+                ),
+            )
+        else:
+            self._clear("world/robot/center")
+
+        diagnostics = {
+            "diagnostics/robot_candidate_count": len(output.candidates),
+            "diagnostics/robot_point_count": len(track.current_points_xyz),
+            "diagnostics/robot_track_state_code": int(track.state),
+            "diagnostics/robot_speed_mps": float(np.linalg.norm(track.velocity_xy)),
+            "diagnostics/robot_missed_frames": track.missed_frames,
+            "diagnostics/robot_compensated_points": len(output.compensated_points_xyz),
+        }
+        for path, value in diagnostics.items():
+            rr.log(path, rr.Scalars(value))
+        if track.position_xyz is not None:
+            for name, value in zip(("x", "y", "z"), track.position_xyz):
+                rr.log(f"diagnostics/robot_center_{name}", rr.Scalars(float(value)))
+        else:
+            for name in ("x", "y", "z"):
+                self._clear(f"diagnostics/robot_center_{name}")
+        if track.association_distance_m is None:
+            self._clear("diagnostics/robot_association_distance_m")
+        else:
+            rr.log(
+                "diagnostics/robot_association_distance_m",
+                rr.Scalars(track.association_distance_m),
+            )
+
+    def log_frame(
+        self,
+        frame_index,
+        input_points,
+        raw_xyz,
+        dense_xyz,
+        foreground_xyz,
+        processing_ms,
+        dense_updated,
+        robot_output=None,
+    ):
         rr = self.rr
         rr.set_time("frame", sequence=frame_index)
         rr.log("world/lidar/raw_100ms", rr.Points3D(raw_xyz, colors=[255, 255, 255, 255], radii=rr.Radius.ui_points(1.0)))
@@ -306,6 +494,8 @@ class RerunLogger:
             "diagnostics/processing_ms": processing_ms,
         }.items():
             rr.log(path, rr.Scalars(value))
+        if robot_output is not None:
+            self._log_robot(robot_output)
 
 
 def _configure_rerun(args, rr, popen_factory=subprocess.Popen, readiness_waiter=wait_for_tcp_ready):
@@ -332,6 +522,7 @@ def run(args):
 
     transform = load_ground_transform(args.transform)
     background_model = load_background_npz(args.background)
+    tracking_config, initial_xy = resolve_tracking_setup(args)
     process = None
     source = None
     try:
@@ -341,6 +532,14 @@ def run(args):
         source_mode = "offline" if args.sequence is not None else "live"
         source = iter_offline_sequence(args.sequence) if args.sequence is not None else iter_live_sequence(args.master_uri, args.publisher_node, args.topic)
         dense_window = SlidingPointWindow(args.window_ms / 1000.0)
+        if tracking_config is None:
+            robot_tracker = None
+            robot_window = None
+            robot_metrics = None
+        else:
+            robot_tracker = RobotTracker(initial_xy, tracking_config)
+            robot_window = RobotPointWindow(tracking_config.window_seconds)
+            robot_metrics = RobotTrackingMetrics()
         processed = 0
         first_time = None
         last_time = None
@@ -350,10 +549,21 @@ def run(args):
             raw_xyz, dense_xyz, foreground_xyz = prepare_frame_layers(
                 points, background_model, transform, dense_window, receive_time
             )
+            robot_output = None
+            if tracking_config is not None:
+                robot_output = process_robot_frame(
+                    foreground_xyz,
+                    receive_time,
+                    robot_tracker,
+                    robot_window,
+                    tracking_config,
+                )
+                robot_metrics.update(robot_output)
             processing_ms = (time.perf_counter() - started) * 1000.0
             logger.log_frame(
                 frame_index, len(points), raw_xyz, dense_xyz, foreground_xyz, processing_ms,
                 dense_updated=(processed % args.dense_every == 0),
+                robot_output=robot_output,
             )
             processed += 1
             first_time = receive_time if first_time is None else first_time
@@ -377,6 +587,7 @@ def run(args):
             "background": str(args.background),
             **playback_bound_summary(args),
             **visualization_summary(args, grpc_uri),
+            **tracking_summary(args, robot_metrics, initial_xy),
         }
         print(json.dumps(summary, ensure_ascii=False))
         return summary

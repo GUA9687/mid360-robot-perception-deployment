@@ -2,11 +2,15 @@ import importlib.util
 import contextlib
 import io
 import inspect
+import json
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 from types import SimpleNamespace
 import unittest
+
+import numpy as np
 
 
 WORK_DIRECTORY = Path(__file__).resolve().parent
@@ -325,6 +329,214 @@ class Mid360RerunViewerCliTests(unittest.TestCase):
                 readiness_waiter=lambda host, port: events.append("ready"),
             )
         self.assertEqual(events, ["rr.init", "ready", "rr.connect_grpc", "child.terminate", "child.wait"])
+
+    def test_tracking_cli_requires_paired_seed_and_valid_parameters(self):
+        """Catches half-specified seeds and unsafe tracking thresholds."""
+        module = self.load_module()
+        base = ["--sequence", "frames.npz", "--mode", "rrd", "--output-rrd", "out.rrd"]
+        invalid = [
+            base + ["--initial-robot-x", "1.0"],
+            base + ["--initial-robot-y", "1.0"],
+            base + ["--robot-gate-m", "0"],
+            base + ["--robot-grid-m", "nan"],
+            base + ["--robot-max-missed", "-1"],
+        ]
+        for argv in invalid:
+            with self.subTest(argv=argv), contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit):
+                    module.parse_args(argv)
+
+        with contextlib.redirect_stderr(io.StringIO()):
+            try:
+                args = module.parse_args(
+                    base
+                    + [
+                        "--initial-robot-x",
+                        "-1.4",
+                        "--initial-robot-y",
+                        "-1.6",
+                        "--robot-gate-m",
+                        "0.6",
+                        "--robot-max-missed",
+                        "7",
+                        "--robot-grid-m",
+                        "0.2",
+                    ]
+                )
+            except SystemExit:
+                self.fail("tracking CLI options are not implemented")
+        self.assertEqual((args.initial_robot_x, args.initial_robot_y), (-1.4, -1.6))
+        self.assertEqual(args.robot_gate_m, 0.6)
+        self.assertEqual(args.robot_max_missed, 7)
+        self.assertEqual(args.robot_grid_m, 0.2)
+
+    def test_tracking_setup_uses_motion_seed_and_disabled_mode_needs_no_file(self):
+        """Catches starting Rerun before validating the explicit tracking seed."""
+        module = self.load_module()
+        self.assertTrue(
+            hasattr(module, "resolve_tracking_setup"),
+            "resolve_tracking_setup is not implemented",
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            motion_path = Path(directory) / "motion.json"
+            motion_path.write_text(
+                json.dumps(
+                    {"after_move": {"center_median_xyz_m": [-1.4, -1.6, 0.8]}}
+                ),
+                encoding="utf-8",
+            )
+            args = module.parse_args(
+                [
+                    "--sequence",
+                    "frames.npz",
+                    "--mode",
+                    "rrd",
+                    "--output-rrd",
+                    "out.rrd",
+                    "--motion-json",
+                    str(motion_path),
+                ]
+            )
+            config, initial_xy = module.resolve_tracking_setup(args)
+            self.assertTrue(np.allclose(initial_xy, [-1.4, -1.6]))
+            self.assertEqual(config.window_seconds, 0.5)
+
+            missing = Path(directory) / "missing.json"
+            args.motion_json = missing
+            with self.assertRaisesRegex(ValueError, "initial robot"):
+                module.resolve_tracking_setup(args)
+            args.disable_robot_tracking = True
+            self.assertEqual(module.resolve_tracking_setup(args), (None, None))
+
+    def test_rerun_logger_logs_tracking_layers_and_clears_stale_measurements(self):
+        """Catches missing robot layers or carried-forward points during coasting."""
+        module = self.load_module()
+        for name in ("TrackState", "RobotTrackResult", "RobotFrameOutput"):
+            self.assertTrue(hasattr(module, name), f"Viewer tracking import {name} is missing")
+        events = []
+
+        class Radius:
+            @staticmethod
+            def ui_points(value):
+                return ("radius", value)
+
+        class FakeRerun:
+
+            def set_time(self, timeline, sequence):
+                events.append(("time", timeline, sequence))
+
+            def log(self, path, value, **kwargs):
+                events.append(("log", path, value, kwargs))
+
+            @staticmethod
+            def Points3D(points, **kwargs):
+                return ("Points3D", np.asarray(points).copy(), kwargs)
+
+            @staticmethod
+            def Boxes3D(**kwargs):
+                return ("Boxes3D", kwargs)
+
+            @staticmethod
+            def LineStrips3D(points, **kwargs):
+                return ("LineStrips3D", np.asarray(points).copy(), kwargs)
+
+            @staticmethod
+            def Scalars(value):
+                return ("Scalars", value)
+
+            @staticmethod
+            def Clear(recursive=False):
+                return ("Clear", recursive)
+
+        FakeRerun.Radius = Radius
+
+        def output(state, points=True):
+            has_position = state is not module.TrackState.LOST
+            track = module.RobotTrackResult(
+                state=state,
+                position_xyz=np.array([1.0, 2.0, 0.8]) if has_position else None,
+                velocity_xy=np.array([0.3, 0.4]),
+                extent_xyz=np.array([0.4, 0.6, 1.2]) if has_position else None,
+                current_points_xyz=(
+                    np.array([[1.0, 2.0, 0.8]]) if points else np.empty((0, 3))
+                ),
+                candidate_count=2,
+                association_distance_m=0.1 if points else None,
+                hit_count=3,
+                missed_frames=0 if points else 1,
+            )
+            return module.RobotFrameOutput(
+                track=track,
+                candidates=(),
+                compensated_points_xyz=(
+                    np.array([[1.0, 2.0, 0.8]]) if points else np.empty((0, 3))
+                ),
+            )
+
+        logger = module.RerunLogger(FakeRerun(), {}, {}, trajectory_limit=3)
+        base_args = (
+            0,
+            10,
+            np.zeros((1, 3)),
+            np.zeros((2, 3)),
+            np.zeros((1, 3)),
+            1.0,
+            True,
+        )
+        logger.log_frame(*base_args, robot_output=output(module.TrackState.TRACKING))
+        tracked_paths = {event[1] for event in events if event[0] == "log"}
+        for path in (
+            "world/robot/current_points",
+            "world/robot/box",
+            "world/robot/center",
+            "world/robot/trajectory",
+            "world/robot/compensated_500ms",
+            "diagnostics/robot_track_state_code",
+            "diagnostics/robot_speed_mps",
+        ):
+            self.assertIn(path, tracked_paths)
+
+        events.clear()
+        logger.log_frame(
+            *base_args,
+            robot_output=output(module.TrackState.COASTING, points=False),
+        )
+        clear_paths = {
+            event[1]
+            for event in events
+            if event[0] == "log" and event[2][0] == "Clear"
+        }
+        self.assertIn("world/robot/current_points", clear_paths)
+        self.assertIn("world/robot/box", clear_paths)
+        self.assertIn("world/robot/compensated_500ms", clear_paths)
+
+    def test_tracking_summary_distinguishes_enabled_and_disabled_runs(self):
+        """Catches final JSON omitting whether robot tracking actually ran."""
+        module = self.load_module()
+        self.assertTrue(
+            hasattr(module, "tracking_summary"),
+            "tracking_summary is not implemented",
+        )
+        self.assertTrue(
+            hasattr(module, "RobotTrackingMetrics"),
+            "tracking metrics are not imported by the Viewer",
+        )
+        disabled = SimpleNamespace(disable_robot_tracking=True)
+        enabled = SimpleNamespace(disable_robot_tracking=False)
+        metrics = module.RobotTrackingMetrics()
+
+        self.assertEqual(
+            module.tracking_summary(disabled, None, None),
+            {
+                "robot_tracking_enabled": False,
+                "robot_initial_xy_m": None,
+                "robot_tracking": None,
+            },
+        )
+        actual = module.tracking_summary(enabled, metrics, np.array([1.0, 2.0]))
+        self.assertTrue(actual["robot_tracking_enabled"])
+        self.assertEqual(actual["robot_initial_xy_m"], [1.0, 2.0])
+        self.assertEqual(actual["robot_tracking"]["total_frames"], 0)
 
 
 if __name__ == "__main__":
