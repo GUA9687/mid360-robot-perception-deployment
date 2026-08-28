@@ -1,0 +1,77 @@
+move_base:
+  ros__parameters:
+    # Development-site test limits for the QR21 calibration run.
+    linear_vel: 0.15
+    linear_acc: 0.2
+    angular_vel: 0.3
+    angular_acc: 0.3
+    brake_acc: 1.0
+    response_time: 0.5
+    xy_goal_tolerance: 0.005
+    yaw_goal_tolerance: 0.05
+    max_theta_diff: 0.5
+    min_theta_diff: 0.017
+    deviate_correct: 0.5
+    charge_loc_mode: 1
+    charge_loc_direction: 0
+    charge_loc_x: 0.15
+    charge_loc_y: -0.02
+    charge_loc_theta: 0.0
+    planner_type: 0
+    obstacle_dist: 1.0
+    obstacle_wait_seconds: 3.0
+    planner_timeout_seconds: 60.0
+    wait_pass_timeout_seconds: 180.0
+    location_stop_timeout_seconds: 0.5
+    location_failure_timeout_seconds: 60.0
+    odometry_timeout_seconds: 0.2
+    tag_timeout_seconds: 2.0
+    control_frequency: 10.0
+    middle_angle: 0.01
+    middle_time: 1000
+    allow_traverse: true
+    # ======== T4-B-2Wheel 两轮差速 (2026-08-19) ========
+    # 注意: allow_traverse 在 move_base_logic 里**从未被使用**, 它关不掉横移;
+    #       真正的横移开关是上位机下发路径时每段带的 lateralFlags。
+    # holonomic=false: 差速底盘无横向自由度, tick 出口统一把 Vy 折算为航向修正
+    #   (横移段/路径纠偏/刹车/充电对接四处的 Vy 全覆盖)。
+    holonomic: false
+    diff_lateral_to_yaw_gain: 1.5
+    diff_min_advance_scale: 0.0
+    # ---- 充电对接: 取消后视相机, 直接 GOTO 充电点 ----
+    # false = 不依赖 apriltag, NORMAL_ROTATE -> NORMAL_BACK 直接退向充电点。
+    # 二维码相机中置无横向偏移, 对准后直线低速后退即可, 不需要视觉闭环。
+    charge_visual_docking: false
+    # 前置点 -> 充电点 的后退速度(原硬编码上限 0.25 m/s, 对接要求慢而稳)
+    charge_backup_speed_max: 0.08
+    charge_backup_speed_min: 0.02
+    charge_idx: 12
+    back_to_ahead_pos_idx: -1
+    charge_enabled_at_startup: true
+    # 首个路径点距当前位姿小于该值(米)时直接跳过该点; 0 = 关闭该功能。
+    # 目标点(路径最后一点)永不跳过; 单点路径不受影响。
+    skip_first_point_dist: 0.5
+    charge_config_output: ""
+    topic_location: location
+    topic_navigation_parameters: param_server/nav_param_set
+    topic_location_stop_vehicle: /location_stopvehicle
+    topic_odometry: odom
+    topic_param_update: param_update
+    topic_temp_param: temp_param
+    topic_obstacle_dist: obstacle_dist
+    topic_planner_state: planner_state
+    topic_charge_loc_param: /charge_loc_param
+    topic_point_pass: point_pass
+    topic_charge_pos: charge_pos
+    topic_imu: /imu/data
+    topic_rtsp_ctrl: /rtsp_ctrl
+    topic_tag_detections: tag_detections
+    topic_cmd_vel: cmd_vel
+    topic_move_state: move_state
+    topic_planner_path: planner_path
+    topic_reloc_pose: reloc_pose
+    topic_tag_loc_data: /tag_loc_data
+    topic_is_in_charge_area: /is_in_charge_area
+    topic_move_state_description: /move_state_description
+    topic_path_point_idx: /path_point_idx
+    service_move_control: /slam/move_base/move_control

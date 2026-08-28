@@ -1,0 +1,118 @@
+{
+  "schema_version": 1,
+  "captured_at_local": "2026-08-28T18:28:43+08:00",
+  "reference_id": "QR21",
+  "qr_code_id": "00000021",
+  "training_map_pose": {
+    "x_m": 0.0,
+    "y_m": 1.0,
+    "yaw_rad": 0.0
+  },
+  "robot_navigation": {
+    "interface": "/slam/move_base/move_control",
+    "request": {
+      "ctrl_type": 1,
+      "path_point_poses": [
+        {
+          "x": 0.0,
+          "y": 1.0,
+          "theta": 0.0
+        }
+      ],
+      "path_point_ids": [],
+      "path_lateral_flags": []
+    },
+    "service_result": 0,
+    "initial_pose": {
+      "x_m": -0.0014,
+      "y_m": -0.982,
+      "theta_rad": -1.508,
+      "location_score": 0.99969
+    },
+    "arrival_pose": {
+      "x_m": 0.005902275829815733,
+      "y_m": 0.9923676428963069,
+      "theta_rad": 0.043628188088819034,
+      "location_score": 0.9963409594534871,
+      "planar_target_error_m": 0.0096,
+      "move_state": "finish"
+    },
+    "post_capture_pose": {
+      "x_m": 0.006099999882280827,
+      "y_m": 0.9925264079846041,
+      "theta_rad": 0.043512621452237346,
+      "location_score": 0.9992729653612169,
+      "cmd_vel_zero": true,
+      "safety_inputs_clear": true
+    },
+    "observed_motion_seconds": 18.7,
+    "observed_1hz_cmd_vel_peak": {
+      "linear_x_mps": 0.57,
+      "angular_z_radps": 0.8
+    }
+  },
+  "move_base_configuration": {
+    "remote_path": "/opt/tetraelc/applet/TRobot_BASE/slam_ros2/install/move_base/share/move_base/config/move_base.yaml",
+    "remote_backup_path": "/opt/tetraelc/applet/TRobot_BASE/slam_ros2/install/move_base/share/move_base/config/move_base.yaml.codex-backup-20260828-1835",
+    "original_sha256": "76BA6D5983E5AF2705870337BDA2653F9D60A86CBC24DF3F24D333510543166D",
+    "current_sha256": "77E235E9A60292C0DFB37BE00333E4F505B6C8ED9EDF04DBBF6F3150842C31B4",
+    "parameters": {
+      "linear_vel": 0.15,
+      "linear_acc": 0.2,
+      "angular_vel": 0.3,
+      "angular_acc": 0.3
+    },
+    "service_restarted": "trobot-slam-ros2.service",
+    "loaded_after_restart": true,
+    "second_motion_test_after_restart": false,
+    "note": "The QR21 motion occurred before the component restart. Runtime ros2 param set values were readable but the old controller continued using startup-cached limits. The YAML limits were loaded only after restarting trobot-slam-ros2.service."
+  },
+  "mid360_capture": {
+    "source_master_uri": "http://192.168.61.20:11311/",
+    "source_node": "/livox_lidar_publisher2",
+    "source_topic": "/livox/lidar",
+    "frame_count": 100,
+    "capture_rate_hz": 10.001208529875266,
+    "total_points": 2000064,
+    "raw_valid_points": 1807416,
+    "raw_sequence_path": "outputs/pointcloud/mid360_qr21_static_100frames.npz",
+    "raw_sequence_size_bytes": 27772600,
+    "raw_sequence_sha256": "4E88B91617E829481FFB646BAE7FFAD35136C790EEF8B433A699214AC3A2737C",
+    "scratch_background_path": "outputs/pointcloud/mid360_qr21_background_scratch.npz",
+    "scratch_background_sha256": "D89807DD6174C4FF86ED8DB2CEB86ABEB569C88F1C554FF8CCC9C98BEA672D05"
+  },
+  "robot_lidar_foreground": {
+    "frame": "mid360_ground",
+    "initial_seed_xy_m": [
+      -2.8285,
+      -1.4028
+    ],
+    "filtered_center_median_xyz_m": [
+      -2.8304785472111886,
+      -1.401833686089177,
+      0.7741459712396184
+    ],
+    "tracking_frames": 91,
+    "tracking_coverage": 0.91,
+    "coasting_frames": 8,
+    "lost_frames": 0,
+    "planar_center_span_m": 0.08423909520988505,
+    "raw_measurement_planar_span_m": 0.1310250927495246,
+    "max_planar_jump_m": 0.07025186408282134,
+    "candidate_extent_median_xyz_m": [
+      0.4146,
+      0.3204,
+      1.2483
+    ],
+    "candidate_points_median": 80.0
+  },
+  "interpretation": {
+    "usable_as_first_2d_correspondence": true,
+    "enough_to_solve_rigid_transform": false,
+    "remaining_recommended_references": [
+      "QR13",
+      "QR17"
+    ],
+    "geometry_warning": "The Mid-360 value is the tracked foreground geometry center, not a directly observed axle-center marker. Keep robot yaw consistent at the remaining reference points or estimate the geometry-to-base offset separately."
+  }
+}

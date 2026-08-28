@@ -120,5 +120,10 @@
 - 第一次本地文件盘点 PowerShell 在 foreach 后直接接管道产生 empty pipe error；确认无副作用后改为数组变量。一次 Bash here-doc 写法在 PowerShell 中也被解析拒绝，改用 PowerShell here-string 管道。
 - 审计 index.html 后，通过 `ws://127.0.0.1:8765` 发送网页同款只读 GetRobotIp/ExportMapFromRobot。后端目标已为 172.20.0.47，未切换 IP。
 - 保存 `outputs/robot_export_172.20.0.47/` 三个导出/比较文件；地图、二维码哈希和二维码 7 行逐字段均与 SSH 审计一致。
+- 用户授权开发环境的底层配置与运动。改用 `root@172.20.0.47` 密码会话，核对 ED25519 指纹与旧入口相同；密码未写入项目、脚本或 Git。
+- 新 SSH 入口上 `/root/.ssh/authorized_keys` 不存在，原地扩展规则在备份前失败且无部分写入。重新安装同一把专用公钥，限制来源为 `192.168.2.125,10.101.15.2`；严格指纹 + `BatchMode` 免密登录成功，临时公钥文件已删除。
+- 底层 MoveCtrl Stop 验证后，直接发送 QR21 `(0,1,0)` 单位姿目标，服务返回 0；机器人约 18.7 s 到达，最终 `finish`、`cmd_vel=0`，全程急停/碰撞条均未触发。
+- 发现 `move_base` 不动态应用速度参数；备份远端 YAML，修改为 `linear_vel=0.15, linear_acc=0.2, angular_vel=0.3, angular_acc=0.3`，单独重启 `trobot-slam-ros2.service`。新 PID 读回新参数，全局定位恢复，机器人保持 QR21 静止。
+- 采集 `mid360_qr21_static_100frames.npz`：100 帧、2,000,064 点、约 10.0012 Hz；保存 `mid360_qr21_reference.json`，记录 QR21 训练地坐标与 Mid-360 机器人中心的首个实测对应。
 - 提交前字节校验发现 Python `write_text` 在 Windows 把后端 LF 转成 CRLF，导致落盘 map/CSV 哈希与 WebSocket/SSH 原文件不同；确认只存在换行转换后用 `write_bytes` 恢复 LF，两个 SHA-256 随即与机器人原文件完全一致。
 - Git 首次提交导出文件时提示未来 checkout 可能把 CSV/mapinfo 转为 CRLF；仓库 blob 哈希当前仍与机器人一致。新增 `.gitattributes` 将两类文件固定为 LF，防止未来 checkout 破坏可复核哈希。

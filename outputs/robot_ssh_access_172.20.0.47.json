@@ -1,0 +1,37 @@
+{
+  "verified_at_local": "2026-08-28T18:34:00+08:00",
+  "host": "172.20.0.47",
+  "user": "root",
+  "remote_hostname": "cstipc",
+  "remote_uid": 0,
+  "remote_interface_address": "192.168.61.11",
+  "observed_ssh_source": "10.101.15.2",
+  "host_key": {
+    "algorithm": "ssh-ed25519",
+    "sha256_fingerprint": "SHA256:ssQYPqPTWUXQJIzZ+YZDukunDIy1K2PMg+P/I0N9F9E",
+    "matches_previous_entry": true
+  },
+  "dedicated_public_key": {
+    "sha256_fingerprint": "SHA256:YoL18NKSN4Rh//F2NCXlN5YJUiV4BDpY/dX2MlF8tZM",
+    "comment": "mid360-t4b-root-20260828",
+    "authorized_key_options": "from=\"192.168.2.125,10.101.15.2\",restrict",
+    "remote_authorized_keys_path": "/root/.ssh/authorized_keys",
+    "remote_directory_mode": "0700",
+    "remote_file_mode": "0600"
+  },
+  "prior_state": {
+    "authorized_keys_existed_on_this_entry": false,
+    "partial_change_from_failed_rule_update": false,
+    "note": "The first attempt expected the prior authorized_keys file, stopped before creating a replacement, and closed the password session. The dedicated public key was then installed from its verified local .pub file."
+  },
+  "verification": {
+    "batch_mode": true,
+    "identities_only": true,
+    "password_authentication_disabled_client_side": true,
+    "keyboard_interactive_disabled_client_side": true,
+    "strict_host_key_checking": true,
+    "login_succeeded": true,
+    "staged_public_key_removed": true
+  },
+  "secrets_persisted_in_project": false
+}

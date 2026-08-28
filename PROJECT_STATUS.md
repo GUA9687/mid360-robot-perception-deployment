@@ -43,7 +43,7 @@
 
 ## 当前唯一下一步
 
-先解除充电并恢复新鲜 `/location`；当前 `move_state=failed`、无 fresh 全局定位、状态机已进入 Charging，因此 QR21 Go To 被安全阻止且没有发送。
+QR21 已通过底层 `MoveCtrl` 到达并采集 100 帧静止 Mid-360 参考数据。下一步依次到达 QR13 和 QR17，每点保持相同车体朝向并采集同格式静止序列，然后求解 `mid360_ground → training_map` 二维刚体变换。
 
 完成标准：
 
