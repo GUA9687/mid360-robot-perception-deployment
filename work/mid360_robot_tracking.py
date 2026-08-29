@@ -542,14 +542,16 @@ class RobotFrameOutput:
 
 def process_robot_frame(foreground_xyz, receive_time, tracker, point_window, config):
     """Generate candidates, advance tracking, and compensate valid robot points."""
-    if not isinstance(tracker, RobotTracker):
-        raise ValueError("tracker must be RobotTracker")
+    if not callable(getattr(tracker, "step", None)):
+        raise ValueError("tracker must provide a callable step method")
     if not isinstance(point_window, RobotPointWindow):
         raise ValueError("point_window must be RobotPointWindow")
     if not isinstance(config, RobotTrackingConfig):
         raise ValueError("config must be RobotTrackingConfig")
     candidates = tuple(generate_robot_candidates(foreground_xyz, config))
     track = tracker.step(receive_time, candidates)
+    if not isinstance(track, RobotTrackResult):
+        raise ValueError("tracker step must return RobotTrackResult")
     if (
         track.state is TrackState.TRACKING
         and track.position_xyz is not None

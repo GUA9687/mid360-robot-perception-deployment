@@ -38,6 +38,8 @@ from mid360_robot_tracking import (
 )
 from mid360_identity_association import IdentityAwareRobotTracker
 from mid360_stonesoup_tracking import StoneSoupTrackingConfig
+from mid360_alarm import AlarmManager, JsonlEventWriter
+from mid360_geofence import GeofenceMonitor, SafetyState, load_geofence_config
 from ros1_topic_probe import POINTCLOUD2_MD5, decode_pointcloud_points, recv_exact, ros_header
 
 
@@ -45,6 +47,7 @@ WORKSPACE_DIRECTORY = MODULE_DIRECTORY.parent
 POINTCLOUD_DIRECTORY = WORKSPACE_DIRECTORY / "outputs" / "pointcloud"
 LOOPBACK_BIND = "127.0.0.1"
 DEFAULT_RERUN_EXE = MODULE_DIRECTORY / "tools" / "rerun-0.36.3" / "rerun.exe"
+DEFAULT_MAP_TRANSFORM = POINTCLOUD_DIRECTORY / "mount_v2_ground_to_training_map_transform.json"
 
 
 def _positive_float(value):
@@ -118,6 +121,14 @@ def parse_args(argv=None):
         choices=("alpha-beta-v1", "stonesoup-v2"),
         default="alpha-beta-v1",
     )
+    parser.add_argument("--map-transform", type=Path, default=DEFAULT_MAP_TRANSFORM)
+    parser.add_argument("--geofence-config", type=Path)
+    parser.add_argument(
+        "--alarm-events",
+        type=Path,
+        default=POINTCLOUD_DIRECTORY / "mount_v2_alarm_events.jsonl",
+    )
+    parser.add_argument("--disable-geofence", action="store_true")
     args = parser.parse_args(argv)
     if args.mode == "rrd" and args.output_rrd is None:
         parser.error("--output-rrd is required in rrd mode")
@@ -131,7 +142,26 @@ def parse_args(argv=None):
         parser.error("--hold-seconds must be finite and non-negative")
     if (args.initial_robot_x is None) != (args.initial_robot_y is None):
         parser.error("--initial-robot-x and --initial-robot-y must be provided together")
+    if args.geofence_config is not None and args.disable_geofence:
+        parser.error("--geofence-config conflicts with --disable-geofence")
+    if args.geofence_config is not None and args.tracker != "stonesoup-v2":
+        parser.error("geofence requires --tracker stonesoup-v2")
+    if args.geofence_config is not None and not args.geofence_config.is_file():
+        parser.error("--geofence-config must name an existing file")
+    if args.geofence_config is not None and not args.map_transform.is_file():
+        parser.error("--map-transform must name an existing file")
     return args
+
+
+def load_training_map_transform(path):
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    rotation = np.asarray(data["rotation_training_from_ground_rows"], dtype=np.float64)
+    translation = np.asarray(data["translation_training_from_ground_m"], dtype=np.float64)
+    if rotation.shape != (2, 2) or translation.shape != (2,):
+        raise ValueError("invalid training-map transform")
+    if not np.isfinite(rotation).all() or not np.isfinite(translation).all():
+        raise ValueError("training-map transform must be finite")
+    return rotation, translation
 
 
 def resolve_tracking_setup(args):
@@ -402,6 +432,69 @@ class RerunLogger:
     def _clear(self, path):
         self.rr.log(path, self.rr.Clear(recursive=False))
 
+    def log_geofence_static(self, monitor):
+        rr = self.rr
+        rr.log("training_map", rr.ViewCoordinates.RIGHT_HAND_Z_UP, static=True)
+        for path, polygon, color in (
+            ("training_map/safety/fence", monitor.raw_polygon, [255, 210, 0, 255]),
+            ("training_map/safety/effective", monitor.effective_polygon, [0, 220, 255, 255]),
+        ):
+            coordinates = [[x, y, 0.0] for x, y in polygon.exterior.coords]
+            rr.log(
+                path,
+                rr.LineStrips3D(
+                    [coordinates], colors=color, radii=rr.Radius.ui_points(2.0)
+                ),
+                static=True,
+            )
+
+    def log_safety(self, safety, alarm):
+        rr = self.rr
+        colors = {
+            SafetyState.INSIDE: [40, 220, 80, 255],
+            SafetyState.NEAR_BOUNDARY: [255, 190, 0, 255],
+            SafetyState.OUTSIDE_PENDING: [255, 100, 0, 255],
+            SafetyState.ALARM: [255, 0, 0, 255],
+            SafetyState.TRACK_UNCERTAIN: [180, 80, 255, 255],
+        }
+        if safety.training_xy is None:
+            self._clear("training_map/safety/robot")
+            self._clear("training_map/safety/nearest_boundary")
+        else:
+            center = [*safety.training_xy, 0.0]
+            rr.log(
+                "training_map/safety/robot",
+                rr.Points3D(
+                    [center], colors=colors[safety.state], radii=rr.Radius.ui_points(8.0)
+                ),
+            )
+            if safety.nearest_boundary_xy is not None:
+                boundary = [*safety.nearest_boundary_xy, 0.0]
+                rr.log(
+                    "training_map/safety/nearest_boundary",
+                    rr.LineStrips3D(
+                        [[center, boundary]],
+                        colors=colors[safety.state],
+                        radii=rr.Radius.ui_points(3.0),
+                    ),
+                )
+        state_code = list(SafetyState).index(safety.state)
+        for path, value in {
+            "diagnostics/safety/state_code": state_code,
+            "diagnostics/safety/alarm_active": int(alarm.alarm_active),
+            "diagnostics/safety/acknowledged": int(alarm.acknowledged),
+            "diagnostics/safety/muted": int(alarm.muted),
+            "diagnostics/safety/event_log_healthy": int(alarm.event_log_healthy),
+        }.items():
+            rr.log(path, rr.Scalars(value))
+        if safety.signed_clearance_m is None:
+            self._clear("diagnostics/safety/signed_clearance_m")
+        else:
+            rr.log(
+                "diagnostics/safety/signed_clearance_m",
+                rr.Scalars(safety.signed_clearance_m),
+            )
+
     def _log_robot(self, output):
         rr = self.rr
         track = output.track
@@ -543,12 +636,22 @@ def run(args):
     transform = load_ground_transform(args.transform)
     background_model = load_background_npz(args.background)
     tracking_config, initial_xy = resolve_tracking_setup(args)
+    geofence_monitor = None
+    alarm_manager = None
+    map_rotation = None
+    map_translation = None
+    if args.geofence_config is not None and not args.disable_geofence:
+        geofence_monitor = GeofenceMonitor(load_geofence_config(args.geofence_config))
+        alarm_manager = AlarmManager(JsonlEventWriter(args.alarm_events))
+        map_rotation, map_translation = load_training_map_transform(args.map_transform)
     process = None
     source = None
     try:
         process, grpc_uri = _configure_rerun(args, rr)
         logger = RerunLogger(rr, transform, background_model, args.motion_json)
         logger.log_static()
+        if geofence_monitor is not None:
+            logger.log_geofence_static(geofence_monitor)
         source_mode = "offline" if args.sequence is not None else "live"
         source = iter_offline_sequence(args.sequence) if args.sequence is not None else iter_live_sequence(args.master_uri, args.publisher_node, args.topic)
         dense_window = SlidingPointWindow(args.window_ms / 1000.0)
@@ -579,6 +682,19 @@ def run(args):
                     tracking_config,
                 )
                 robot_metrics.update(robot_output)
+            if geofence_monitor is not None:
+                track = None if robot_output is None else robot_output.track
+                training_xy = None
+                track_state = TrackState.UNINITIALIZED if track is None else track.state
+                if track is not None and track.position_xyz is not None:
+                    training_xy = (
+                        map_rotation @ track.position_xyz[:2] + map_translation
+                    )
+                safety = geofence_monitor.update(
+                    receive_time, training_xy, track_state
+                )
+                alarm = alarm_manager.consume(safety)
+                logger.log_safety(safety, alarm)
             processing_ms = (time.perf_counter() - started) * 1000.0
             logger.log_frame(
                 frame_index, len(points), raw_xyz, dense_xyz, foreground_xyz, processing_ms,

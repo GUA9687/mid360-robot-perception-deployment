@@ -5,9 +5,21 @@ import unittest
 import numpy as np
 
 try:
-    from mid360_robot_tracking import RobotCandidate, TrackState
+    from mid360_robot_tracking import (
+        RobotCandidate,
+        RobotPointWindow,
+        RobotTrackingConfig,
+        TrackState,
+        process_robot_frame,
+    )
 except ModuleNotFoundError:
-    from work.mid360_robot_tracking import RobotCandidate, TrackState
+    from work.mid360_robot_tracking import (
+        RobotCandidate,
+        RobotPointWindow,
+        RobotTrackingConfig,
+        TrackState,
+        process_robot_frame,
+    )
 
 try:
     from mid360_stonesoup_tracking import StoneSoupRobotTracker, StoneSoupTrackingConfig
@@ -106,6 +118,24 @@ class StoneSoupTrackerTests(unittest.TestCase):
 
         self.assertEqual(lost.state, TrackState.LOST)
         self.assertEqual(distant.state, TrackState.LOST)
+
+    def test_common_frame_pipeline_accepts_stonesoup_tracker_protocol(self):
+        """Catches the frame pipeline hard-coding the legacy tracker class."""
+        tracker = StoneSoupRobotTracker((0.0, 0.0), self.config())
+        config = RobotTrackingConfig(
+            z_min_m=0.0,
+            z_max_m=2.0,
+            min_points=2,
+            min_horizontal_extent_m=0.0,
+            min_height_m=0.0,
+        )
+        window = RobotPointWindow(0.5)
+
+        first = process_robot_frame(candidate(0.0).points_xyz, 0.0, tracker, window, config)
+        second = process_robot_frame(candidate(0.02).points_xyz, 0.1, tracker, window, config)
+
+        self.assertEqual(first.track.state, TrackState.UNINITIALIZED)
+        self.assertEqual(second.track.state, TrackState.TRACKING)
 
 
 if __name__ == "__main__":

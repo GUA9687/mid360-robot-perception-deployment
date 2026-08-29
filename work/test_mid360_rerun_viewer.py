@@ -93,6 +93,30 @@ class Mid360RerunViewerCliTests(unittest.TestCase):
         self.assertEqual(baseline.tracker, "alpha-beta-v1")
         self.assertEqual(upgraded.tracker, "stonesoup-v2")
 
+    def test_geofence_requires_explicit_tracker_v2_and_accepts_alarm_paths(self):
+        """Catches geofence activation without the identity-aware tracker or output paths."""
+        module = self.load_module()
+        config = Path("work/config/mount_v2_geofence.json")
+        args = module.parse_args(
+            [
+                "--mode",
+                "native",
+                "--tracker",
+                "stonesoup-v2",
+                "--geofence-config",
+                str(config),
+                "--alarm-events",
+                "events.jsonl",
+            ]
+        )
+
+        self.assertEqual(args.geofence_config, config)
+        self.assertEqual(args.alarm_events, Path("events.jsonl"))
+        with self.assertRaises(SystemExit):
+            module.parse_args(
+                ["--mode", "native", "--geofence-config", str(config)]
+            )
+
     def test_bounded_frames_does_not_pull_one_item_beyond_max_frames(self):
         """Catches a live limit reading and decoding one unnecessary next TCPROS message."""
         module = self.load_module()

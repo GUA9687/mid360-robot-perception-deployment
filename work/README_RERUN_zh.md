@@ -87,7 +87,7 @@ work\.venv-rerun\Scripts\python.exe work\mid360_rerun_viewer.py `
 - `--robot-grid-m`：候选的 XY 连通网格大小，默认 0.15 m。
 - `--disable-robot-tracking`：完全保留旧的背景/raw/dense/foreground 行为，不要求初始位置。
 
-状态码：`0=UNINITIALIZED`、`1=TRACKING`、`2=COASTING`、`3=LOST`。COASTING 只显示预测中心，不沿用旧机器人点；LOST 不输出中心、包围盒或补偿点。
+状态码：`0=UNINITIALIZED`、`1=TRACKING`、`2=COASTING`、`3=LOST`、`4=IDENTITY_UNCERTAIN`。COASTING 只显示预测中心，不沿用旧机器人点；LOST 不输出中心、包围盒或补偿点；IDENTITY_UNCERTAIN 表示检测到身份冲突，不能把该位置用于安全结论。
 
 新增图层：
 
@@ -98,3 +98,21 @@ work\.venv-rerun\Scripts\python.exe work\mid360_rerun_viewer.py `
 - `world/robot/compensated_500ms`：绿色机器人补偿点。
 
 绿色层只平移已关联的机器人点，绝不平移墙、地面、围栏或蓝色全场密集层。第一版只补偿平移，不估计偏航旋转。
+
+## Stone Soup v2 与虚拟围栏
+
+旧 α-β 跟踪器继续作为默认回归基准。显式加入 `--tracker stonesoup-v2` 才启用 Stone Soup Kalman、Mahalanobis 门控和身份冲突状态。虚拟围栏必须同时显式给出配置文件，因此不会在旧命令中被意外开启：
+
+```powershell
+work\.venv-rerun\Scripts\python.exe work\mid360_rerun_viewer.py `
+  --mode native `
+  --tracker stonesoup-v2 `
+  --initial-robot-x 1.03 --initial-robot-y 1.61 `
+  --transform outputs\pointcloud\mount_v2_ground_frame_transform.json `
+  --background outputs\pointcloud\mount_v2_empty_background_10cm_p50.npz `
+  --map-transform outputs\pointcloud\mount_v2_ground_to_training_map_transform.json `
+  --geofence-config work\config\mount_v2_geofence.json `
+  --alarm-events outputs\pointcloud\mount_v2_alarm_events.jsonl
+```
+
+安全图层位于 `training_map/safety/*`，单位为米；原始围栏和扣除机器人包络/标定余量后的有效围栏同时显示。报警事件以 JSONL 追加写入。确认或消音不会修改几何状态，首版也不会自动发送急停或 goto。
