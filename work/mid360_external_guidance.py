@@ -14,13 +14,13 @@ def _clamp(v,limit):return max(-limit,min(limit,v))
 class GuidanceConfig:
     control_hz:float;k_heading:float;k_distance:float;approach_max_mps:float;creep_max_mps:float;minimum_mps:float
     max_angular_radps:float;creep_angular_radps:float;final_angular_radps:float;turn_gate_deg:float;return_turn_deg:float
-    creep_distance_m:float;final_distance_m:float;final_yaw_deg:float;arrival_hold_s:float;max_input_age_s:float
+    creep_distance_m:float;final_distance_m:float;qr_search_distance_m:float;final_yaw_deg:float;arrival_hold_s:float;max_input_age_s:float
     @classmethod
     def from_json(cls,path):
         d=json.loads(Path(path).read_text(encoding="utf-8"));
         if d.pop("schema",None)!="mid360-external-guidance-v1":raise ValueError("unsupported guidance schema")
         value=cls(**{k:_finite(v,k) for k,v in d.items()})
-        if not (0<value.creep_max_mps<=value.approach_max_mps<=.08 and 0<value.max_angular_radps<=.12 and 0<value.final_distance_m<value.creep_distance_m and value.minimum_mps<=value.creep_max_mps):raise ValueError("invalid guidance limits")
+        if not (0<value.creep_max_mps<=value.approach_max_mps<=.08 and 0<value.max_angular_radps<=.12 and 0<value.qr_search_distance_m<value.final_distance_m<value.creep_distance_m and value.minimum_mps<=value.creep_max_mps):raise ValueError("invalid guidance limits")
         return value
 
 @dataclass(frozen=True,slots=True)
@@ -45,6 +45,11 @@ class ExternalGuidanceController:
         if age>self.config.max_input_age_s:return self._stop("STALE_GUIDANCE_INPUT")
         if not value.predicted_inside:return self._stop("PREDICTED_GEOFENCE_EXIT")
         dx,dy=tx-x,ty-y;distance=math.hypot(dx,dy);heading=_wrap(math.atan2(dy,dx)-theta)
+        if distance<=self.config.final_distance_m and not value.target_qr_fresh:
+            self._arrival_since=None
+            if distance<=self.config.qr_search_distance_m:return self._stop("TARGET_QR_NOT_DETECTED")
+            if abs(heading)>math.radians(self.config.return_turn_deg):return VelocityDecision("EXTERNAL_TURN",0.0,_clamp(self.config.k_heading*heading,self.config.max_angular_radps),distance,heading)
+            return VelocityDecision("QR_CREEP",self.config.minimum_mps,_clamp(self.config.k_heading*heading,self.config.creep_angular_radps),distance,heading)
         if distance<=self.config.final_distance_m:
             yaw_error=_wrap(target_yaw-theta)
             if abs(yaw_error)>math.radians(self.config.final_yaw_deg):

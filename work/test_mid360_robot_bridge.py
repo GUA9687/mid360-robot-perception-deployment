@@ -76,5 +76,10 @@ class SshBridgeTests(unittest.TestCase):
         self.assertEqual(process.wait_calls,[2.0])
         self.assertEqual(process.terminated,0)
 
+    def test_desired_velocity_is_refreshed_by_owned_thread(self):
+        process=FakeProcess();client=SshRobotBridgeClient(self.config,popen_factory=lambda *_a,**_k:process)
+        client.start();client.set_manual_velocity(.05,.02);time.sleep(.36);sent=process.stdin.getvalue();client.clear_manual_velocity();client.stop()
+        self.assertGreaterEqual(sent.count(b'"kind":"manual_velocity"'),2)
+
 
 if __name__ == "__main__": unittest.main()

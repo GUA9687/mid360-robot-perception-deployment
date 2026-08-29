@@ -37,4 +37,11 @@ class GuidanceTests(unittest.TestCase):
             with self.subTest(reason=reason):
                 result=self.c.step(value);self.assertEqual((result.linear_x_mps,result.angular_z_radps,result.stop_reason),(0.0,0.0,reason))
 
+    def test_missing_target_qr_creeps_past_final_distance_then_stops_at_search_limit(self):
+        search=self.c.step(inp(0,xy=(0,.9),theta=math.pi/2,qr=False));self.assertEqual(search.state,"QR_CREEP");self.assertGreater(search.linear_x_mps,0)
+        failed=self.c.step(inp(.1,xy=(0,.98),theta=math.pi/2,qr=False));self.assertEqual(failed.stop_reason,"TARGET_QR_NOT_DETECTED")
+
+    def test_missing_qr_search_with_large_heading_error_turns_without_translation(self):
+        result=self.c.step(inp(0,xy=(.04,1.03),theta=1.4,qr=False));self.assertEqual((result.state,result.linear_x_mps),("EXTERNAL_TURN",0.0))
+
 if __name__=="__main__":unittest.main()

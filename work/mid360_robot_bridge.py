@@ -44,6 +44,7 @@ class SshRobotBridgeClient:
         self.ssh_executable=ssh_executable or shutil.which("ssh") or "ssh"
         self._process=None; self._reader=None; self._heartbeat=None; self._stop=threading.Event()
         self._write_lock=threading.Lock(); self._data_lock=threading.Lock(); self._telemetry=None; self._received_at=None
+        self._desired_velocity=None;self._velocity_sequence=0
 
     def _command(self):
         c=self.config
@@ -76,8 +77,14 @@ class SshRobotBridgeClient:
                 with self._data_lock: self._telemetry, self._received_at = telemetry, self.clock()
 
     def _heartbeat_loop(self):
-        while not self._stop.wait(self.config.heartbeat_s):
-            try: self.send("heartbeat")
+        ticks=0
+        while not self._stop.wait(0.1):
+            try:
+                ticks+=1
+                if ticks%2==0:self.send("heartbeat")
+                with self._data_lock:desired=self._desired_velocity
+                if desired is not None:
+                    self._velocity_sequence+=1;self.send("manual_velocity",sequence=self._velocity_sequence,linear_x_mps=desired[0],angular_z_radps=desired[1],valid_for_s=.25)
             except (BrokenPipeError,OSError,RuntimeError): return
 
     @staticmethod
@@ -107,6 +114,15 @@ class SshRobotBridgeClient:
         data=encode_message(kind,payload)
         with self._write_lock: self._process.stdin.write(data); self._process.stdin.flush()
 
+    def set_manual_velocity(self,linear_x_mps,angular_z_radps):
+        linear=float(linear_x_mps);angular=float(angular_z_radps)
+        if not math.isfinite(linear) or not math.isfinite(angular) or abs(linear)>.08 or abs(angular)>.12:raise ValueError("manual velocity exceeds limits")
+        with self._data_lock:self._desired_velocity=(linear,angular)
+
+    def clear_manual_velocity(self):
+        with self._data_lock:self._desired_velocity=None
+        self.send("manual_velocity_stop")
+
     def latest_telemetry(self):
         with self._data_lock: return copy.deepcopy(self._telemetry)
 
@@ -119,6 +135,7 @@ class SshRobotBridgeClient:
         process=self._process
         if process is None: return
         self._stop.set()
+        with self._data_lock:self._desired_velocity=None
         try:
             if process.poll() is None:
                 try: self.send("shutdown")

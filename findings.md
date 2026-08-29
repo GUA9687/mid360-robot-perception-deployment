@@ -17,7 +17,7 @@
 
 ### Phase 13 实现与现场结论
 
-- 功能分支 `codex/robot-control-guidance` 已完成二维码注册表、恢复状态机、有界JSONL、机器人ROS桥、严格SSH、ALARM停止、API和Canvas控制区；测试从146增长到180。
+- 功能分支 `codex/robot-control-guidance` 已完成二维码注册表、恢复状态机、有界JSONL、机器人ROS桥、严格SSH、ALARM停止、API和Canvas控制区；测试从146增长到192。
 - 静止现场验证通过：`finish/enabled/0速` → 导航停止＋`/disable` → `cancel/disabled/0速` → 显式 `/enable` → `enabled/0速`，VCU始终安全。
 - 真实浏览器验证7个二维码、下拉选择和地图标记；选择QR18只更新目标和提示，未发送Go to；390×844无横向溢出，控制台无error/warn。
 - prior原有 `stdbuf -oL ros2` 对Python ROS CLI无效；`python3 -u /opt/ros/humble/bin/ros2` 才能在长连接中实时出行。修复后现场5秒接收5条，live为FRESH/TRACKING。
@@ -26,6 +26,16 @@
 - 直接 MoveCtrl 不会驱动当前 robot_base 原生导航仲裁；`/pose_nav` CLI 12秒未返回，桥内 rclpy调用也未出现fresh活动状态。两次均未完成路线并最终底盘失能。
 - 机载 Vanjee `/livox/lidar`、`/grid_map`、`/planner_state`、`/obstacle_dist` 当前均无样本，原生导航依赖也不完整。
 - 要完成自动归位，下一步必须选择：修复机器人原生导航状态机/机载感知，或新增外部 Mid-360 低速速度闭环。后者超出已批准“复用原生导航”的设计范围。
+
+### 方案2外部速度闭环现场结论
+
+- 新增分段控制器、0.05 m/s QR爬行、0.25秒短时命令、桥端双限幅和Windows专用10 Hz刷新线程。
+- 静止零速度、约8.8°原地旋转、4.93 cm短直行和4.2 mm返回起点均通过；底盘每级最终失能。
+- QR13→QR21外部控制可完成180°转向并沿目标方向行驶；全程Mid-360 `TRACKING/INSIDE`，接近阶段≤0.08 m/s、爬行阶段≤0.05 m/s。
+- 机器人到达并越过QR21地图坐标附近时，桥始终没有收到fresh `00000021`，因此不能满足“目标二维码已识别”的ARRIVED合同。
+- 0.20秒速度有效期会被调度抖动误触发；改为批准上限0.25秒并由专用10 Hz线程刷新后，桥不再中途误失能。
+- 缺QR搜索分支曾在越过目标后继续前进，预测围栏退出及时停止/失能；新增航向误差>25°时零线速原地转向的回归测试。
+- 最终机器人约 `(0.046,1.061)`、NEAR_BOUNDARY、底盘失能、速度0、无桥进程；不再自动移动。
 
 ## 2026-08-29 固定背景真实场景底图
 

@@ -13,6 +13,7 @@
   "return_turn_deg": 25.0,
   "creep_distance_m": 0.35,
   "final_distance_m": 0.12,
+  "qr_search_distance_m": 0.03,
   "final_yaw_deg": 8.0,
   "arrival_hold_s": 0.5,
   "max_input_age_s": 0.5
