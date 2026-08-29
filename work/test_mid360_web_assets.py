@@ -80,8 +80,8 @@ class WebAssetTests(unittest.TestCase):
         self.assertEqual(styles.status_code, 200)
         self.assertGreater(len(styles.content), 2000)
 
-    def test_application_exposes_only_approved_robot_routes_before_control_ui(self):
-        """Catches arbitrary motion routes or premature alarm-action scope."""
+    def test_application_exposes_only_approved_robot_routes_and_controls(self):
+        """Catches arbitrary motion routes or missing explicit control actions."""
         with tempfile.TemporaryDirectory() as directory:
             engine = DemoMonitoringEngine(
                 WORK / "config" / "mount_v2_geofence.json",
@@ -97,7 +97,18 @@ class WebAssetTests(unittest.TestCase):
         self.assertIn("/api/qr-points",paths)
         self.assertNotIn("/api/alarm/acknowledge", paths)
         self.assertNotIn("/api/alarm/mute", paths)
-        self.assertFalse({"emergencyStop", "gotoRobot", "ackAlarm", "muteAlarm"} & parser.buttons)
+        self.assertTrue({"emergencyStop", "gotoRobot", "enableRobot"} <= parser.buttons)
+        self.assertFalse({"ackAlarm", "muteAlarm"} & parser.buttons)
+
+    def test_page_has_qr_selection_status_and_id_only_script_contract(self):
+        page=(WORK/"web"/"index.html").read_text(encoding="utf-8")
+        script=(WORK/"web"/"app.js").read_text(encoding="utf-8")
+        parser=RegionParser(); parser.feed(page)
+        self.assertTrue({"qrTargetSelect","robotControlState","localizationSource","activeTarget","controlMessage"} <= parser.ids)
+        self.assertIn('/api/qr-points',script)
+        self.assertIn('/api/robot/goto',script)
+        self.assertIn('code_id',script)
+        self.assertNotIn('JSON.stringify({x:',script)
 
     def test_served_page_names_robot_in_ui_and_exposes_radar_readout_only(self):
         """Catches changing the tracking contract instead of only the requested UI labels."""
