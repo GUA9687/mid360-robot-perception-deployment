@@ -1,0 +1,110 @@
+{
+  "accepted": false,
+  "candidate_provider": "grid",
+  "historical_archives_have_robot_location_prior": false,
+  "routes": {
+    "QR11->QR18": {
+      "acceptance": {
+        "accepted": false,
+        "reason": "STATIC_IDENTITY_LOCK"
+      },
+      "final_target_error_m": 2.182608035516214,
+      "frame_count": 220,
+      "identity_uncertain_frames": 0,
+      "max_planar_jump_m": 0.011128877186164675,
+      "peak_rss_bytes": 236904448,
+      "planar_center_span_m": 0.013143568594134604,
+      "prior_samples": 0,
+      "processing_ms_p50": 35.86910000012722,
+      "processing_ms_p95": 38.85813500965014,
+      "route_distance_m": 2.23606797749979,
+      "source": "C:\\CODE\\mid360雷达\\outputs\\pointcloud\\mount_v2_dynamic_leg4_qr11_to_qr18_220frames.npz",
+      "state_counts": {
+        "COASTING": 0,
+        "IDENTITY_UNCERTAIN": 0,
+        "LOST": 0,
+        "TRACKING": 219,
+        "UNINITIALIZED": 1
+      },
+      "tracking_coverage": 0.9954545454545455
+    },
+    "QR13->QR17": {
+      "acceptance": {
+        "accepted": false,
+        "reason": "STATIC_IDENTITY_LOCK"
+      },
+      "final_target_error_m": 2.9181033425955234,
+      "frame_count": 220,
+      "identity_uncertain_frames": 0,
+      "max_planar_jump_m": 0.013521771870534017,
+      "peak_rss_bytes": 237334528,
+      "planar_center_span_m": 0.014638257611397308,
+      "prior_samples": 0,
+      "processing_ms_p50": 34.96669999731239,
+      "processing_ms_p95": 36.17860000449582,
+      "route_distance_m": 2.8284271247461903,
+      "source": "C:\\CODE\\mid360雷达\\outputs\\pointcloud\\mount_v2_dynamic_leg1_qr13_to_qr17_220frames.npz",
+      "state_counts": {
+        "COASTING": 0,
+        "IDENTITY_UNCERTAIN": 0,
+        "LOST": 0,
+        "TRACKING": 219,
+        "UNINITIALIZED": 1
+      },
+      "tracking_coverage": 0.9954545454545455
+    },
+    "QR17->QR21": {
+      "acceptance": {
+        "accepted": false,
+        "reason": "STATIC_IDENTITY_LOCK"
+      },
+      "final_target_error_m": 3.475594431790858,
+      "frame_count": 260,
+      "identity_uncertain_frames": 0,
+      "max_planar_jump_m": 0.026151797156723583,
+      "peak_rss_bytes": 256573440,
+      "planar_center_span_m": 0.026309735386936463,
+      "prior_samples": 0,
+      "processing_ms_p50": 34.76409999711905,
+      "processing_ms_p95": 36.08484499636688,
+      "route_distance_m": 3.605551275463989,
+      "source": "C:\\CODE\\mid360雷达\\outputs\\pointcloud\\mount_v2_dynamic_leg2_qr17_to_qr21_260frames.npz",
+      "state_counts": {
+        "COASTING": 0,
+        "IDENTITY_UNCERTAIN": 0,
+        "LOST": 0,
+        "TRACKING": 259,
+        "UNINITIALIZED": 1
+      },
+      "tracking_coverage": 0.9961538461538462
+    },
+    "QR21->QR11": {
+      "acceptance": {
+        "accepted": false,
+        "reason": "STATIC_IDENTITY_LOCK"
+      },
+      "final_target_error_m": 3.1016506339744976,
+      "frame_count": 230,
+      "identity_uncertain_frames": 0,
+      "max_planar_jump_m": 0.015761747192263042,
+      "peak_rss_bytes": 241999872,
+      "planar_center_span_m": 0.015960296335920707,
+      "prior_samples": 0,
+      "processing_ms_p50": 35.39559999626363,
+      "processing_ms_p95": 36.69901499233674,
+      "route_distance_m": 3.0,
+      "source": "C:\\CODE\\mid360雷达\\outputs\\pointcloud\\mount_v2_dynamic_leg3_qr21_to_qr11_230frames.npz",
+      "state_counts": {
+        "COASTING": 0,
+        "IDENTITY_UNCERTAIN": 0,
+        "LOST": 0,
+        "TRACKING": 229,
+        "UNINITIALIZED": 1
+      },
+      "tracking_coverage": 0.9956521739130435
+    }
+  },
+  "schema": "mid360-tracker-v2-regression-v1",
+  "status": "NEEDS_SYNCHRONIZED_PRIOR_CAPTURE",
+  "tracker_backend": "stonesoup-v2"
+}
