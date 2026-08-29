@@ -6,7 +6,7 @@
 
 ## Next Step
 
-构建可视化网页：俯视训练场、实时机器人/关键点、可编辑安全多边形、报警确认/消音；随后分别接入急停和 goto 命令适配器。
+局域网监控网页 MVP 已完成；保持 live 服务运行供研发使用，后续按现场需要选择增加其他报警形式、急停或 goto。
 
 ## Current Phase
 
@@ -22,11 +22,11 @@ Phase 11：局域网监控网页 MVP 设计。
 - [x] 比较 Rerun、原生 Canvas 和 React/Three.js 路线，选择 FastAPI + 原生 Canvas。
 - [x] 写入并自审正式网页设计规格，等待用户书面审核。
 - [x] 按批准规格编写并自审 TDD 实施计划。
-- [ ] 实现 demo/live MonitoringEngine、FastAPI/WebSocket 和 Canvas 页面。
-- [ ] 完成围栏编辑、一次性报警通知和局域网现场验收。
-- [ ] 网页不注册急停或 goto 控制路由。
+- [x] 实现 demo/live MonitoringEngine、FastAPI/WebSocket 和 Canvas 页面。
+- [x] 完成围栏编辑、一次性报警通知和局域网现场验收。
+- [x] 网页不注册急停或 goto 控制路由。
 
-**Status:** in_progress
+**Status:** complete
 
 ### Phase 10：跟踪身份优化与虚拟围栏报警 MVP
 
@@ -175,3 +175,7 @@ Phase 11：局域网监控网页 MVP 设计。
 | Viewer 首次 v2 RRD 被旧 `RobotTracker` 类型检查拒绝 | 1 | RED 测试复现后改为统一 `step()` 协议并验证返回 `RobotTrackResult`；完整 10 帧 RRD 通过 |
 | SSH prior 最新样本时间晚于已打戳的雷达帧 | 1 | RED 测试后保留短历史并选择不晚于雷达帧的最近 prior；80 帧静止记录使用量由 1 提升到 34 |
 | 最终验证组合命令的秘密扫描正则被 PowerShell 解析拒绝 | 1 | 命令在执行测试前停止；拆分为无歧义扫描并从头运行完整验证 |
+| 前端大补丁同时删除并新增同一路径被补丁工具拒绝 | 1 | 无部分写入；拆成删除占位资源和分别新增 HTML/CSS/JS |
+| 首次真实 Uvicorn 只有 HTTP、WebSocket 升级返回 404 | 1 | 系统化定位为缺 `websockets` runtime；新增启动前依赖门、锁定 `websockets==17.1` 并用真实浏览器复验 |
+| 实时画布仍显示“等待监控快照” | 2 | 第一次补 `[hidden]` 后发现浏览器缓存旧 CSS；新增 no-store 响应头测试/中间件并重启复验 |
+| demo 重启后重复使用 `alarm-000001` | 1 | RED 测试后从 JSONL 恢复最大 alarm 序号，demo/live 均继续编号 |

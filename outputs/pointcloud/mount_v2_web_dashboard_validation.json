@@ -1,0 +1,136 @@
+{
+  "schema": "mid360-web-dashboard-validation-v1",
+  "created_at_local": "2026-08-29T23:10:00+08:00",
+  "status": "PASS_DEMO_LAN_AND_LIVE",
+  "stack": {
+    "python": "3.13.5",
+    "fastapi": "0.141.1",
+    "uvicorn": "0.52.4",
+    "httpx": "0.28.1",
+    "websockets": "17.1",
+    "frontend": "native HTML/CSS/JavaScript Canvas 2D"
+  },
+  "assets": {
+    "index_html": {
+      "path": "work/web/index.html",
+      "bytes": 5320,
+      "sha256": "604F1468259664CEF0F365C1206ABC5E0359E8F532A2AFF30E2CF312CC5F8F90"
+    },
+    "styles_css": {
+      "path": "work/web/styles.css",
+      "bytes": 8974,
+      "sha256": "07C4D18B7739A65EDFE8D307A5060E31DB44D83C6C91CB0D3785D613844DF4FF"
+    },
+    "app_js": {
+      "path": "work/web/app.js",
+      "bytes": 12660,
+      "sha256": "680B18A40D242D1162473E54ADF0E34DB31E9561FFBD029ED74733E67D1242C8"
+    }
+  },
+  "demo_validation": {
+    "bind": "0.0.0.0:8766",
+    "printed_urls": [
+      "http://127.0.0.1:8766",
+      "http://169.254.133.113:8766",
+      "http://192.168.2.125:8766",
+      "http://192.168.61.22:8766"
+    ],
+    "loopback_health": "ok",
+    "lan_health": "ok",
+    "two_client_websocket": {
+      "first_sequence": 1031,
+      "second_sequence": 1031,
+      "sequence_delta": 0,
+      "same_state": true
+    },
+    "alarm_notification": {
+      "visible_on_first_viewport": true,
+      "notification_element_count": 1,
+      "observed_alarm_id": "alarm-000011",
+      "content_includes_position_and_clearance": true,
+      "sound_present": false,
+      "ack_or_mute_controls_present": false,
+      "alarm_ids_continue_after_restart": true
+    },
+    "responsive_viewport": {
+      "width": 390,
+      "height": 844,
+      "dashboard_single_column": true,
+      "control_column_display": "flex",
+      "canvas_width_px": 334
+    },
+    "fence_edit_copy": {
+      "preview_state": "INSIDE",
+      "saved_version": "mount-v2-web-0001",
+      "backup_count": 1,
+      "audit_exists": true,
+      "invalid_self_intersection_http_status": 400,
+      "production_config_hash_unchanged": true
+    }
+  },
+  "live_preflight": {
+    "robot": {
+      "location_xytheta": [-0.01120026478242221, 0.9937999433775621, 0.045341430859977216],
+      "location_score": 0.9998366529340232,
+      "cmd_vel_zero": true,
+      "safety_inputs_clear": true,
+      "move_state": "finish",
+      "state_machine_mode": 1,
+      "charge_wheel_state": 1
+    },
+    "lidar": {
+      "samples": 12,
+      "observed_rate_hz": 10.014883026618772,
+      "first_frame_points": 20064,
+      "topic": "/livox/lidar"
+    }
+  },
+  "live_dashboard": {
+    "loopback_sequence": 592,
+    "lan_sequence": 592,
+    "http_sequence_delta": 0,
+    "two_client_websocket": {
+      "first_sequence": 595,
+      "second_sequence": 595,
+      "sequence_delta": 0,
+      "same_state": true
+    },
+    "source": "live",
+    "lidar": "ONLINE",
+    "robot_prior": "FRESH",
+    "tracking": "TRACKING",
+    "safety": "NEAR_BOUNDARY",
+    "signed_clearance_m": 0.06396502249468194,
+    "scene_points": 2000,
+    "foreground_points": 1000,
+    "trajectory_points": 500,
+    "browser_console_error_or_warning_count": 0,
+    "robot_motion_used": false
+  },
+  "scope_guards": {
+    "authentication_present": false,
+    "robot_api_routes_present": false,
+    "alarm_sound_present": false,
+    "alarm_acknowledge_present": false,
+    "alarm_mute_present": false,
+    "os_or_external_notification_present": false
+  },
+  "final_robot_state": {
+    "location_xytheta": [-0.01120024331709735, 0.9937999467026125, 0.04517479406565381],
+    "location_score": 0.999843402488979,
+    "cmd_vel_zero": true,
+    "safety_inputs_clear": true,
+    "move_state": "finish",
+    "robot_motion_used_for_web_validation": false
+  },
+  "final_process_state": {
+    "port_8766_listeners": 0,
+    "dashboard_processes": 0
+  },
+  "verification": {
+    "tests_before_final_docs": 139,
+    "python_compile": "PASS",
+    "production_geofence_path": "work/config/mount_v2_geofence.json",
+    "production_geofence_sha256": "3768C0AF1717254CB5A4FA3ABB2BD6005D48578A4FA454AB1DF03CF03080DC5B"
+  }
+}

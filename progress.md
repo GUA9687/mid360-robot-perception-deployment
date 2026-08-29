@@ -7,6 +7,11 @@
 - 用户将报警交互缩减为同一 alarm ID 只出现一次页面通知；提示音、确认、消音和外部通知延后。
 - 已写入 `docs/superpowers/specs/2026-08-29-mid360-web-dashboard-design.md`，下一步等待书面规格审核。
 - 用户审核书面规格后要求继续自动执行；已编写 `docs/superpowers/plans/2026-08-29-mid360-web-dashboard.md`，选择当前会话内联执行，不派发子代理。
+- 在 `codex/web-dashboard` 隔离 worktree 按 TDD 实现 SnapshotStore、demo/live 引擎、FastAPI、latest-only WebSocket、围栏配置管理器和原生 Canvas 操作台。
+- 单元/集成测试从 117 增长到 139；真实浏览器额外发现并修复 WebSocket runtime、静态缓存、等待提示和报警 ID 重用问题。
+- Demo 页面完成桌面/手机、一次报警通知、围栏副本预览/保存、自交拒绝、双客户端一致性和局域网地址验证；正式围栏哈希未变化。
+- Live 前置确认机器人 QR21 静止、score 0.99984、安全输入清、雷达约 10.0149 Hz；网页实时显示 ONLINE/FRESH/TRACKING/NEAR_BOUNDARY，未发送运动命令。
+- 验收报告保存为 `outputs/pointcloud/mount_v2_web_dashboard_validation.json`。
 
 ## 2026-08-29：启动跟踪优化与虚拟围栏报警 MVP 设计
 

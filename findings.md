@@ -1,5 +1,18 @@
 # Mid-360 技术记忆
 
+## 2026-08-29 局域网监控网页 MVP
+
+- 网页技术栈为 FastAPI 0.141.1、Uvicorn 0.52.4、HTTPX 0.28.1、websockets 17.1 和原生 Canvas；无 Node 构建链。
+- 默认监听 `0.0.0.0:8766`，实测本机 `127.0.0.1` 和局域网 `192.168.2.125` 均可访问；不做登录鉴权，但没有 `/api/robot/*` 控制路由。
+- DemoMonitoringEngine 和 LiveMonitoringEngine 输出同一 `mid360-monitor-snapshot-v1`；SnapshotStore 深拷贝且 WebSocket 只发当前/最新序列，不保留无限客户端队列。
+- 浏览器俯视图采用等比例米制 Canvas，显示抽样场地点、前景、轨迹、原始/有效围栏、机器人包络和到最近边界的连线；payload 上限为 2000/1000/500。
+- 围栏网页编辑采用草稿预览和正式保存。后端 Shapely 再验证、备份、同目录临时文件 `os.replace`、reload、回滚和来源 IP 审计；临时副本保存通过，自交草稿返回 400，正式配置哈希未变化。
+- 首版报警只有一次页面通知，不播放声音、没有确认/消音/OS 通知。Alarm ID 从已有 JSONL 最大值继续编号，防止服务重启后浏览器误判为已看过的旧 ID。
+- 真实浏览器发现 Uvicorn 缺 WebSocket runtime；TestClient 没暴露该层。锁定 websockets 17.1 并新增启动前检查后，真实浏览器连接成功。
+- 真实浏览器还发现 CSS 缓存导致旧资源和等待提示残留；页面/静态资源现在使用 `Cache-Control: no-store`。
+- Demo 本机/LAN 健康均为 ok，两个 WebSocket 客户端序列完全一致；390×844 手机宽度正确单列，报警通知固定在首屏。
+- Live 页面在机器人静止 QR21 时为 lidar ONLINE、prior FRESH、TRACKING、NEAR_BOUNDARY，余量约 6.4 cm；本机/LAN HTTP 和双 WebSocket 序列一致，浏览器控制台无 error/warn，未移动机器人。
+
 ## 2026-08-29 跟踪优化与虚拟围栏 MVP 设计输入
 
 - 用户确认最低目标是：机器人走出安全区域时报警；安全范围初值由项目自行决定，后续网页允许框选和修改。
