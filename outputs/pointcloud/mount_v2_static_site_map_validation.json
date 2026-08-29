@@ -1,0 +1,94 @@
+{
+  "schema": "mid360-static-site-map-validation-v1",
+  "created_at_local": "2026-08-29T23:55:00+08:00",
+  "status": "PASS_FIXED_BACKGROUND_DEMO_AND_LIVE",
+  "configuration": {
+    "resolution_m": 0.1,
+    "z_min_m": 0.15,
+    "low_max_m": 0.5,
+    "medium_max_m": 1.2,
+    "z_max_m": 2.2,
+    "online_background_learning": false
+  },
+  "source_artifacts": [
+    {
+      "path": "outputs/pointcloud/mount_v2_empty_background_10cm_p50.npz",
+      "bytes": 13040,
+      "sha256": "A369C67CDAB18878D79E0460F2A152B33AC3620830B7A1FDFDF97840CFD81490"
+    },
+    {
+      "path": "outputs/pointcloud/mount_v2_ground_frame_transform.json",
+      "bytes": 1989,
+      "sha256": "653593C3C8A2456CECB6E20EED08FD348EAF9D81126B5F728BF0CC266ECF7751"
+    },
+    {
+      "path": "outputs/pointcloud/mount_v2_ground_to_training_map_transform.json",
+      "bytes": 3356,
+      "sha256": "AAE2CE1EF995736C79D9D864F4C6103F19E7C3A1D33A66FE490010F90383E13F"
+    }
+  ],
+  "site_map": {
+    "schema": "mid360-static-site-map-v1",
+    "version": "1AB753DFDA217251077A4BF78D337825C4F6A2795823497804C50CE8ED32C091",
+    "cell_count": 405,
+    "class_counts": {
+      "LOW": 58,
+      "MEDIUM": 212,
+      "HIGH": 135
+    },
+    "bounds": {
+      "min_xy": [-4.85, -11.75],
+      "max_xy": [4.45, 8.25]
+    },
+    "build_ms": 17.284399989875965,
+    "radar_training_xy": [1.4579075082938184, -1.078102607141923]
+  },
+  "transport": {
+    "endpoint": "GET /api/site-map",
+    "websocket_carries_cells": false,
+    "websocket_carries_site_map_version": true,
+    "api_and_snapshot_versions_match": true,
+    "tracking_display_name_added": false
+  },
+  "browser_demo": {
+    "static_scene_visible": true,
+    "radar_marker_visible": true,
+    "radar_label": "雷达",
+    "radar_readout_xy": [1.5, -1.0],
+    "robot_marker_label": "机器人",
+    "robot_panel_title": "机器人",
+    "fence_and_alarm_regression": "PASS"
+  },
+  "browser_live": {
+    "static_scene_visible": true,
+    "cell_count_from_api": 405,
+    "class_counts_from_api": {
+      "LOW": 58,
+      "MEDIUM": 212,
+      "HIGH": 135
+    },
+    "radar_readout_xy": [1.458, -1.078],
+    "lidar": "ONLINE",
+    "browser_console_error_or_warning_count": 0,
+    "tracking": "UNINITIALIZED",
+    "safety": "TRACK_UNCERTAIN",
+    "prior_score": 0.7012764764184961,
+    "interpretation": "The current robot /location score is below the existing 0.80 identity-initialization gate. The gate was not lowered and no motion command was sent."
+  },
+  "final_robot_state": {
+    "location_xytheta": [0.014924526695084494, -0.07126549765030067, 1.6217198744273167],
+    "location_score": 0.7012764764184961,
+    "cmd_vel_zero": true,
+    "safety_inputs_clear": true,
+    "move_state": "finish",
+    "robot_motion_used": false
+  },
+  "verification": {
+    "tests_before_final_docs": 146,
+    "site_map_unit_tests": "PASS",
+    "api_contract_tests": "PASS",
+    "javascript_syntax": "PASS",
+    "demo_browser": "PASS",
+    "live_browser_site_map": "PASS"
+  }
+}

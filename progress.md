@@ -8,6 +8,10 @@
 - 已写入 `docs/superpowers/specs/2026-08-29-mid360-static-site-map-design.md`，下一步等待书面规格审核。
 - 用户批准继续，并明确“机器人”只作为圆点旁和右侧面板的 UI 名称，不需要修改 tracking 合同或增加 `display_name` 字段；规格已同步修正。
 - 已编写 `docs/superpowers/plans/2026-08-29-mid360-static-site-map.md`，选择当前会话内联执行，不派发子代理。
+- 在 `codex/static-site-map` worktree 按 TDD 实现确定性构建器、Demo/Live 缓存、`/api/site-map` 和 Canvas 三高度层。
+- 真实场景构建为 405 格，LOW/MEDIUM/HIGH 58/212/135；Demo 和 live 浏览器确认雷达/机器人标签和读数，tracking 合同未增加 display_name。
+- Live 验收不移动机器人；当前 score 0.7013 触发既定初始化门，底图/雷达正常而机器人状态为 TRACK_UNCERTAIN，结论如实记录。
+- 验收报告保存为 `outputs/pointcloud/mount_v2_static_site_map_validation.json`。
 
 ## 2026-08-29：启动局域网监控网页 MVP 设计
 

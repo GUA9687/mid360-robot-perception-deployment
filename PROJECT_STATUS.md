@@ -26,6 +26,7 @@
 - 接入 Stone Soup 1.9.1 Kalman/Mahalanobis 跟踪、身份冲突状态和严格 SSH `/location` 弱先验；QR18→QR21 同步现场验收为 499/500 TRACKING。
 - 实现 Shapely 虚拟围栏、机器人包络、标定余量、预警/报警/恢复迟滞、JSONL 事件和 Rerun safety 图层。
 - 实现局域网 FastAPI/Canvas 操作网页：demo/live、实时点云关键点、机器人/轨迹、围栏编辑和一次性页面报警通知。
+- 实现 mount-v2 固定背景真实场景底图：405 个三高度占据格、独立 `/api/site-map`、雷达位置和机器人 UI 标签。
 
 ## 当前基线
 
@@ -45,10 +46,11 @@
 | 跟踪 v2 验收 | QR18→QR21 为 499/500 TRACKING，跨度 2.761 m，最大跳变 9.71 cm |
 | 围栏报警验收 | 临时测试围栏触发一次报警；生产围栏恢复后 NEAR_BOUNDARY、alarm=false |
 | 监控网页 | 默认 `0.0.0.0:8766`，本机/LAN 和 demo/live 验收通过，无机器人控制路由 |
+| 固定场景底图 | 405 格：LOW 58 / MEDIUM 212 / HIGH 135；雷达 `(1.458,-1.078) m` |
 
 ## 当前唯一下一步
 
-跟踪、虚拟围栏、一次性页面报警通知和局域网监控网页 MVP 已完成。下一步由现场需求决定：增加其他报警形式，或分别设计急停/goto 命令适配器及状态回读。
+跟踪、围栏、页面报警、局域网网页和固定背景真实场景底图已完成。当前机器人定位 score 约 0.70，页面会保持 TRACK_UNCERTAIN，待现场重新对准/恢复 score 后自动初始化；后续由现场需求决定继续调整底图、报警形式或控制适配器。
 
 完成标准：
 
@@ -97,3 +99,5 @@
 - `outputs/pointcloud/mount_v2_web_dashboard_validation.json`
 - `work/mid360_web_server.py`
 - `work/web/index.html`
+- `outputs/pointcloud/mount_v2_static_site_map_validation.json`
+- `work/mid360_static_site_map.py`

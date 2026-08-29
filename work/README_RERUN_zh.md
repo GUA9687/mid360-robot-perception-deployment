@@ -136,3 +136,9 @@ work\.venv-rerun\Scripts\python.exe work\mid360_web_server.py --live
 ```
 
 如果项目路径、雷达地址或机器人 SSH 文件不同，使用 `--help` 查看相应覆盖参数。网页围栏保存会在正式 JSON 同目录创建备份和审计 JSONL；拖动中的预览不会修改正式围栏。
+
+### 固定背景真实场景底图
+
+网页 live 模式会从 mount-v2 空场稳定背景生成 10 cm 二维占据格，过滤地面/天花板，并按 LOW/MEDIUM/HIGH 三种高度显示固定结构。底图通过 `GET /api/site-map` 单独读取，WebSocket 每帧只发送版本，不重复发送 cells。
+
+雷达位置来自 `ground_to_training_map` 变换的平移，页面显示“雷达”图标和坐标；右侧机器人面板和当前圆点使用固定 UI 名称“机器人”，tracking JSON 不增加 display_name。雷达或固定场景长期变化后，需要重新采集/生成背景并重启 live 服务；系统不会在线把静止机器人学习进底图。

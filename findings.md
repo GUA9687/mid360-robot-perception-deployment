@@ -1,5 +1,17 @@
 # Mid-360 技术记忆
 
+## 2026-08-29 固定背景真实场景底图
+
+- 使用 mount-v2 10 cm/50% 稳定背景、地面变换和 training_map 变换构建固定二维场景；不在线学习背景。
+- 高度过滤为 `0.15 ≤ Z < 2.20 m`，0.10 m 占据格，同格保留最高类别。真实结果为 405 格：LOW 58、MEDIUM 212、HIGH 135。
+- 场景底图版本为 `1AB753DF...32C091`，输入工件或高度/分辨率参数变化时版本改变；当前构建约 17.28 ms。
+- 雷达位置直接使用地图变换平移 `(1.4579075,-1.0781026) m`；网页显示雷达图标、标签和 X/Y 读数，没有 JavaScript 硬编码坐标。
+- 静态 cells 只由 `GET /api/site-map` 返回；10 Hz WebSocket 只携带 `site_map_version`，实测 API/snapshot 版本一致，tracking 无 `display_name`。
+- Canvas 先画 LOW/MEDIUM/HIGH 固定结构，再画实时点、前景、围栏、轨迹、雷达和机器人；远处静态格不会扩大默认视野。
+- 右侧标题由“实时读数”改为“机器人”，机器人圆点旁固定显示“机器人”；这是 UI 文案，不修改 tracking 合同。
+- Demo 浏览器雷达坐标为模拟 `(1.5,-1.0)`；live 浏览器真实雷达坐标为 `(1.458,-1.078)`，固定结构轮廓清晰，控制台无 error/warn。
+- Live 验收时机器人已在 QR13 附近但 `/location` score 为 0.7013，低于 0.80 初始化门，因此页面正确显示 UNINITIALIZED/TRACK_UNCERTAIN；未降低门、未发送运动。
+
 ## 2026-08-29 局域网监控网页 MVP
 
 - 网页技术栈为 FastAPI 0.141.1、Uvicorn 0.52.4、HTTPX 0.28.1、websockets 17.1 和原生 Canvas；无 Node 构建链。

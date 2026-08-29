@@ -107,6 +107,16 @@
     "browser_console_error_or_warning_count": 0,
     "robot_motion_used": false
   },
+  "static_site_map": {
+    "validation_report": "outputs/pointcloud/mount_v2_static_site_map_validation.json",
+    "version": "1AB753DFDA217251077A4BF78D337825C4F6A2795823497804C50CE8ED32C091",
+    "cell_count": 405,
+    "class_counts": {"LOW": 58, "MEDIUM": 212, "HIGH": 135},
+    "radar_training_xy": [1.4579075082938184, -1.078102607141923],
+    "api": "GET /api/site-map",
+    "websocket_repeats_cells": false,
+    "radar_and_robot_labels_visible": true
+  },
   "scope_guards": {
     "authentication_present": false,
     "robot_api_routes_present": false,
