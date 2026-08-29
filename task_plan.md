@@ -6,11 +6,11 @@
 
 ## Next Step
 
-将 mount_v2 新背景、地面外参和研发级地图变换接入 Rerun；然后录制一段沿围栏边界/对角线的连续运动用于动态覆盖验收。
+检查机器人/雷达当前状态，使用 mount_v2 新背景和地面外参重新确认跟踪种子；然后录制围栏边界/对角线连续运动序列。
 
 ## Current Phase
 
-Phase 8：新雷达安装位的多点覆盖验收。
+Phase 9：mount_v2 连续运动覆盖验收。
 
 ## Phases
 
@@ -23,6 +23,17 @@ Phase 8：新雷达安装位的多点覆盖验收。
 - [x] 保存迁移前文件清单和关键哈希：84 个文件、413,296,569 字节。
 
 **Status:** complete
+
+### Phase 9：mount_v2 连续运动覆盖验收
+
+- [x] 复核机器人定位、Task/Standby、安全输入、零速和雷达实时点云。
+- [x] 使用 `mount_v2_empty_background_10cm_p50.npz` 和 `mount_v2_ground_frame_transform.json` 采集 30 帧静止序列，确认当前跟踪种子 `[1.02894,1.61143] m`。
+- [x] 启动 900 帧有限 Rerun 总记录，并按路段启动有限原始 NPZ 采集。
+- [ ] 让机器人沿二维码边界和对角线路线连续运动；Leg 1～3 已完成，Leg 4 QR11→QR18 因终点 score 0.715 < 0.8 暂停，等待人工重新对准 QR11。
+- [ ] 离线统计 TRACKING/COASTING/LOST、连续覆盖率、最弱区域点数和轨迹跨度。
+- [ ] 生成 mount_v2 动态覆盖报告并完成提交后验证。
+
+**Status:** in_progress
 
 ### Phase 7：训练场坐标和虚拟围栏
 

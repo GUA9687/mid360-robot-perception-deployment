@@ -1,0 +1,139 @@
+{
+  "schema_version": 1,
+  "created_at_local": "2026-08-29T17:24:00+08:00",
+  "mount_id": "mount_v2",
+  "status": "PARTIAL_PENDING_QR11_RELOCALIZATION",
+  "route": {
+    "planned": [
+      "QR13->QR17",
+      "QR17->QR21",
+      "QR21->QR11",
+      "QR11->QR18"
+    ],
+    "completed": [
+      "QR13->QR17",
+      "QR17->QR21",
+      "QR21->QR11"
+    ],
+    "pending": "QR11->QR18",
+    "pending_reason": "Robot is stationary and accurately positioned at QR11, but /location score remains 0.7150, below the existing 0.8 motion preflight threshold. The threshold was not bypassed."
+  },
+  "static_preflight": {
+    "path": "outputs/pointcloud/mount_v2_dynamic_start_qr13_30frames.npz",
+    "frame_count": 30,
+    "total_points": 600096,
+    "rate_hz": 10.003250366463245,
+    "tracking_frames": 29,
+    "tracking_coverage": 0.9666666666666667,
+    "coasting_frames": 0,
+    "lost_frames": 0,
+    "selected_seed_xy_m": [
+      1.028944273813668,
+      1.6114250322813155
+    ]
+  },
+  "live_rrd_runs": [
+    {
+      "path": "outputs/pointcloud/mount_v2_dynamic_boundary_diagonal_900frames.rrd",
+      "size_bytes": 425498541,
+      "sha256": "E1163E151CFC7CAA23F4CFDD01A0214B488C55079070D49C7A480CFC17D576E2",
+      "rrd_verify": "PASS",
+      "processed_frames": 900,
+      "observed_rate_hz": 10.000167422157752,
+      "tracking_frames": 899,
+      "tracking_coverage": 0.9988888888888889,
+      "state_counts": {
+        "UNINITIALIZED": 1,
+        "TRACKING": 899,
+        "COASTING": 0,
+        "LOST": 0
+      },
+      "planar_center_span_m": 2.8135612939142636,
+      "max_planar_jump_m": 0.10398790955282854,
+      "compensated_center_error_p95_m": 0.09742565581761725,
+      "covered_route": "QR13->QR17->QR21"
+    },
+    {
+      "path": "outputs/pointcloud/mount_v2_dynamic_boundary_remaining_600frames.rrd",
+      "size_bytes": 281651605,
+      "sha256": "DE646DD108BA4BDA22B62937FE3725DEF535536BD723F3A00BD3D751E3D2F5AB",
+      "rrd_verify": "PASS",
+      "processed_frames": 600,
+      "observed_rate_hz": 10.000390432605693,
+      "tracking_frames": 599,
+      "tracking_coverage": 0.9983333333333333,
+      "state_counts": {
+        "UNINITIALIZED": 1,
+        "TRACKING": 599,
+        "COASTING": 0,
+        "LOST": 0
+      },
+      "planar_center_span_m": 2.763180239053357,
+      "max_planar_jump_m": 0.0973035833786814,
+      "compensated_center_error_p95_m": 0.05094423880316213,
+      "covered_route": "QR21->QR11"
+    }
+  ],
+  "combined_live_tracking": {
+    "processed_frames": 1500,
+    "tracking_frames": 1498,
+    "initialization_frames": 2,
+    "coasting_frames": 0,
+    "lost_frames": 0,
+    "tracking_coverage": 0.9986666666666667,
+    "worst_max_planar_jump_m": 0.10398790955282854,
+    "worst_compensated_center_error_p95_m": 0.09742565581761725,
+    "verdict_for_completed_route": "PASS"
+  },
+  "raw_leg_sequences": [
+    {
+      "leg": "QR13->QR17",
+      "path": "outputs/pointcloud/mount_v2_dynamic_leg1_qr13_to_qr17_220frames.npz",
+      "size_bytes": 53815480,
+      "sha256": "C837C4D4288D822347F1C91EF0E2D06CBAB54EFA0A23706690A7DC8C59B2C8C8",
+      "frame_count": 220,
+      "total_points": 4400064,
+      "raw_valid_points": 3324453,
+      "rate_hz": 10.00169923846582
+    },
+    {
+      "leg": "QR17->QR21",
+      "path": "outputs/pointcloud/mount_v2_dynamic_leg2_qr17_to_qr21_260frames.npz",
+      "size_bytes": 63552081,
+      "sha256": "166D59227E0295C6030B8D9CBCDCCDA3820DB8C5163F57E749619C3CF55E42E8",
+      "frame_count": 260,
+      "total_points": 5199936,
+      "raw_valid_points": 3934932,
+      "rate_hz": 9.99975641520144
+    },
+    {
+      "leg": "QR21->QR11",
+      "path": "outputs/pointcloud/mount_v2_dynamic_leg3_qr21_to_qr11_230frames.npz",
+      "size_bytes": 56251062,
+      "sha256": "A4A74AA6F32C647A74DC45206C8C2DB7E43C44FFA5053D5FF37E2D9BC818C237",
+      "frame_count": 230,
+      "total_points": 4599936,
+      "raw_valid_points": 3481655,
+      "rate_hz": 10.001097500346095
+    }
+  ],
+  "offline_raw_replay_warning": {
+    "accepted_for_dynamic_verdict": false,
+    "symptom": "Using rough static coverage seeds on individual raw leg sequences reported near-100% TRACKING but only centimeter-scale planar span.",
+    "cause_evidence": "At least one rough start seed differs from the current new-background filtered center, and QR17 cannot initialize from its rough static seed. The tracker can associate a stationary foreground impostor after the robot departs.",
+    "current_authoritative_evidence": "The bounded live RRD runs, which maintained continuous association from a verified live seed and show 2.76-2.81 m trajectory spans.",
+    "next_improvement": "Persist per-frame live track centers or derive each leg seed from the preceding continuously tracked endpoint before accepting per-leg offline metrics."
+  },
+  "current_robot_gate": {
+    "location_xytheta": [
+      0.0004609096112769746,
+      -1.992534514433577,
+      -0.044919904267746724
+    ],
+    "location_score": 0.7150249336616329,
+    "cmd_vel_zero": true,
+    "safety_inputs_clear": true,
+    "motion_authorized": false,
+    "required_action": "Manually re-center/re-align the robot over QR11 until score is at least 0.8, then resume Leg 4."
+  }
+}
