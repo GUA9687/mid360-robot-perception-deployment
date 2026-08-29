@@ -1,0 +1,103 @@
+"""CLI for the LAN-accessible Mid-360 monitoring dashboard."""
+
+import argparse
+import json
+from pathlib import Path
+import socket
+
+import uvicorn
+
+try:
+    from mid360_geofence_config_manager import GeofenceConfigManager
+    from mid360_monitoring_engine import DemoMonitoringEngine, LiveMonitoringEngine
+    from mid360_web_api import create_app
+except ModuleNotFoundError:
+    from work.mid360_geofence_config_manager import GeofenceConfigManager
+    from work.mid360_monitoring_engine import DemoMonitoringEngine, LiveMonitoringEngine
+    from work.mid360_web_api import create_app
+
+
+MODULE = Path(__file__).resolve().parent
+ROOT = MODULE.parent
+POINTCLOUD = ROOT / "outputs" / "pointcloud"
+
+
+def parse_args(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--demo", action="store_true")
+    mode.add_argument("--live", action="store_true")
+    parser.add_argument("--host", default="0.0.0.0")
+    parser.add_argument("--port", type=int, default=8766)
+    parser.add_argument("--geofence-config", type=Path, default=MODULE / "config" / "mount_v2_geofence.json")
+    parser.add_argument("--events", type=Path, default=POINTCLOUD / "mount_v2_web_events.jsonl")
+    parser.add_argument("--background", type=Path, default=POINTCLOUD / "mount_v2_empty_background_10cm_p50.npz")
+    parser.add_argument("--ground-transform", type=Path, default=POINTCLOUD / "mount_v2_ground_frame_transform.json")
+    parser.add_argument("--map-transform", type=Path, default=POINTCLOUD / "mount_v2_ground_to_training_map_transform.json")
+    parser.add_argument("--master-uri", default="http://192.168.61.20:11311/")
+    parser.add_argument("--publisher-node", default="/livox_lidar_publisher2")
+    parser.add_argument("--topic", default="/livox/lidar")
+    parser.add_argument("--robot-host", default="172.20.0.47")
+    parser.add_argument("--robot-key", type=Path, default=Path.home() / ".ssh" / "mid360_t4b_root_ed25519")
+    parser.add_argument("--robot-known-hosts", type=Path, default=Path.home() / ".ssh" / "known_hosts")
+    args = parser.parse_args(argv)
+    if not 1 <= args.port <= 65535:
+        parser.error("--port must be in 1..65535")
+    if not args.geofence_config.is_file():
+        parser.error("--geofence-config must name an existing file")
+    if args.live:
+        for name in ("background", "ground_transform", "map_transform", "robot_key", "robot_known_hosts"):
+            if not getattr(args, name).is_file():
+                parser.error(f"--{name.replace('_', '-')} must name an existing file")
+    return args
+
+
+def access_urls(host, port, addresses=None):
+    if host not in ("0.0.0.0", "::"):
+        return [f"http://{host}:{port}"]
+    if addresses is None:
+        addresses = []
+        try:
+            addresses.extend(
+                info[4][0]
+                for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)
+            )
+        except OSError:
+            pass
+    unique = {address for address in addresses if address and not address.startswith("127.")}
+    return [f"http://127.0.0.1:{port}"] + [f"http://{address}:{port}" for address in sorted(unique)]
+
+
+def build_engine(args):
+    if args.demo:
+        return DemoMonitoringEngine(args.geofence_config, args.events)
+    return LiveMonitoringEngine.from_paths(
+        config_path=args.geofence_config,
+        events_path=args.events,
+        background_path=args.background,
+        ground_transform_path=args.ground_transform,
+        map_transform_path=args.map_transform,
+        master_uri=args.master_uri,
+        publisher_node=args.publisher_node,
+        topic=args.topic,
+        robot_host=args.robot_host,
+        robot_key=args.robot_key,
+        robot_known_hosts=args.robot_known_hosts,
+    )
+
+
+def build_app(args):
+    engine = build_engine(args)
+    manager = GeofenceConfigManager(args.geofence_config, on_activate=engine.replace_geofence)
+    return create_app(engine, MODULE / "web", config_manager=manager)
+
+
+def main(argv=None):
+    args = parse_args(argv)
+    urls = access_urls(args.host, args.port)
+    print(json.dumps({"mode": "live" if args.live else "demo", "urls": urls}, ensure_ascii=False), flush=True)
+    uvicorn.run(build_app(args), host=args.host, port=args.port, log_level="info")
+
+
+if __name__ == "__main__":
+    main()

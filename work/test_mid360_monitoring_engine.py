@@ -9,8 +9,14 @@ import unittest
 import numpy as np
 
 try:
+    from mid360_identity_association import RobotLocationPrior
+except ModuleNotFoundError:
+    from work.mid360_identity_association import RobotLocationPrior
+
+try:
     from mid360_monitoring_engine import (
         DemoMonitoringEngine,
+        LiveMonitoringEngine,
         SnapshotStore,
         bounded_xy,
     )
@@ -18,11 +24,13 @@ except (ImportError, ModuleNotFoundError):
     try:
         from work.mid360_monitoring_engine import (
             DemoMonitoringEngine,
+            LiveMonitoringEngine,
             SnapshotStore,
             bounded_xy,
         )
     except (ImportError, ModuleNotFoundError):
         DemoMonitoringEngine = None
+        LiveMonitoringEngine = None
         SnapshotStore = None
         bounded_xy = None
 
@@ -116,6 +124,58 @@ class DemoMonitoringEngineTests(unittest.TestCase):
         self.assertEqual(first["safety"]["alarm_id"], "alarm-000001")
         self.assertEqual(second["safety"]["alarm_id"], "alarm-000001")
         self.assertEqual(len(lines), 1)
+
+
+class LiveMonitoringEngineTests(unittest.TestCase):
+    def setUp(self):
+        self.assertIsNotNone(LiveMonitoringEngine, "LiveMonitoringEngine is not implemented")
+
+    @staticmethod
+    def robot_points(center_x=0.0, center_y=0.0, count=40):
+        x = np.linspace(center_x - 0.15, center_x + 0.15, count)
+        y = center_y + np.tile([-0.12, 0.12], count // 2)
+        z = np.linspace(0.2, 1.3, count)
+        return np.column_stack((x, y, z))
+
+    def test_live_engine_auto_seeds_from_fresh_prior_then_tracks_real_candidates(self):
+        """Catches live web startup requiring a manually copied lidar seed."""
+        with tempfile.TemporaryDirectory() as directory:
+            engine = LiveMonitoringEngine.for_observation_tests(
+                PRODUCTION_CONFIG,
+                events_path=Path(directory) / "events.jsonl",
+                rotation_training_from_ground=np.eye(2),
+                translation_training_from_ground=np.zeros(2),
+            )
+            points = self.robot_points()
+            first = engine.process_observation(
+                10.0, points, points, RobotLocationPrior((0.0, 0.0), 10.0, 0.99)
+            )
+            second = engine.process_observation(
+                10.1, points, points, RobotLocationPrior((0.0, 0.0), 10.1, 0.99)
+            )
+
+        self.assertEqual(first["tracking"]["state"], "UNINITIALIZED")
+        self.assertEqual(second["tracking"]["state"], "TRACKING")
+        self.assertEqual(second["health"]["robot_prior"], "FRESH")
+        self.assertTrue(np.allclose(second["tracking"]["training_xy"], [0.0, 0.0], atol=0.08))
+        self.assertLessEqual(len(second["visual"]["foreground_xy"]), 1000)
+
+    def test_live_engine_without_prior_publishes_uncertain_instead_of_guessing_identity(self):
+        """Catches arbitrary foreground auto-initializing without the approved weak prior."""
+        with tempfile.TemporaryDirectory() as directory:
+            engine = LiveMonitoringEngine.for_observation_tests(
+                PRODUCTION_CONFIG,
+                events_path=Path(directory) / "events.jsonl",
+                rotation_training_from_ground=np.eye(2),
+                translation_training_from_ground=np.zeros(2),
+            )
+            snapshot = engine.process_observation(
+                5.0, self.robot_points(), self.robot_points(), prior=None
+            )
+
+        self.assertEqual(snapshot["tracking"]["state"], "UNINITIALIZED")
+        self.assertEqual(snapshot["safety"]["state"], "TRACK_UNCERTAIN")
+        self.assertIsNone(snapshot["tracking"]["training_xy"])
 
 
 if __name__ == "__main__":

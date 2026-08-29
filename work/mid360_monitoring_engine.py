@@ -2,6 +2,7 @@
 
 from collections import deque
 import copy
+import json
 import math
 from pathlib import Path
 import threading
@@ -13,10 +14,24 @@ try:
     from mid360_alarm import AlarmManager, JsonlEventWriter
     from mid360_geofence import GeofenceMonitor, load_geofence_config
     from mid360_robot_tracking import TrackState
+    from mid360_background import load_background_npz
+    from mid360_identity_association import IdentityAwareRobotTracker
+    from mid360_rerun_pipeline import SlidingPointWindow, load_ground_transform, prepare_frame_layers
+    from mid360_rerun_viewer import iter_live_sequence
+    from mid360_robot_prior import SshRobotPriorSource
+    from mid360_robot_tracking import RobotPointWindow, RobotTrackingConfig, process_robot_frame
+    from mid360_stonesoup_tracking import StoneSoupTrackingConfig
 except ModuleNotFoundError:
     from work.mid360_alarm import AlarmManager, JsonlEventWriter
     from work.mid360_geofence import GeofenceMonitor, load_geofence_config
     from work.mid360_robot_tracking import TrackState
+    from work.mid360_background import load_background_npz
+    from work.mid360_identity_association import IdentityAwareRobotTracker
+    from work.mid360_rerun_pipeline import SlidingPointWindow, load_ground_transform, prepare_frame_layers
+    from work.mid360_rerun_viewer import iter_live_sequence
+    from work.mid360_robot_prior import SshRobotPriorSource
+    from work.mid360_robot_tracking import RobotPointWindow, RobotTrackingConfig, process_robot_frame
+    from work.mid360_stonesoup_tracking import StoneSoupTrackingConfig
 
 
 MAX_SCENE_POINTS = 2000
@@ -223,4 +238,237 @@ class DemoMonitoringEngine:
         self._stop_event.set()
         if self._thread is not None:
             self._thread.join(timeout=2.0)
+        self._thread = None
+
+
+class LiveMonitoringEngine:
+    """Live ROS/prior engine publishing the same bounded schema as demo mode."""
+
+    source = "live"
+
+    def __init__(
+        self,
+        config_path,
+        events_path,
+        rotation_training_from_ground,
+        translation_training_from_ground,
+        *,
+        background_model=None,
+        ground_transform=None,
+        frame_source_factory=None,
+        prior_source=None,
+    ):
+        self.config_path = Path(config_path)
+        self.events_path = Path(events_path)
+        self.rotation = np.asarray(rotation_training_from_ground, dtype=np.float64)
+        self.translation = np.asarray(translation_training_from_ground, dtype=np.float64)
+        if (
+            self.rotation.shape != (2, 2)
+            or self.translation.shape != (2,)
+            or not np.isfinite(self.rotation).all()
+            or not np.isfinite(self.translation).all()
+        ):
+            raise ValueError("training-map transform must be finite 2D rotation and translation")
+        self.background_model = background_model
+        self.ground_transform = ground_transform
+        self.frame_source_factory = frame_source_factory
+        self.prior_source = prior_source
+        self.store = SnapshotStore()
+        self._config_lock = threading.Lock()
+        self._monitor = GeofenceMonitor(load_geofence_config(self.config_path))
+        self._alarm = AlarmManager(
+            JsonlEventWriter(self.events_path), sound_player=lambda _alarm_id: None
+        )
+        self._robot_config = RobotTrackingConfig()
+        self._tracker = None
+        self._robot_window = RobotPointWindow(self._robot_config.window_seconds)
+        self._trajectory = deque(maxlen=MAX_TRAJECTORY_POINTS)
+        self._sequence = 0
+        self._stop_event = threading.Event()
+        self._thread = None
+        self._source = None
+        self.last_error = ""
+
+    @classmethod
+    def for_observation_tests(
+        cls,
+        config_path,
+        events_path,
+        rotation_training_from_ground,
+        translation_training_from_ground,
+    ):
+        return cls(
+            config_path,
+            events_path,
+            rotation_training_from_ground,
+            translation_training_from_ground,
+        )
+
+    @classmethod
+    def from_paths(
+        cls,
+        *,
+        config_path,
+        events_path,
+        background_path,
+        ground_transform_path,
+        map_transform_path,
+        master_uri,
+        publisher_node,
+        topic,
+        robot_host,
+        robot_key,
+        robot_known_hosts,
+    ):
+        data = json.loads(Path(map_transform_path).read_text(encoding="utf-8"))
+        rotation = np.asarray(data["rotation_training_from_ground_rows"], dtype=np.float64)
+        translation = np.asarray(data["translation_training_from_ground_m"], dtype=np.float64)
+        prior_source = SshRobotPriorSource(
+            robot_host, robot_key, robot_known_hosts, rotation, translation
+        )
+        return cls(
+            config_path,
+            events_path,
+            rotation,
+            translation,
+            background_model=load_background_npz(background_path),
+            ground_transform=load_ground_transform(ground_transform_path),
+            frame_source_factory=lambda: iter_live_sequence(master_uri, publisher_node, topic),
+            prior_source=prior_source,
+        )
+
+    @property
+    def active_config(self):
+        with self._config_lock:
+            return self._monitor.config
+
+    def replace_geofence(self, config):
+        with self._config_lock:
+            self._monitor = GeofenceMonitor(config)
+
+    def _to_training(self, points):
+        array = np.asarray(points, dtype=np.float64)
+        if not len(array):
+            return np.empty((0, 2), dtype=np.float64)
+        return array[:, :2] @ self.rotation.T + self.translation
+
+    def process_observation(self, receive_time, raw_world, foreground_world, prior):
+        receive_time = float(receive_time)
+        raw_world = np.asarray(raw_world, dtype=np.float64)
+        foreground_world = np.asarray(foreground_world, dtype=np.float64)
+        valid_prior = prior if prior is not None and prior.is_valid_for(receive_time) else None
+        if self._tracker is None and valid_prior is not None:
+            self._tracker = IdentityAwareRobotTracker(
+                valid_prior.tracking_xy, StoneSoupTrackingConfig()
+            )
+
+        track = None
+        output = None
+        if self._tracker is not None:
+            output = process_robot_frame(
+                foreground_world,
+                receive_time,
+                self._tracker,
+                self._robot_window,
+                self._robot_config,
+                prior=valid_prior,
+            )
+            track = output.track
+
+        training_xy = None
+        velocity = [0.0, 0.0]
+        track_state = TrackState.UNINITIALIZED if track is None else track.state
+        if track is not None:
+            velocity = track.velocity_xy.astype(float).tolist()
+            if track.position_xyz is not None:
+                training_xy = (
+                    self.rotation @ track.position_xyz[:2] + self.translation
+                ).astype(float)
+                if track.state is TrackState.TRACKING:
+                    self._trajectory.append(training_xy.copy())
+
+        with self._config_lock:
+            safety = self._monitor.update(receive_time, training_xy, track_state)
+            raw_polygon = _polygon_xy(self._monitor.raw_polygon)
+            effective_polygon = _polygon_xy(self._monitor.effective_polygon)
+            version = self._monitor.config.version
+        alarm = self._alarm.consume(safety)
+        self._sequence += 1
+        snapshot = {
+            "schema": "mid360-monitor-snapshot-v1",
+            "sequence": self._sequence,
+            "timestamp": receive_time,
+            "source": self.source,
+            "health": {
+                "lidar": "ONLINE",
+                "robot_prior": "FRESH" if valid_prior is not None else ("MISSING" if prior is None else "STALE"),
+                "event_log": "HEALTHY" if alarm.event_log_healthy else "ERROR",
+                "websocket": "READY",
+            },
+            "tracking": {
+                "state": track_state.name,
+                "training_xy": None if training_xy is None else training_xy.tolist(),
+                "velocity_xy": velocity,
+                "speed_mps": float(np.linalg.norm(velocity)),
+                "prior_score": None if prior is None else prior.score,
+                "prior_age_s": None if prior is None else receive_time - prior.timestamp,
+            },
+            "safety": {
+                "state": safety.state.value,
+                "signed_clearance_m": safety.signed_clearance_m,
+                "nearest_boundary_xy": None if safety.nearest_boundary_xy is None else list(safety.nearest_boundary_xy),
+                "alarm_active": alarm.alarm_active,
+                "alarm_id": alarm.alarm_id,
+            },
+            "geofence": {"version": version, "raw_polygon": raw_polygon, "effective_polygon": effective_polygon},
+            "visual": {
+                "points_xy": bounded_xy(self._to_training(raw_world), MAX_SCENE_POINTS),
+                "foreground_xy": bounded_xy(self._to_training(foreground_world), MAX_FOREGROUND_POINTS),
+                "trajectory_xy": bounded_xy(np.asarray(self._trajectory, dtype=np.float64).reshape(-1, 2), MAX_TRAJECTORY_POINTS),
+            },
+        }
+        self.store.publish(snapshot)
+        return copy.deepcopy(snapshot)
+
+    def _run(self):
+        dense_window = SlidingPointWindow(self._robot_config.window_seconds)
+        try:
+            if self.prior_source is not None:
+                self.prior_source.start()
+            self._source = self.frame_source_factory()
+            for _, receive_time, points, _metadata in self._source:
+                if self._stop_event.is_set():
+                    break
+                raw_world, _dense, foreground_world = prepare_frame_layers(
+                    points,
+                    self.background_model,
+                    self.ground_transform,
+                    dense_window,
+                    receive_time,
+                )
+                prior = None if self.prior_source is None else self.prior_source.latest_at(receive_time)
+                self.process_observation(receive_time, raw_world, foreground_world, prior)
+        except Exception as error:
+            self.last_error = str(error)
+        finally:
+            if self._source is not None and hasattr(self._source, "close"):
+                self._source.close()
+            self._source = None
+            if self.prior_source is not None:
+                self.prior_source.close()
+
+    def start(self):
+        if self.frame_source_factory is None:
+            raise RuntimeError("live frame source is not configured")
+        if self._thread is not None and self._thread.is_alive():
+            return self
+        self._stop_event.clear()
+        self._thread = threading.Thread(target=self._run, daemon=True)
+        self._thread.start()
+        return self
+
+    def stop(self):
+        self._stop_event.set()
+        if self._thread is not None:
+            self._thread.join(timeout=3.0)
         self._thread = None

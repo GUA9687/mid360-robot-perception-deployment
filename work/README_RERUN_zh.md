@@ -116,3 +116,23 @@ work\.venv-rerun\Scripts\python.exe work\mid360_rerun_viewer.py `
 ```
 
 安全图层位于 `training_map/safety/*`，单位为米；原始围栏和扣除机器人包络/标定余量后的有效围栏同时显示。报警事件以 JSONL 追加写入。确认或消音不会修改几何状态，首版也不会自动发送急停或 goto。
+
+## 局域网监控网页
+
+网页与 Rerun 并行使用。网页负责二维俯视、实时状态、围栏编辑和一次性页面报警通知；Rerun 继续负责完整三维诊断和 RRD 回放。
+
+无需雷达/机器人即可启动演示：
+
+```powershell
+work\.venv-rerun\Scripts\python.exe work\mid360_web_server.py --demo
+```
+
+默认监听 `0.0.0.0:8766`，启动时打印本机和局域网访问地址。研发阶段不做登录鉴权；当前没有任何机器人控制 API。
+
+实时模式使用现有 mount-v2 工件和严格 SSH prior：
+
+```powershell
+work\.venv-rerun\Scripts\python.exe work\mid360_web_server.py --live
+```
+
+如果项目路径、雷达地址或机器人 SSH 文件不同，使用 `--help` 查看相应覆盖参数。网页围栏保存会在正式 JSON 同目录创建备份和审计 JSONL；拖动中的预览不会修改正式围栏。
