@@ -1,0 +1,176 @@
+{
+  "schema_version": 1,
+  "mount_id": "mount_v2",
+  "voxel_size_m": 0.1,
+  "minimum_presence_advantage_frames": 20,
+  "points": {
+    "qr21": {
+      "unique_voxels": 118,
+      "center_lidar_m": [
+        1.95,
+        -1.65,
+        1.3
+      ],
+      "extent_lidar_axis_m": [
+        0.7,
+        0.7,
+        1.5
+      ],
+      "frames_with_points": 100,
+      "points_per_frame_median": 137.0,
+      "points_per_frame_p10": 126.9,
+      "points_per_frame_p90": 152.10000000000002,
+      "points_per_frame_min": 117,
+      "points_per_frame_max": 163,
+      "presence_advantage_median_frames": 59.0,
+      "presence_advantage_max_frames": 100,
+      "raw_sequence_path": "outputs/pointcloud/mount_v2_qr21_static_100frames.npz",
+      "raw_sequence_size_bytes": 24615505,
+      "raw_sequence_sha256": "28C7FC8A3E4BE5EBE2A1EE1296F9C5C030C2698B322A2FF095BD74ED141D80F3"
+    },
+    "qr13": {
+      "unique_voxels": 138,
+      "center_lidar_m": [
+        1.05,
+        -1.55,
+        1.45
+      ],
+      "extent_lidar_axis_m": [
+        0.8,
+        0.9,
+        1.5
+      ],
+      "frames_with_points": 100,
+      "points_per_frame_median": 343.0,
+      "points_per_frame_p10": 325.0,
+      "points_per_frame_p90": 369.1,
+      "points_per_frame_min": 313,
+      "points_per_frame_max": 384,
+      "presence_advantage_median_frames": 74.5,
+      "presence_advantage_max_frames": 100,
+      "raw_sequence_path": "outputs/pointcloud/mount_v2_qr13_static_100frames.npz",
+      "raw_sequence_size_bytes": 24636858,
+      "raw_sequence_sha256": "B191DB6D7CEDA67AD701C0BBD0AE8D6035F15163D11FB8C61F663D98739AE1F2"
+    },
+    "qr12": {
+      "unique_voxels": 153,
+      "center_lidar_m": [
+        0.05,
+        -1.45,
+        1.45
+      ],
+      "extent_lidar_axis_m": [
+        0.8,
+        0.7,
+        1.5
+      ],
+      "frames_with_points": 100,
+      "points_per_frame_median": 452.5,
+      "points_per_frame_p10": 433.9,
+      "points_per_frame_p90": 480.1,
+      "points_per_frame_min": 425,
+      "points_per_frame_max": 528,
+      "presence_advantage_median_frames": 69.0,
+      "presence_advantage_max_frames": 100,
+      "raw_sequence_path": "outputs/pointcloud/mount_v2_qr12_static_100frames.npz",
+      "raw_sequence_size_bytes": 24625238,
+      "raw_sequence_sha256": "08561F4728B5F026F5359BC23E1EBA0F7A6CBF1E8D213D4B68E0921D0AF86E20"
+    },
+    "qr11": {
+      "unique_voxels": 150,
+      "center_lidar_m": [
+        -0.85,
+        -1.35,
+        1.35
+      ],
+      "extent_lidar_axis_m": [
+        0.8,
+        0.8,
+        1.5
+      ],
+      "frames_with_points": 100,
+      "points_per_frame_median": 326.0,
+      "points_per_frame_p10": 311.8,
+      "points_per_frame_p90": 343.0,
+      "points_per_frame_min": 298,
+      "points_per_frame_max": 375,
+      "presence_advantage_median_frames": 78.0,
+      "presence_advantage_max_frames": 100,
+      "raw_sequence_path": "outputs/pointcloud/mount_v2_qr11_static_100frames.npz",
+      "raw_sequence_size_bytes": 24596635,
+      "raw_sequence_sha256": "5612F449C1F61F2CC8DEFBAD64EB6492E3173C8E4BFB1B3CB2A62C26CB0A3BAD"
+    },
+    "qr14": {
+      "unique_voxels": 104,
+      "center_lidar_m": [
+        -1.05,
+        -2.25,
+        1.15
+      ],
+      "extent_lidar_axis_m": [
+        0.7,
+        0.7,
+        1.4
+      ],
+      "frames_with_points": 100,
+      "points_per_frame_median": 133.0,
+      "points_per_frame_p10": 98.9,
+      "points_per_frame_p90": 167.10000000000002,
+      "points_per_frame_min": 87,
+      "points_per_frame_max": 176,
+      "presence_advantage_median_frames": 58.5,
+      "presence_advantage_max_frames": 99,
+      "raw_sequence_path": "outputs/pointcloud/mount_v2_qr14_static_100frames.npz",
+      "raw_sequence_size_bytes": 24601518,
+      "raw_sequence_sha256": "4BD205617DCD711618417C540C500E4B6375900EED65BEE1CE82E7933BBFFED9"
+    },
+    "qr17": {
+      "unique_voxels": 93,
+      "center_lidar_m": [
+        -1.15,
+        -3.25,
+        1.15
+      ],
+      "extent_lidar_axis_m": [
+        0.7,
+        0.5,
+        1.5
+      ],
+      "frames_with_points": 100,
+      "points_per_frame_median": 79.0,
+      "points_per_frame_p10": 70.9,
+      "points_per_frame_p90": 88.0,
+      "points_per_frame_min": 62,
+      "points_per_frame_max": 103,
+      "presence_advantage_median_frames": 45.0,
+      "presence_advantage_max_frames": 98,
+      "raw_sequence_path": "outputs/pointcloud/mount_v2_qr17_static_100frames.npz",
+      "raw_sequence_size_bytes": 24586574,
+      "raw_sequence_sha256": "8F4E7EB3D44CD742BEF0F171C8E91DEB369CDA50ADA7A709EC3BAB6661C6E1AE"
+    },
+    "qr18": {
+      "unique_voxels": 81,
+      "center_lidar_m": [
+        -0.25,
+        -3.45,
+        1.05
+      ],
+      "extent_lidar_axis_m": [
+        0.7,
+        0.5,
+        1.5
+      ],
+      "frames_with_points": 100,
+      "points_per_frame_median": 73.0,
+      "points_per_frame_p10": 57.0,
+      "points_per_frame_p90": 88.20000000000002,
+      "points_per_frame_min": 33,
+      "points_per_frame_max": 100,
+      "presence_advantage_median_frames": 47.0,
+      "presence_advantage_max_frames": 92,
+      "raw_sequence_path": "outputs/pointcloud/mount_v2_qr18_static_100frames.npz",
+      "raw_sequence_size_bytes": 24553357,
+      "raw_sequence_sha256": "2E4BD1D8EA510FADC22E1510681BC8B41629D8800EDE3E9486BF3051A5F5FE16"
+    }
+  }
+}

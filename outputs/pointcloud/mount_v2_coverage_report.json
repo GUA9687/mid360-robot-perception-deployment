@@ -1,0 +1,185 @@
+{
+  "schema_version": 1,
+  "created_at_local": "2026-08-29T16:43:00+08:00",
+  "mount_id": "mount_v2",
+  "verdict": {
+    "all_seven_qr_positions_have_robot_returns": true,
+    "all_seven_qr_positions_have_returns_in_all_100_frames": true,
+    "static_qr_grid_coverage": "PASS",
+    "old_qr14_qr17_blind_region_resolved": true,
+    "continuous_path_coverage_directly_proven": false,
+    "ready_for_new_empty_scene_and_recalibration": true
+  },
+  "method": {
+    "input": "Seven independent 100-frame raw PointCloud2 sequences with the robot stationary at QR21, QR13, QR12, QR11, QR14, QR17 and QR18.",
+    "voxel_size_m": 0.1,
+    "robot_voxel_rule": "For each QR position, retain connected voxels whose frame-presence count is at least 20 frames greater than the maximum count at every other QR position, and whose target count is at least 20/100 frames.",
+    "point_count_rule": "For every frame, count raw valid returns whose 10 cm voxel belongs to the largest retained connected component.",
+    "identity_check": "Fit the seven full native-LiDAR XYZ component centers to the measured training_map positions with a 3D rigid transform. Native XY alone is invalid because the remounted lidar is tilted and ground motion also enters native Z.",
+    "invalid_intermediate_method": "Frame-by-frame subtraction against a 70%-persistent background produced scene-wide false foreground due to non-repetitive scanning and was not used for the verdict."
+  },
+  "radar_baseline": {
+    "ros_master_uri": "http://192.168.61.20:11311/",
+    "publisher_node": "/livox_lidar_publisher2",
+    "topic": "/livox/lidar",
+    "probe_rate_hz": 10.010537455677504,
+    "typical_points_per_frame": 20064,
+    "fields": [
+      "x",
+      "y",
+      "z",
+      "intensity",
+      "tag",
+      "line",
+      "timestamp"
+    ]
+  },
+  "positions": {
+    "qr21": {
+      "training_map_target_xy_m": [0.0, 1.0],
+      "training_map_measured_xy_m": [0.010053976749119427, 1.018305226399067],
+      "center_lidar_xyz_m": [1.9956895112991333, -1.6779999732971191, 1.304656744003296],
+      "unique_voxels": 118,
+      "frames_with_points": 100,
+      "points_per_frame_median": 137.0,
+      "points_per_frame_min": 117,
+      "points_per_frame_p10": 126.9,
+      "points_per_frame_p90": 152.1,
+      "capture_rate_hz": 10.000369912673214,
+      "raw_valid_points": 1541635,
+      "raw_sequence": "outputs/pointcloud/mount_v2_qr21_static_100frames.npz",
+      "sha256": "28C7FC8A3E4BE5EBE2A1EE1296F9C5C030C2698B322A2FF095BD74ED141D80F3"
+    },
+    "qr13": {
+      "training_map_target_xy_m": [0.0, 0.0],
+      "training_map_measured_xy_m": [0.0064, 0.0153],
+      "center_lidar_xyz_m": [1.016369342803955, -1.527999997138977, 1.480630338191986],
+      "unique_voxels": 138,
+      "frames_with_points": 100,
+      "points_per_frame_median": 343.0,
+      "points_per_frame_min": 313,
+      "points_per_frame_p10": 325.0,
+      "points_per_frame_p90": 369.1,
+      "capture_rate_hz": 9.998978387209958,
+      "raw_valid_points": 1539008,
+      "raw_sequence": "outputs/pointcloud/mount_v2_qr13_static_100frames.npz",
+      "sha256": "B191DB6D7CEDA67AD701C0BBD0AE8D6035F15163D11FB8C61F663D98739AE1F2"
+    },
+    "qr12": {
+      "training_map_target_xy_m": [0.0, -1.0],
+      "training_map_measured_xy_m": [-0.0019, -1.0144],
+      "center_lidar_xyz_m": [0.021759795024991035, -1.4129999876022339, 1.4237104654312134],
+      "unique_voxels": 153,
+      "frames_with_points": 100,
+      "points_per_frame_median": 452.5,
+      "points_per_frame_min": 425,
+      "points_per_frame_p10": 433.9,
+      "points_per_frame_p90": 480.1,
+      "capture_rate_hz": 10.002427760972788,
+      "raw_valid_points": 1538355,
+      "raw_sequence": "outputs/pointcloud/mount_v2_qr12_static_100frames.npz",
+      "sha256": "08561F4728B5F026F5359BC23E1EBA0F7A6CBF1E8D213D4B68E0921D0AF86E20"
+    },
+    "qr11": {
+      "training_map_target_xy_m": [0.0, -2.0],
+      "training_map_measured_xy_m": [-0.0078, -1.9871],
+      "center_lidar_xyz_m": [-0.883063793182373, -1.309000015258789, 1.1117697954177856],
+      "unique_voxels": 150,
+      "frames_with_points": 100,
+      "points_per_frame_median": 326.0,
+      "points_per_frame_min": 298,
+      "points_per_frame_p10": 311.8,
+      "points_per_frame_p90": 343.0,
+      "capture_rate_hz": 10.001839934438609,
+      "raw_valid_points": 1538078,
+      "raw_sequence": "outputs/pointcloud/mount_v2_qr11_static_100frames.npz",
+      "sha256": "5612F449C1F61F2CC8DEFBAD64EB6492E3173C8E4BFB1B3CB2A62C26CB0A3BAD"
+    },
+    "qr14": {
+      "training_map_target_xy_m": [-1.0, -2.0],
+      "training_map_measured_xy_m": [-1.0019, -1.9874],
+      "center_lidar_xyz_m": [-1.0313195586204529, -2.2720000743865967, 0.868043839931488],
+      "unique_voxels": 104,
+      "frames_with_points": 100,
+      "points_per_frame_median": 133.0,
+      "points_per_frame_min": 87,
+      "points_per_frame_p10": 98.9,
+      "points_per_frame_p90": 167.1,
+      "capture_rate_hz": 10.002571469158518,
+      "raw_valid_points": 1540846,
+      "raw_sequence": "outputs/pointcloud/mount_v2_qr14_static_100frames.npz",
+      "sha256": "4BD205617DCD711618417C540C500E4B6375900EED65BEE1CE82E7933BBFFED9"
+    },
+    "qr17": {
+      "training_map_target_xy_m": [-2.0, -2.0],
+      "training_map_measured_xy_m": [-1.989629891768986, -1.9932196542985516],
+      "center_lidar_xyz_m": [-1.1903666257858276, -3.256999969482422, 0.9683445692062378],
+      "unique_voxels": 93,
+      "frames_with_points": 100,
+      "points_per_frame_median": 79.0,
+      "points_per_frame_min": 62,
+      "points_per_frame_p10": 70.9,
+      "points_per_frame_p90": 88.0,
+      "capture_rate_hz": 10.004222691450043,
+      "raw_valid_points": 1541171,
+      "raw_sequence": "outputs/pointcloud/mount_v2_qr17_static_100frames.npz",
+      "sha256": "8F4E7EB3D44CD742BEF0F171C8E91DEB369CDA50ADA7A709EC3BAB6661C6E1AE"
+    },
+    "qr18": {
+      "training_map_target_xy_m": [-2.0, -1.0],
+      "training_map_measured_xy_m": [-1.9901, -1.0075],
+      "center_lidar_xyz_m": [-0.23657123744487762, -3.4059998989105225, 0.8980469107627869],
+      "unique_voxels": 81,
+      "frames_with_points": 100,
+      "points_per_frame_median": 73.0,
+      "points_per_frame_min": 33,
+      "points_per_frame_p10": 57.0,
+      "points_per_frame_p90": 88.2,
+      "capture_rate_hz": 9.998166295909249,
+      "raw_valid_points": 1539469,
+      "raw_sequence": "outputs/pointcloud/mount_v2_qr18_static_100frames.npz",
+      "sha256": "2E4BD1D8EA510FADC22E1510681BC8B41629D8800EDE3E9486BF3051A5F5FE16"
+    }
+  },
+  "rigid_identity_check": {
+    "model": "3D rigid transform from refined native-lidar robot-component centers to training_map XYZ with target Z=0",
+    "rotation_training_from_lidar_rows": [
+      [0.11791734372298929, 0.9792162124972073, 0.16501851178561328],
+      [0.9878922059013358, -0.13254856747801913, 0.08062175127667395],
+      [0.10081909327457421, 0.15351379886560415, -0.9829898392095127]
+    ],
+    "translation_training_from_lidar_m": [1.1837452713337062, -1.324532704660549, 1.4615514399969167],
+    "determinant": 1.0,
+    "xy_rmse_m": 0.04170809729875397,
+    "xy_max_error_m": 0.054439736540361904,
+    "per_position_xy_error_m": {
+      "qr21": 0.04758878997585489,
+      "qr13": 0.047356769789576425,
+      "qr12": 0.041739158811436326,
+      "qr11": 0.054439736540361904,
+      "qr14": 0.02315965347127944,
+      "qr17": 0.004307230473676393,
+      "qr18": 0.04907990433541925
+    },
+    "use_as_final_calibration": false,
+    "note": "This transform verifies that all seven changing components move coherently with the robot. It uses 10 cm occupancy components and must not replace a new empty-scene ground fit plus formal reference calibration."
+  },
+  "comparison_with_mount_v1": {
+    "mount_v1_qr14_robot_height_returns": false,
+    "mount_v1_qr17_robot_height_returns": false,
+    "mount_v2_qr14_frames_with_returns": 100,
+    "mount_v2_qr17_frames_with_returns": 100,
+    "conclusion": "The remount resolved the previously observed QR14 and QR17 static blind spots."
+  },
+  "limitations": [
+    "Seven static QR positions are verified, but arbitrary continuous trajectories between them have not yet been recorded and evaluated.",
+    "No mount_v2 empty-scene background, ground transform or final training-map calibration has been created yet.",
+    "QR18 is the weakest tested point: median 73 points/frame and minimum 33, although it still has returns in 100/100 frames.",
+    "Point counts are associated with probability-difference voxels and are intended for comparative coverage, not semantic segmentation ground truth."
+  ],
+  "artifacts": {
+    "metrics": "outputs/pointcloud/mount_v2_seven_point_coverage_metrics.json",
+    "coverage_plot": "outputs/pointcloud/mount_v2_seven_point_coverage.png",
+    "start_sequence": "outputs/pointcloud/mount_v2_start_static_100frames.npz"
+  }
+}

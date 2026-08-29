@@ -13,6 +13,8 @@ from geometry_msgs.msg import Twist
 from rclpy.node import Node
 from std_msgs.msg import String
 
+from motion_completion import navigation_completion_allowed
+
 
 TARGET_X = 0.0
 TARGET_Y = 1.0
@@ -143,12 +145,13 @@ def main() -> int:
         node.move_state = None
         node.move_state_seen = 0.0
         goal_result = node.start_goal()
+        goal_accepted_at = time.monotonic()
         emit("goal_sent", node, service_result=goal_result, target=[TARGET_X, TARGET_Y, TARGET_THETA])
         if goal_result != 0:
             raise RuntimeError(f"goal returned {goal_result}")
         stopped = False
 
-        started = time.monotonic()
+        started = goal_accepted_at
         next_report = started
         failure_states = {"failed", "failure", "cancel", "canceled", "cancelled"}
         while time.monotonic() - started < TIMEOUT_SECONDS:
@@ -164,7 +167,14 @@ def main() -> int:
                 raise RuntimeError(f"safety input became active: {node.safety}")
 
             state = (node.move_state or "").strip().lower()
-            if state in {"success", "succeeded", "arrived", "finish", "finished"}:
+            pose = node.location.pose
+            if navigation_completion_allowed(
+                state=state,
+                state_seen=node.move_state_seen,
+                goal_accepted_at=goal_accepted_at,
+                current_pose=(pose.x, pose.y, pose.theta),
+                target_pose=(TARGET_X, TARGET_Y, TARGET_THETA),
+            ):
                 success = True
                 emit("goal_success", node)
                 break
