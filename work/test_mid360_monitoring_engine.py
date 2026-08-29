@@ -110,6 +110,11 @@ class DemoMonitoringEngineTests(unittest.TestCase):
         self.assertLessEqual(len(alarm["visual"]["trajectory_xy"]), 500)
         self.assertNotIn("robot_command", alarm)
         self.assertEqual(alarm["health"]["lidar"], "DEMO")
+        self.assertEqual(alarm["site_map_version"], engine.site_map["version"])
+        self.assertNotIn("site_map", alarm)
+        self.assertNotIn("display_name", alarm["tracking"])
+        self.assertEqual(engine.site_map["schema"], "mid360-static-site-map-v1")
+        self.assertGreater(len(engine.site_map["cells"]), 0)
 
     def test_demo_alarm_has_no_sound_side_effect_and_one_trigger_event(self):
         """Catches the web demo using AlarmManager's Windows sound default."""
@@ -173,6 +178,9 @@ class LiveMonitoringEngineTests(unittest.TestCase):
         self.assertEqual(second["health"]["robot_prior"], "FRESH")
         self.assertTrue(np.allclose(second["tracking"]["training_xy"], [0.0, 0.0], atol=0.08))
         self.assertLessEqual(len(second["visual"]["foreground_xy"]), 1000)
+        self.assertEqual(second["site_map_version"], engine.site_map["version"])
+        self.assertNotIn("site_map", second)
+        self.assertNotIn("display_name", second["tracking"])
 
     def test_live_engine_without_prior_publishes_uncertain_instead_of_guessing_identity(self):
         """Catches arbitrary foreground auto-initializing without the approved weak prior."""

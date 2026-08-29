@@ -1,6 +1,7 @@
 """FastAPI and latest-only WebSocket boundary for Mid-360 dashboard state."""
 
 import asyncio
+import copy
 from contextlib import asynccontextmanager
 import json
 from pathlib import Path
@@ -87,6 +88,13 @@ def create_app(engine, web_directory, config_manager=None):
         if snapshot is None:
             raise HTTPException(status_code=503, detail="monitoring state is not ready")
         return snapshot
+
+    @app.get("/api/site-map")
+    async def site_map():
+        value = getattr(engine, "site_map", None)
+        if value is None:
+            raise HTTPException(status_code=503, detail="site map is not ready")
+        return copy.deepcopy(value)
 
     @app.get("/api/events")
     async def events(limit: int = Query(default=50, ge=1, le=200)):

@@ -32,6 +32,7 @@ def snapshot(sequence, state="INSIDE"):
         "sequence": sequence,
         "timestamp": float(sequence),
         "source": "test",
+        "site_map_version": "site-test-v1",
         "health": {"lidar": "DEMO"},
         "tracking": {"state": "TRACKING"},
         "safety": {"state": state, "alarm_active": False, "alarm_id": None},
@@ -46,6 +47,15 @@ class StaticEngine:
     def __init__(self, events_path):
         self.events_path = Path(events_path)
         self.store = SnapshotStore()
+        self.site_map = {
+            "schema": "mid360-static-site-map-v1",
+            "version": "site-test-v1",
+            "frame": "training_map",
+            "resolution_m": 0.1,
+            "cells": [{"xy": [0.05, 0.05], "class": "HIGH"}],
+            "sensor": {"display_name": "雷达", "training_xy": [1.5, -1.0]},
+        }
+        self.site_map_version = self.site_map["version"]
         self.store.publish(snapshot(7))
         self.started = 0
         self.stopped = 0
@@ -107,6 +117,18 @@ class WebApiTests(unittest.TestCase):
         self.assertEqual(first["sequence"], 7)
         self.assertEqual(second["sequence"], 8)
         self.assertEqual(second["safety"]["state"], "NEAR_BOUNDARY")
+
+    def test_site_map_api_returns_cached_cells_separately_from_state(self):
+        """Catches 10 Hz WebSocket snapshots repeating an unchanged static map."""
+        with TestClient(self.app) as client:
+            site_map = client.get("/api/site-map")
+            state_response = client.get("/api/state")
+
+        self.assertEqual(site_map.status_code, 200)
+        self.assertEqual(site_map.json()["schema"], "mid360-static-site-map-v1")
+        self.assertEqual(site_map.json()["cells"], [{"xy": [0.05, 0.05], "class": "HIGH"}])
+        self.assertNotIn("site_map", state_response.json())
+        self.assertNotIn("cells", state_response.json())
 
     def test_events_returns_bounded_valid_tail_without_crashing_on_bad_line(self):
         """Catches one partial JSONL line breaking the whole dashboard API."""

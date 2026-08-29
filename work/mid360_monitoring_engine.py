@@ -22,6 +22,10 @@ try:
     from mid360_robot_prior import SshRobotPriorSource
     from mid360_robot_tracking import RobotPointWindow, RobotTrackingConfig, process_robot_frame
     from mid360_stonesoup_tracking import StoneSoupTrackingConfig
+    from mid360_static_site_map import (
+        build_static_site_map,
+        build_static_site_map_from_paths,
+    )
 except ModuleNotFoundError:
     from work.mid360_alarm import AlarmManager, JsonlEventWriter
     from work.mid360_geofence import GeofenceMonitor, load_geofence_config
@@ -33,6 +37,10 @@ except ModuleNotFoundError:
     from work.mid360_robot_prior import SshRobotPriorSource
     from work.mid360_robot_tracking import RobotPointWindow, RobotTrackingConfig, process_robot_frame
     from work.mid360_stonesoup_tracking import StoneSoupTrackingConfig
+    from work.mid360_static_site_map import (
+        build_static_site_map,
+        build_static_site_map_from_paths,
+    )
 
 
 MAX_SCENE_POINTS = 2000
@@ -123,6 +131,25 @@ def _alarm_counter(events_path):
     return maximum
 
 
+def _demo_site_map():
+    points = np.array(
+        [
+            [-2.4, -2.4, 0.30],
+            [-2.4, 1.4, 0.80],
+            [0.4, -2.4, 1.50],
+            [0.4, 1.4, 1.50],
+            [-1.0, -0.5, 0.80],
+        ],
+        dtype=np.float64,
+    )
+    return build_static_site_map(
+        points,
+        np.eye(2),
+        np.array([1.5, -1.0]),
+        source_bytes=[b"mid360-dashboard-demo-site-map-v1"],
+    )
+
+
 class DemoMonitoringEngine:
     """Deterministic dashboard source that exercises the real safety and alarm code."""
 
@@ -135,6 +162,8 @@ class DemoMonitoringEngine:
         if not math.isfinite(self.update_hz) or self.update_hz <= 0:
             raise ValueError("update_hz must be finite and positive")
         self.store = SnapshotStore()
+        self.site_map = _demo_site_map()
+        self.site_map_version = self.site_map["version"]
         self.events = []
         self._config_lock = threading.Lock()
         self._monitor = GeofenceMonitor(load_geofence_config(self.config_path))
@@ -197,6 +226,7 @@ class DemoMonitoringEngine:
             "sequence": self._sequence,
             "timestamp": timestamp,
             "source": self.source,
+            "site_map_version": self.site_map_version,
             "health": {
                 "lidar": "DEMO",
                 "robot_prior": "DEMO",
@@ -277,6 +307,7 @@ class LiveMonitoringEngine:
         ground_transform=None,
         frame_source_factory=None,
         prior_source=None,
+        site_map=None,
     ):
         self.config_path = Path(config_path)
         self.events_path = Path(events_path)
@@ -293,6 +324,8 @@ class LiveMonitoringEngine:
         self.ground_transform = ground_transform
         self.frame_source_factory = frame_source_factory
         self.prior_source = prior_source
+        self.site_map = _demo_site_map() if site_map is None else copy.deepcopy(site_map)
+        self.site_map_version = self.site_map["version"]
         self.store = SnapshotStore()
         self._config_lock = threading.Lock()
         self._monitor = GeofenceMonitor(load_geofence_config(self.config_path))
@@ -324,6 +357,7 @@ class LiveMonitoringEngine:
             events_path,
             rotation_training_from_ground,
             translation_training_from_ground,
+            site_map=_demo_site_map(),
         )
 
     @classmethod
@@ -348,6 +382,11 @@ class LiveMonitoringEngine:
         prior_source = SshRobotPriorSource(
             robot_host, robot_key, robot_known_hosts, rotation, translation
         )
+        site_map = build_static_site_map_from_paths(
+            background_path,
+            ground_transform_path,
+            map_transform_path,
+        )
         return cls(
             config_path,
             events_path,
@@ -357,6 +396,7 @@ class LiveMonitoringEngine:
             ground_transform=load_ground_transform(ground_transform_path),
             frame_source_factory=lambda: iter_live_sequence(master_uri, publisher_node, topic),
             prior_source=prior_source,
+            site_map=site_map,
         )
 
     @property
@@ -421,6 +461,7 @@ class LiveMonitoringEngine:
             "sequence": self._sequence,
             "timestamp": receive_time,
             "source": self.source,
+            "site_map_version": self.site_map_version,
             "health": {
                 "lidar": "ONLINE",
                 "robot_prior": "FRESH" if valid_prior is not None else ("MISSING" if prior is None else "STALE"),
