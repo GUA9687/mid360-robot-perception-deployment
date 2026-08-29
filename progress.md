@@ -6,6 +6,7 @@
 - 比较三条路线后选择 FastAPI + 原生 HTML/CSS/JavaScript + Canvas，Rerun 继续用于完整三维诊断。
 - 用户将报警交互缩减为同一 alarm ID 只出现一次页面通知；提示音、确认、消音和外部通知延后。
 - 已写入 `docs/superpowers/specs/2026-08-29-mid360-web-dashboard-design.md`，下一步等待书面规格审核。
+- 用户审核书面规格后要求继续自动执行；已编写 `docs/superpowers/plans/2026-08-29-mid360-web-dashboard.md`，选择当前会话内联执行，不派发子代理。
 
 ## 2026-08-29：启动跟踪优化与虚拟围栏报警 MVP 设计
 

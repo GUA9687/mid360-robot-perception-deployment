@@ -21,7 +21,7 @@ Phase 11：局域网监控网页 MVP 设计。
 - [x] 用户确认首版只显示一次页面报警通知，其他报警形式延后。
 - [x] 比较 Rerun、原生 Canvas 和 React/Three.js 路线，选择 FastAPI + 原生 Canvas。
 - [x] 写入并自审正式网页设计规格，等待用户书面审核。
-- [ ] 按批准规格编写 TDD 实施计划。
+- [x] 按批准规格编写并自审 TDD 实施计划。
 - [ ] 实现 demo/live MonitoringEngine、FastAPI/WebSocket 和 Canvas 页面。
 - [ ] 完成围栏编辑、一次性报警通知和局域网现场验收。
 - [ ] 网页不注册急停或 goto 控制路由。
