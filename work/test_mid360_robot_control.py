@@ -169,19 +169,33 @@ class RobotRecoveryCoordinatorTests(unittest.TestCase):
 
     def test_direct_controller_completes_synthetic_qr21_without_disable(self):
         controller=ExternalGuidanceController(GuidanceConfig.from_json(Path(__file__).parent/"config"/"mount_v2_external_guidance.json"))
-        bridge=FakeBridge();bridge.telemetry=replace(bridge.telemetry,theta=math.pi/2)
+        bridge=FakeBridge();bridge.telemetry=replace(bridge.telemetry,theta=1.4974,chassis_speed_mps=0.0,cmd_speed_mps=0.0)
         control=RobotRecoveryCoordinator(bridge,effective_contains=lambda _xy:True,guidance_controller=controller)
         control.observe(observation(10,xy=(0,.5)));control.observe(observation(10.6,xy=(0,.5)));control.request_goto("00000021",now=10.6)
         for t,y in ((10.7,.55),(10.8,.7),(10.9,.88)):
-            if y>=.7:bridge.telemetry=replace(bridge.telemetry,timestamp=t,theta=math.pi/2,detected_qr_id="00000021",detected_qr_xy=(0,y),qr_detected_at=t)
+            if y>=.7:bridge.telemetry=replace(bridge.telemetry,timestamp=t,detected_qr_id="00000021",detected_qr_xy=(0,y),qr_detected_at=t)
             control.observe(observation(t,xy=(0,y),speed=.04))
-        bridge.telemetry=replace(bridge.telemetry,timestamp=11.0,theta=0.0,detected_qr_id="00000021",detected_qr_xy=(0,.9),qr_detected_at=11.0)
-        control.observe(observation(11.0,xy=(0,.9),speed=0));control.observe(observation(11.51,xy=(0,.9),speed=0))
+        final_start=len(bridge.commands)
+        bridge.telemetry=replace(bridge.telemetry,timestamp=11.0,detected_qr_id="00000021",detected_qr_xy=(.002,1.0074),qr_detected_at=11.0)
+        control.observe(observation(11.0,xy=(-.0559,1.1139),speed=.022));control.observe(observation(11.51,xy=(-.0559,1.1139),speed=.022))
         self.assertEqual(control.snapshot().state,"ARRIVED")
         velocities=[p for k,p in bridge.commands if k=="manual_velocity"]
+        final_velocities=[p for k,p in bridge.commands[final_start:] if k=="manual_velocity"]
         self.assertTrue(all(abs(p["linear_x_mps"])<=.08 and abs(p["angular_z_radps"])<=.12 for p in velocities))
+        self.assertTrue(final_velocities);self.assertTrue(all(p["angular_z_radps"]==0.0 for p in final_velocities))
         self.assertEqual(sum(k=="manual_velocity_stop" for k,_ in bridge.commands),5)
         self.assertFalse(any(k=="disable" for k,_ in bridge.commands))
+
+    def test_direct_controller_stops_on_qr_lidar_conflict(self):
+        controller=ExternalGuidanceController(GuidanceConfig.from_json(Path(__file__).parent/"config"/"mount_v2_external_guidance.json"))
+        bridge=FakeBridge();bridge.telemetry=replace(bridge.telemetry,theta=1.4974,chassis_speed_mps=0.0,cmd_speed_mps=0.0)
+        control=RobotRecoveryCoordinator(bridge,effective_contains=lambda _xy:True,guidance_controller=controller)
+        control.observe(observation(10,xy=(0,.5)));control.observe(observation(10.6,xy=(0,.5)));control.request_goto("00000021",now=10.6)
+        bridge.commands.clear()
+        bridge.telemetry=replace(bridge.telemetry,timestamp=10.7,detected_qr_id="00000021",detected_qr_xy=(0,1),qr_detected_at=10.7)
+        control.observe(observation(10.7,xy=(.5,1),speed=0.0))
+        self.assertEqual((control.snapshot().state,control.snapshot().error),("STOPPING","QR_LIDAR_CONFLICT"))
+        self.assertEqual(bridge.commands[-2:],[('manual_velocity_stop',{}),('disable',{})])
 
 
 if __name__ == "__main__":

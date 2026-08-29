@@ -46,7 +46,7 @@ class SshBridgeTests(unittest.TestCase):
         self.assertEqual(self.config.remote_script_path,"/opt/tetraelc/applet/mid360_monitor/mid360_ros2_bridge.py")
 
     def test_reader_returns_copy_of_latest_telemetry(self):
-        payload={"seq":1,"monotonic":20.0,"connected":True,"timestamp":20.0,"location":{"x":1.0,"y":2.0,"theta":0.1,"score":0.9,"age_s":0.0},"qr_initialized":True,"detected_qr":None,"move_state":"finish","cmd_speed_mps":0.0,"chassis":{"enabled":True,"odom":{"vx":0.0}},"vcu_safety":{}}
+        payload={"seq":1,"monotonic":20.0,"connected":True,"timestamp":20.0,"location":{"x":1.0,"y":2.0,"theta":0.1,"score":0.9,"age_s":0.0},"qr_initialized":True,"detected_qr":None,"move_state":"finish","cmd_speed_mps":0.0,"chassis":{"enabled":True,"cmd":{"w":0.03},"odom":{"vx":0.0,"w":0.02}},"vcu_safety":{}}
         process=FakeProcess(encode_message("telemetry",payload))
         client=SshRobotBridgeClient(self.config,popen_factory=lambda *_a,**_k:process)
         client.start()
@@ -56,6 +56,7 @@ class SshBridgeTests(unittest.TestCase):
         first=client.latest_telemetry(); second=client.latest_telemetry()
         self.assertIsNot(first,second)
         self.assertEqual(second.location_xy,(1.0,2.0))
+        self.assertEqual((second.cmd_angular_speed_radps,second.chassis_angular_speed_radps),(0.03,0.02))
         client.stop()
 
     def test_remote_monotonic_is_replaced_by_local_receipt_time(self):

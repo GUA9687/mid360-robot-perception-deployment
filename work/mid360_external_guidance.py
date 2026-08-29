@@ -26,7 +26,7 @@ class GuidanceConfig:
 @dataclass(frozen=True,slots=True)
 class GuidanceInput:
     timestamp:float;robot_xy:tuple[float,float];robot_theta:float;target_xy:tuple[float,float];target_yaw:float
-    target_qr_fresh:bool;speed_mps:float;data_age_s:float;predicted_inside:bool
+    target_qr_fresh:bool;target_qr_confirmed:bool;speed_mps:float;angular_speed_radps:float;data_age_s:float;predicted_inside:bool
 
 @dataclass(frozen=True,slots=True)
 class VelocityDecision:
@@ -39,26 +39,24 @@ class ExternalGuidanceController:
     def step(self,value):
         try:
             t=_finite(value.timestamp,"timestamp");x,y=map(float,value.robot_xy);tx,ty=map(float,value.target_xy)
-            theta=_finite(value.robot_theta,"robot_theta");target_yaw=_finite(value.target_yaw,"target_yaw");speed=_finite(value.speed_mps,"speed_mps");age=_finite(value.data_age_s,"data_age_s")
+            theta=_finite(value.robot_theta,"robot_theta");_finite(value.target_yaw,"target_yaw");speed=_finite(value.speed_mps,"speed_mps");angular_speed=_finite(value.angular_speed_radps,"angular_speed_radps");age=_finite(value.data_age_s,"data_age_s")
             if not all(math.isfinite(v) for v in (x,y,tx,ty)):raise ValueError
         except Exception:return self._stop("INVALID_GUIDANCE_INPUT")
         if age>self.config.max_input_age_s:return self._stop("STALE_GUIDANCE_INPUT")
         if not value.predicted_inside:return self._stop("PREDICTED_GEOFENCE_EXIT")
         dx,dy=tx-x,ty-y;distance=math.hypot(dx,dy);heading=_wrap(math.atan2(dy,dx)-theta)
-        if distance<=self.config.final_distance_m and not value.target_qr_fresh:
+        if value.target_qr_confirmed:
+            if not value.target_qr_fresh:return self._stop("INVALID_GUIDANCE_INPUT")
+            if abs(speed)>.01 or abs(angular_speed)>.01:
+                self._arrival_since=None;return VelocityDecision("FINAL_ALIGN",0.0,0.0,distance,None)
+            if self._arrival_since is None:self._arrival_since=t
+            arrived=t-self._arrival_since>=self.config.arrival_hold_s
+            return VelocityDecision("ARRIVED" if arrived else "FINAL_ALIGN",0.0,0.0,distance,None,arrived)
+        if distance<=self.config.final_distance_m:
             self._arrival_since=None
             if distance<=self.config.qr_search_distance_m:return self._stop("TARGET_QR_NOT_DETECTED")
             if abs(heading)>math.radians(self.config.return_turn_deg):return VelocityDecision("EXTERNAL_TURN",0.0,_clamp(self.config.k_heading*heading,self.config.max_angular_radps),distance,heading)
             return VelocityDecision("QR_CREEP",self.config.minimum_mps,_clamp(self.config.k_heading*heading,self.config.creep_angular_radps),distance,heading)
-        if distance<=self.config.final_distance_m:
-            yaw_error=_wrap(target_yaw-theta)
-            if abs(yaw_error)>math.radians(self.config.final_yaw_deg):
-                self._arrival_since=None;return VelocityDecision("FINAL_ALIGN",0.0,_clamp(self.config.k_heading*yaw_error,self.config.final_angular_radps),distance,yaw_error)
-            if not value.target_qr_fresh or abs(speed)>.01:
-                self._arrival_since=None;return VelocityDecision("FINAL_ALIGN",0.0,0.0,distance,yaw_error)
-            if self._arrival_since is None:self._arrival_since=t
-            arrived=t-self._arrival_since>=self.config.arrival_hold_s
-            return VelocityDecision("ARRIVED" if arrived else "FINAL_ALIGN",0.0,0.0,distance,yaw_error,arrived)
         self._arrival_since=None
         if abs(heading)>math.radians(self.config.turn_gate_deg):
             return VelocityDecision("EXTERNAL_TURN",0.0,_clamp(self.config.k_heading*heading,self.config.max_angular_radps),distance,heading)

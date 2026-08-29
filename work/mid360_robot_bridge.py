@@ -93,7 +93,7 @@ class SshRobotBridgeClient:
         return float(value)
 
     def _convert_telemetry(self, value):
-        loc=value.get("location") or {}; chassis=value.get("chassis") or {}; odom=chassis.get("odom") or {}; vcu=value.get("vcu_safety") or {}; qr=value.get("detected_qr")
+        loc=value.get("location") or {}; chassis=value.get("chassis") or {}; cmd=chassis.get("cmd") or {}; odom=chassis.get("odom") or {}; vcu=value.get("vcu_safety") or {}; qr=value.get("detected_qr")
         xy=None if not loc else (self._finite(loc.get("x")),self._finite(loc.get("y")))
         if xy and None in xy: xy=None
         qr_xy=None if not qr else (self._finite(qr.get("x")),self._finite(qr.get("y")))
@@ -104,6 +104,7 @@ class SshRobotBridgeClient:
             location_score=self._finite(loc.get("score")),qr_initialized=bool(value.get("qr_initialized")),
             chassis_enabled=bool(chassis.get("enabled")),chassis_speed_mps=abs(self._finite(odom.get("vx"),0.0)),
             cmd_speed_mps=abs(self._finite(value.get("cmd_speed_mps"),0.0)),
+            chassis_angular_speed_radps=abs(self._finite(odom.get("w"),0.0)),cmd_angular_speed_radps=abs(self._finite(cmd.get("w"),0.0)),
             vcu_safe=not any(bool(vcu.get(k)) for k in ("estop","front_bumper","rear_bumper")),move_state=str(value.get("move_state") or ""),
             detected_qr_id=None if not qr else str(qr.get("code_id")),detected_qr_xy=qr_xy,
             qr_detected_at=None if not qr else timestamp-self._finite(qr.get("age_s"),0.0),

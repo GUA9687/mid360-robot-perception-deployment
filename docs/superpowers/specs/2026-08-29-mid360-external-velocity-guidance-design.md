@@ -56,7 +56,7 @@ EXTERNAL_APPROACH
 QR_CREEP
   ↓ fresh target QR + QR pose error ≤ 0.12 m + QR/LiDAR discrepancy ≤ 0.30 m
 FINAL_ALIGN
-  ↓ chassis command and odometry speeds zero for 0.5 s
+  ↓ chassis command/odometry linear and angular speeds zero for 0.5 s
 ARRIVED
 
 Any active state ── failure/manual stop/ALARM ──→ STOPPING
@@ -105,7 +105,8 @@ STOPPING ── zero confirmed + /disable confirmed ──→ STOPPED_DISABLED
 - 二维码计算的机器人位置距离目标中心不超过0.12 m；
 - Mid-360位置只作同一目标一致性检查，与二维码位置差不得超过0.30 m；
 - 机器人内部连续 `theta` 仅作为当前真实姿态保留给下一条指令，不参与本次到达判定；
-- 底盘实际速度和底盘指令速度均不超过0.01 m/s并保持0.5秒后进入 `ARRIVED`；
+- 底盘实际/指令线速度均不超过0.01 m/s，实际/指令角速度均不超过0.01 rad/s，
+  并保持0.5秒后进入 `ARRIVED`；
 - 静止判定不使用Mid-360瞬时速度，避免固定机器人因点云中心抖动无法到达。
 
 ### 4.5 ARRIVED
@@ -275,7 +276,8 @@ predicted_xy = current_xy + velocity_xy * 0.5
 - 心跳/跟踪/围栏/VCU故障均能零速度并底盘失能；
 - 机器人可从QR13附近受控到达QR21；
 - 目标二维码重新识别但二维码位置误差仍大于0.12 m时继续低速靠近；
-- fresh识别目标二维码、二维码位置≤0.12 m、QR/LiDAR差异≤0.30 m、底盘双速度静止0.5秒；
+- fresh识别目标二维码、二维码位置≤0.12 m、QR/LiDAR差异≤0.30 m、底盘cmd/odom
+  线速度≤0.01 m/s且角速度≤0.01 rad/s保持0.5秒；
 - 到达时不强制改变车身朝向，当前真实yaw由下一条运动指令继续使用；
 - 正常到达保持使能，异常停止保持失能；
 - 现有180项测试不退化，并新增控制律、协议、状态机、API、网页和现场证据测试；

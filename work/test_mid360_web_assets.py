@@ -110,6 +110,11 @@ class WebAssetTests(unittest.TestCase):
         self.assertIn('code_id',script)
         self.assertNotIn('JSON.stringify({x:',script)
 
+    def test_final_align_state_is_presented_as_qr_confirmation(self):
+        script=(WORK/"web"/"app.js").read_text(encoding="utf-8")
+        self.assertIn('FINAL_ALIGN:"二维码确认"',script)
+        self.assertIn('controlStateLabel(c.state||"DISCONNECTED")',script)
+
     def test_served_page_names_robot_in_ui_and_exposes_radar_readout_only(self):
         """Catches changing the tracking contract instead of only the requested UI labels."""
         with tempfile.TemporaryDirectory() as directory:

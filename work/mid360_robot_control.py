@@ -50,6 +50,8 @@ class RobotTelemetry:
     chassis_enabled: bool
     chassis_speed_mps: float | None
     cmd_speed_mps: float | None
+    chassis_angular_speed_radps: float | None
+    cmd_angular_speed_radps: float | None
     vcu_safe: bool
     move_state: str
     detected_qr_id: str | None = None
@@ -59,9 +61,10 @@ class RobotTelemetry:
     @classmethod
     def ready(cls, *, timestamp, xy, theta, location_score, chassis_enabled):
         return cls(
-            float(timestamp), True, tuple(map(float, xy)), float(theta),
-            float(location_score), True, bool(chassis_enabled), 0.0, 0.0,
-            True, "finish",
+            timestamp=float(timestamp),connected=True,location_xy=tuple(map(float,xy)),theta=float(theta),
+            location_score=float(location_score),qr_initialized=True,chassis_enabled=bool(chassis_enabled),
+            chassis_speed_mps=0.0,cmd_speed_mps=0.0,chassis_angular_speed_radps=0.0,cmd_angular_speed_radps=0.0,
+            vcu_safe=True,move_state="finish",
         )
 
 
@@ -273,7 +276,13 @@ class RobotRecoveryCoordinator:
             else:self.bridge.send("manual_velocity_stop")
             self._state=RobotControlState.STOPPED_DISABLED;self._error="CHASSIS_DISABLED";self._last_stop_reason="CHASSIS_DISABLED";return
         qr_fresh=bool(telemetry and telemetry.detected_qr_id==self._active_target and telemetry.qr_detected_at is not None and observation.timestamp-telemetry.qr_detected_at<=1.0)
-        decision=self.guidance_controller.step(GuidanceInput(observation.timestamp,tuple(observation.training_xy),telemetry.theta,(target.x_m,target.y_m),target.yaw_rad,qr_fresh,observation.speed_mps,0.0,self.effective_contains(tuple(observation.training_xy))))
+        qr_xy=None if telemetry.detected_qr_xy is None else tuple(telemetry.detected_qr_xy)
+        if qr_fresh and qr_xy is not None and math.dist(qr_xy,tuple(observation.training_xy))>.30:
+            self.request_stop(StopReason.QR_LIDAR_CONFLICT,now=observation.timestamp);return
+        qr_confirmed=bool(qr_fresh and qr_xy is not None and math.dist(qr_xy,(target.x_m,target.y_m))<=self.guidance_controller.config.final_distance_m)
+        chassis_speed=math.inf if telemetry.chassis_speed_mps is None or telemetry.cmd_speed_mps is None else max(abs(telemetry.chassis_speed_mps),abs(telemetry.cmd_speed_mps))
+        chassis_angular_speed=math.inf if telemetry.chassis_angular_speed_radps is None or telemetry.cmd_angular_speed_radps is None else max(abs(telemetry.chassis_angular_speed_radps),abs(telemetry.cmd_angular_speed_radps))
+        decision=self.guidance_controller.step(GuidanceInput(observation.timestamp,tuple(observation.training_xy),telemetry.theta,(target.x_m,target.y_m),target.yaw_rad,qr_fresh,qr_confirmed,chassis_speed,chassis_angular_speed,0.0,self.effective_contains(tuple(observation.training_xy))))
         if decision.stop_reason:
             self.bridge.send("manual_velocity_stop");self.bridge.send("disable");self._state=RobotControlState.STOPPING;self._error=decision.stop_reason;self._last_stop_reason=decision.stop_reason;return
         self._state=RobotControlState(decision.state)
