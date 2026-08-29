@@ -107,6 +107,13 @@ class RobotRecoveryCoordinatorTests(unittest.TestCase):
         self.assertEqual(self.control.snapshot().last_stop_reason,"NAVIGATION_FAILED")
         self.assertEqual(self.bridge.commands[-2:],[("stop_navigation",{}),("disable",{})])
 
+    def test_navigation_without_fresh_active_state_stops_after_five_seconds(self):
+        self.control.request_goto("00000021",now=10.6);self.bridge.commands.clear()
+        self.bridge.telemetry=replace(self.bridge.telemetry,timestamp=15.61,move_state="cancel")
+        self.control.observe(observation(15.61,xy=(0.02,0.06)))
+        self.assertEqual(self.control.snapshot().last_stop_reason,"NAVIGATION_FAILED")
+        self.assertEqual(self.bridge.commands[-2:],[("stop_navigation",{}),("disable",{})])
+
     def test_qr_lidar_conflict_stops_instead_of_guessing(self):
         self.control.request_goto("00000021", now=10.6)
         for when in (10.8, 11.1):

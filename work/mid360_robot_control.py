@@ -117,6 +117,7 @@ class RobotRecoveryCoordinator:
         self._goal_at = None
         self._arrive_since = None
         self._guidance_start_xy = None
+        self._navigation_active_seen = False
 
     def request_goto(self, code_id, *, now):
         target = get_qr_target(code_id)
@@ -131,6 +132,7 @@ class RobotRecoveryCoordinator:
             self._active_target = code_id
             self._guidance_start_xy = tuple(self._observation.training_xy)
             self._goal_at = now
+            self._navigation_active_seen = False
             self._arrive_since = None
             self._error = None
             self._qr_evidence.clear()
@@ -213,9 +215,17 @@ class RobotRecoveryCoordinator:
                 self.request_stop(StopReason.GEOFENCE_ALARM, now=observation.timestamp)
                 return self.snapshot()
             telemetry = self.bridge.latest_telemetry()
-            if self._state in self.ACTIVE and telemetry is not None and telemetry.move_state.strip().lower() in {"failed", "failure"}:
-                self.request_stop(StopReason.NAVIGATION_FAILED, now=observation.timestamp)
-                return self.snapshot()
+            if self._state in self.ACTIVE and telemetry is not None:
+                move_state = telemetry.move_state.strip().lower()
+                if move_state in {"moving", "rotate", "back", "middle", "run"}:
+                    self._navigation_active_seen = True
+                if move_state in {"failed", "failure"} or (
+                    not self._navigation_active_seen
+                    and self._goal_at is not None
+                    and observation.timestamp - self._goal_at >= 5.0
+                ):
+                    self.request_stop(StopReason.NAVIGATION_FAILED, now=observation.timestamp)
+                    return self.snapshot()
             if self._state is RobotControlState.EXTERNAL_GUIDANCE:
                 self._observe_guidance(observation)
             if self._state is RobotControlState.QR_FINE_NAV:

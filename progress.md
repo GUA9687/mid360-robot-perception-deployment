@@ -10,6 +10,14 @@
 - 地图增加 7 个二维码标记，点击和右侧下拉双向联动；选择不运动，Go to 才发送命令。
 - 正式设计写入 `docs/superpowers/specs/2026-08-29-mid360-robot-control-guidance-design.md` 并以 `b30b055` 提交，用户批准继续自动执行。
 - 已编写 `docs/superpowers/plans/2026-08-29-mid360-robot-control-guidance.md`，采用当前会话 Inline Execution，不派发子代理；下一步创建隔离 worktree 并跑基线。
+- 创建 `codex/robot-control-guidance` worktree；正式 venv和同哈希Rerun硬链接下基线146/146通过。
+- 按TDD完成8个代码提交阶段：二维码、恢复状态机、ROS桥、严格SSH、监控ALARM、Web API、二维码控制UI和live输入修复；最终全套180项通过。
+- Demo真实浏览器桌面/390×844验证通过；二维码选择不会触发命令，控制台无error/warn。
+- 机器人侧桥部署到 `/opt/tetraelc/applet/mid360_monitor/`，本地/远端SHA一致并远端编译通过。
+- 静止底层停止和显式恢复通过；正常 `/disable` 未重启底盘，恢复后仍0速。
+- 修复prior Python缓冲、双模块prior类型、跨主机monotonic、起点QR过早交接和无活动导航超时五个现场问题。
+- QR21路线未通过：MoveCtrl被接受但未进入原生仲裁，PoseNav两种调用均不可确认/无活动状态；每次最终均stop/disable，机器人未完成目标运动。
+- 未验证PoseNav桥改动已撤回；远端桥恢复为SHA `0f14a9d3...580abb4`，机器人最终 `enabled=false`、速度0、无桥进程。功能分支未合并，正式main/8766未替换。
 
 ## 2026-08-29：启动固定背景真实场景底图设计
 

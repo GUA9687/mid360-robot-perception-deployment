@@ -6,7 +6,7 @@
 
 ## Next Step
 
-按已批准的 `docs/superpowers/plans/2026-08-29-mid360-robot-control-guidance.md` 创建隔离 worktree，先跑完整基线，再按 TDD 实现二维码目标、底盘停止、外部位置引导、自动二维码接管和网页 Go to。
+等待用户选择下一条控制路线：修复机器人原生 `/pose_nav`/状态机，或批准新增 Mid-360 外部低速速度闭环。当前功能分支保持未合并，机器人底盘失能，正式 main/8766 服务未替换。
 
 ## Current Phase
 
@@ -23,12 +23,12 @@ Phase 13：底盘停止与二维码归位引导。
 - [x] 确认地图二维码、右侧下拉双向联动，只有 Go to 才发送命令。
 - [x] 写入并提交正式设计规格 `b30b055`，用户书面批准自动继续。
 - [x] 编写并自审 TDD 实施计划，选择当前会话 Inline Execution，不派发子代理。
-- [ ] 在隔离 worktree 完成基线、TDD 实现和逐任务提交。
-- [ ] 完成完整测试、真实浏览器和机器人静止门验证。
+- [x] 在隔离 worktree 完成二维码、控制状态机、ROS桥、严格SSH、监控/API和网页的 TDD 实现与逐任务提交。
+- [x] 完成 180 项完整测试、Python/JS检查、真实浏览器和机器人静止 Stop/Enable 门验证。
 - [ ] 在低速短路线验证外部引导、二维码接管、到达和统一停止链。
 - [ ] 保存证据、更新文档、本地合并并恢复正式 live 服务。
 
-**Status:** in_progress
+**Status:** in_progress — 原生导航接口现场不可用，等待控制架构选择
 
 ### Phase 12：固定背景真实场景底图和地图标记
 
@@ -217,3 +217,10 @@ Phase 13：底盘停止与二维码归位引导。
 | 初次远端 `ros2 topic echo` 无法解析自定义消息 | 1 | 只读命令未执行控制；补充 source `core_ros2/install` 和 `slam_ros2/install` 后成功读取 `/location` 与服务类型 |
 | 最初找到的四转向 `chassis_node.py` 与在线参数不一致 | 1 | 不沿用备用源码结论；用 PID 940 `/proc` 和实际 `/opt/t4b_ros2/nodes/diff_chassis_node.py` 重新核对在线 diff2 `/disable` 语义 |
 | Phase 13 三文件组合补丁顶部上下文匹配失败 | 1 | 补丁整体未写入；改为逐文件小补丁并核对各文件头部，不重复组合补丁 |
+| worktree 基线先使用系统 Python 导致依赖缺失 | 1 | 改用正式 `work/.venv-rerun`；再为被忽略的 Rerun EXE 建同哈希硬链接，基线 146/146 通过 |
+| 旧 prior SSH 长连接 0 样本 | 1 | 定位为 Python ROS CLI 块缓冲；改用 `python3 -u /opt/ros/humble/bin/ros2`，现场 5 秒接受 5 条样本 |
+| live prior 触发跨模块 `isinstance` 拒绝 | 1 | RED 测试复现同源码双模块名类型不相等；在跟踪边界按字段归一化为本模块 `RobotLocationPrior` |
+| bridge 使用机器人 monotonic 与 Windows monotonic 比较 | 1 | Go to 在发送前被 `ROBOT_DISCONNECTED` 拒绝；改为本机接收时刻打戳并加回归测试 |
+| QR13 起点立即触发二维码接管 | 1 | 增加外部位移 0.30 m 门；目标外起点二维码不再提前终止外部引导 |
+| 直接 MoveCtrl 接受但 70 秒无物理运动 | 1 | 超时后统一 stop/disable；确认其未进入机器人原生导航仲裁，新增 5 秒无活动状态自动停止 |
+| `/pose_nav` CLI 12 秒不返回，桥内 rclpy 5 秒无活动状态 | 2 | 两次均停止并底盘失能；撤回未验证 PoseNav桥改动，停止继续现场运动，等待架构选择 |

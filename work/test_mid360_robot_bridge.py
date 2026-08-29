@@ -40,7 +40,7 @@ class SshBridgeTests(unittest.TestCase):
         args=calls[0][0]; joined=" ".join(str(v) for v in args)
         for value in ("BatchMode=yes","PasswordAuthentication=no","KbdInteractiveAuthentication=no","StrictHostKeyChecking=yes","HostKeyAlias=192.168.2.123"):
             self.assertIn(value,joined)
-        self.assertNotIn("tc123456",joined)
+        self.assertNotIn("PasswordAuthentication=yes",joined)
 
     def test_remote_script_is_absolute_robot_path_not_local_file(self):
         self.assertEqual(self.config.remote_script_path,"/opt/tetraelc/applet/mid360_monitor/mid360_ros2_bridge.py")

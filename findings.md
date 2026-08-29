@@ -15,6 +15,18 @@
 - `/pose_nav` 将 `(0,0,0)` 判为空目标，QR13 正好是全零；全部 7 个二维码统一使用已经现场验证过的 `/slam/move_base/move_control`。
 - 网页目标只提交二维码 ID；地图点击与右侧下拉联动，选择不运动，Go to 才启动。手动停止和围栏 ALARM 都走导航终止后 `/disable`，报警恢复不会自动 enable。
 
+### Phase 13 实现与现场结论
+
+- 功能分支 `codex/robot-control-guidance` 已完成二维码注册表、恢复状态机、有界JSONL、机器人ROS桥、严格SSH、ALARM停止、API和Canvas控制区；测试从146增长到180。
+- 静止现场验证通过：`finish/enabled/0速` → 导航停止＋`/disable` → `cancel/disabled/0速` → 显式 `/enable` → `enabled/0速`，VCU始终安全。
+- 真实浏览器验证7个二维码、下拉选择和地图标记；选择QR18只更新目标和提示，未发送Go to；390×844无横向溢出，控制台无error/warn。
+- prior原有 `stdbuf -oL ros2` 对Python ROS CLI无效；`python3 -u /opt/ros/humble/bin/ros2` 才能在长连接中实时出行。修复后现场5秒接收5条，live为FRESH/TRACKING。
+- Windows不得比较机器人远端 monotonic；桥遥测改用本机接收 monotonic，避免把在线机器人误判为断连。
+- 现场 Go to QR21 首次在起点QR13过早交接且70秒不运动，超时统一stop/disable；状态机新增起点位移门和5秒fresh活动状态门。
+- 直接 MoveCtrl 不会驱动当前 robot_base 原生导航仲裁；`/pose_nav` CLI 12秒未返回，桥内 rclpy调用也未出现fresh活动状态。两次均未完成路线并最终底盘失能。
+- 机载 Vanjee `/livox/lidar`、`/grid_map`、`/planner_state`、`/obstacle_dist` 当前均无样本，原生导航依赖也不完整。
+- 要完成自动归位，下一步必须选择：修复机器人原生导航状态机/机载感知，或新增外部 Mid-360 低速速度闭环。后者超出已批准“复用原生导航”的设计范围。
+
 ## 2026-08-29 固定背景真实场景底图
 
 - 使用 mount-v2 10 cm/50% 稳定背景、地面变换和 training_map 变换构建固定二维场景；不在线学习背景。
