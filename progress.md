@@ -36,6 +36,9 @@
 - 首次fast-forward到main后，6项测试因直接读取用户已保存的 `mount-v2-web-0001` 围栏而失败；没有覆盖或暂存用户文件，三份SHA-256前后相同。增加专用默认围栏测试夹具后，受影响22项恢复通过。
 - 正式8766首次用合并代码启动后LiDAR ONLINE、prior FRESH、TRACKING恢复；同时发现底盘disabled但控制状态仍READY。按TDD增加空闲状态同步，STOPPED_DISABLED下Go to禁用、显式解除停止可用，且不自动enable。
 - QR21当前几何中心在有效围栏边缘抖动，正式live触发alarm-000010；按TDD把AlarmManager锁存状态传入控制合同，报警active期间Go to/enable按钮和API均禁止。未自动修改用户围栏，机器人保持失能零速。
+- 用户随后通过网页将围栏保存为 `mount-v2-web-0002`，审计outcome=activated并自动备份web-0001；没有覆盖或提交运行态围栏。新有效区域下QR21为INSIDE、alarm=false。
+- 功能分支最终fast-forward到main `c806d26`，合并后使用实际运行态围栏完成201项测试；正式8766重启后LiDAR ONLINE、prior FRESH、TRACKING、控制状态STOPPED_DISABLED、Go to禁用、解除停止可用。
+- 功能工作树已从Git注销并删除已合并分支；Windows宿主拒绝删除被占用的空目录壳 `.worktrees/robot-control-guidance`，其中无文件且不影响Git。
 
 ## 2026-08-29：启动固定背景真实场景底图设计
 

@@ -6,7 +6,7 @@
 
 ## Next Step
 
-方案2已完成分级运动验证、QR21无运动ARRIVED验收和prior HostKeyAlias修复。当前QR21 fresh、内部位置误差7.7 mm、QR/LiDAR差异0.119 m、底盘失能且0速；下一步决定是否重跑一条完整自动路线，随后合并并重启正式live服务。
+Phase 13已合并main并在正式8766运行。当前QR21 fresh、内部位置误差7.7 mm、QR/LiDAR差异0.119 m、底盘失能且线角速度均为0；网页使用 `mount-v2-web-0002` 围栏，LiDAR ONLINE、prior FRESH、TRACKING、INSIDE、alarm=false。下一步可选重跑一条完整自动物理路线，或进入后续功能阶段。
 
 ## Current Phase
 
@@ -27,10 +27,10 @@ Phase 13：底盘停止与二维码归位引导。
 - [x] 完成 192 项完整测试、Python/JS检查、真实浏览器和机器人静止 Stop/Enable 门验证。
 - [x] 在低速路线验证外部引导、统一停止链，并以当前QR21完成二维码接管/ARRIVED无运动验收。
 - [x] 修复机器人IP切换后live prior未使用HostKeyAlias的问题；临时真实live连续5帧恢复FRESH/TRACKING。
-- [ ] 如需最终全自动物理验收，将机器人移离QR21后重跑一条短路线；否则保留当前无运动验收证据。
-- [ ] 保存证据、更新文档、本地合并并恢复正式 live 服务。
+- [ ] 可选增强验收：将机器人移离QR21后重跑一条完整自动短路线；当前无运动ARRIVED和分级运动证据已经保留。
+- [x] 保存证据、更新文档、本地fast-forward到main并恢复正式live服务。
 
-**Status:** in_progress — QR21到达和live prior验收通过，等待完整路线/合并决策
+**Status:** complete — main已运行，完整自动短路线作为可选增强验收
 
 ### Phase 12：固定背景真实场景底图和地图标记
 
