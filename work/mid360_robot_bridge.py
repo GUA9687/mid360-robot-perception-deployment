@@ -1,0 +1,131 @@
+"""Owned strict-SSH transport for the robot-side JSONL ROS bridge."""
+
+import copy
+from dataclasses import dataclass
+import math
+from pathlib import Path
+import shutil
+import subprocess
+import threading
+import time
+
+try:
+    from mid360_robot_bridge_protocol import decode_message, encode_message
+    from mid360_robot_control import RobotTelemetry
+except ModuleNotFoundError:
+    from work.mid360_robot_bridge_protocol import decode_message, encode_message
+    from work.mid360_robot_control import RobotTelemetry
+
+
+@dataclass(frozen=True, slots=True)
+class SshRobotBridgeConfig:
+    host: str
+    user: str
+    key_path: Path
+    known_hosts_path: Path
+    host_key_alias: str
+    remote_script_path: Path
+    heartbeat_s: float = 0.25
+    telemetry_timeout_s: float = 0.75
+
+    def __post_init__(self):
+        for name in ("key_path", "known_hosts_path", "remote_script_path"):
+            path=Path(getattr(self,name))
+            if not path.is_file(): raise ValueError(f"{name} must name an existing file")
+            object.__setattr__(self,name,path)
+        if not self.host or not self.user or not self.host_key_alias: raise ValueError("SSH identity fields are required")
+
+
+class SshRobotBridgeClient:
+    def __init__(self, config, *, popen_factory=subprocess.Popen, clock=time.monotonic, ssh_executable=None):
+        self.config=config; self.popen_factory=popen_factory; self.clock=clock
+        self.ssh_executable=ssh_executable or shutil.which("ssh") or "ssh"
+        self._process=None; self._reader=None; self._heartbeat=None; self._stop=threading.Event()
+        self._write_lock=threading.Lock(); self._data_lock=threading.Lock(); self._telemetry=None; self._received_at=None
+
+    def _command(self):
+        c=self.config
+        remote=("source /opt/ros/humble/setup.bash; "
+                "source /opt/tetraelc/applet/TRobot_BASE/core_ros2/install/setup.bash; "
+                "source /opt/tetraelc/applet/TRobot_BASE/slam_ros2/install/setup.bash; "
+                f"python3 {c.remote_script_path.as_posix()}")
+        return [self.ssh_executable,"-i",str(c.key_path),"-o","BatchMode=yes","-o","PasswordAuthentication=no",
+                "-o","KbdInteractiveAuthentication=no","-o","StrictHostKeyChecking=yes","-o",f"HostKeyAlias={c.host_key_alias}",
+                "-o",f"UserKnownHostsFile={c.known_hosts_path}","-o","ConnectTimeout=5","-o","ServerAliveInterval=1",
+                "-o","ServerAliveCountMax=2",f"{c.user}@{c.host}",remote]
+
+    def start(self):
+        if self._process is not None and self._process.poll() is None: return self
+        self._stop.clear()
+        self._process=self.popen_factory(self._command(),stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,bufsize=0)
+        self._reader=threading.Thread(target=self._read_loop,daemon=True); self._reader.start()
+        self._heartbeat=threading.Thread(target=self._heartbeat_loop,daemon=True); self._heartbeat.start()
+        return self
+
+    def _read_loop(self):
+        while not self._stop.is_set() and self._process is not None:
+            line=self._process.stdout.readline()
+            if not line: return
+            try: message=decode_message(line)
+            except ValueError: continue
+            if message.get("kind") == "telemetry":
+                try: telemetry=self._convert_telemetry(message)
+                except (KeyError,TypeError,ValueError): continue
+                with self._data_lock: self._telemetry, self._received_at = telemetry, self.clock()
+
+    def _heartbeat_loop(self):
+        while not self._stop.wait(self.config.heartbeat_s):
+            try: self.send("heartbeat")
+            except (BrokenPipeError,OSError,RuntimeError): return
+
+    @staticmethod
+    def _finite(value, default=None):
+        if isinstance(value,bool) or not isinstance(value,(int,float)) or not math.isfinite(float(value)): return default
+        return float(value)
+
+    def _convert_telemetry(self, value):
+        loc=value.get("location") or {}; chassis=value.get("chassis") or {}; odom=chassis.get("odom") or {}; vcu=value.get("vcu_safety") or {}; qr=value.get("detected_qr")
+        xy=None if not loc else (self._finite(loc.get("x")),self._finite(loc.get("y")))
+        if xy and None in xy: xy=None
+        qr_xy=None if not qr else (self._finite(qr.get("x")),self._finite(qr.get("y")))
+        if qr_xy and None in qr_xy: qr_xy=None
+        timestamp=self._finite(value.get("timestamp"),self.clock())
+        return RobotTelemetry(
+            timestamp=timestamp,connected=bool(value.get("connected")),location_xy=xy,theta=self._finite(loc.get("theta")),
+            location_score=self._finite(loc.get("score")),qr_initialized=bool(value.get("qr_initialized")),
+            chassis_enabled=bool(chassis.get("enabled")),chassis_speed_mps=abs(self._finite(odom.get("vx"),0.0)),
+            cmd_speed_mps=abs(self._finite(value.get("cmd_speed_mps"),0.0)),
+            vcu_safe=not any(bool(vcu.get(k)) for k in ("estop","front_bumper","rear_bumper")),move_state=str(value.get("move_state") or ""),
+            detected_qr_id=None if not qr else str(qr.get("code_id")),detected_qr_xy=qr_xy,
+            qr_detected_at=None if not qr else timestamp-self._finite(qr.get("age_s"),0.0),
+        )
+
+    def send(self, kind, **payload):
+        if self._process is None or self._process.poll() is not None: raise RuntimeError("robot bridge is not running")
+        data=encode_message(kind,payload)
+        with self._write_lock: self._process.stdin.write(data); self._process.stdin.flush()
+
+    def latest_telemetry(self):
+        with self._data_lock: return copy.deepcopy(self._telemetry)
+
+    @property
+    def healthy(self):
+        with self._data_lock: received=self._received_at
+        return self._process is not None and self._process.poll() is None and received is not None and self.clock()-received <= self.config.telemetry_timeout_s
+
+    def stop(self):
+        process=self._process
+        if process is None: return
+        self._stop.set()
+        try:
+            if process.poll() is None:
+                try: self.send("shutdown")
+                except Exception: pass
+                try: process.stdin.close()
+                except Exception: pass
+                try: process.wait(timeout=2.0)
+                except subprocess.TimeoutExpired: process.terminate(); process.wait(timeout=2.0)
+        finally:
+            for thread in (self._reader,self._heartbeat):
+                if thread is not None: thread.join(timeout=1.0)
+            self._process=None
