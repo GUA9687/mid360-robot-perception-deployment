@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "created_at_local": "2026-08-29T17:02:00+08:00",
+  "mount_id": "mount_v2",
+  "physical_scene_gate": {
+    "user_confirmed_empty": true,
+    "preflight_frames": 30,
+    "qr12_robot_region_points_median_with_robot": 452.5,
+    "qr12_robot_region_points_min_with_robot": 425,
+    "same_region_points_median_empty": 30.0,
+    "same_region_points_max_empty": 35,
+    "median_reduction_ratio": 0.9337016574585635,
+    "distribution_overlap": false,
+    "result": "PASS"
+  },
+  "final_empty_validation": {
+    "qr12_robot_component_voxels": 153,
+    "robot_points_per_frame_median": 452.5,
+    "robot_points_per_frame_min": 425,
+    "empty_300_points_per_frame_median": 29.0,
+    "empty_300_points_per_frame_p90": 34.0,
+    "empty_300_points_per_frame_min": 23,
+    "empty_300_points_per_frame_max": 45,
+    "empty_frames_at_or_above_robot_min": 0,
+    "median_reduction_ratio": 0.9359116022099447,
+    "result": "PASS"
+  },
+  "capture": {
+    "strategy": "Two consecutive 150-frame captures, then exact frame/metadata concatenation. A single 300-frame attempt was rejected before saving because the observed 24,000-point maximum made the three-buffer estimate exceed 512 MiB.",
+    "frame_count": 300,
+    "total_points": 6000000,
+    "raw_valid_points": 4538538,
+    "part1_internal_rate_hz": 10.000134348274058,
+    "part2_internal_rate_hz": 10.000180913370578,
+    "inter_part_gap_s": 11.100216150283813,
+    "timestamps_strictly_increasing": true
+  },
+  "artifacts": {
+    "raw_sequence": {
+      "path": "outputs/pointcloud/mount_v2_empty_30s_300frames.npz",
+      "size_bytes": 73307809,
+      "sha256": "24DB8FB84208C5225D8607C95CC75E9FB7C46175DA48B86B8F43519D73CF23D2"
+    },
+    "background_5cm_p70": {
+      "path": "outputs/pointcloud/mount_v2_empty_background_5cm_p70.npz",
+      "size_bytes": 6978,
+      "sha256": "0EB2872DC7693E61E99102214627D0109C0990CC466DCBDAAD726149E255D33D",
+      "voxel_size_m": 0.05,
+      "min_presence_ratio": 0.7,
+      "threshold_count": 210,
+      "kept_voxels": 1586
+    },
+    "background_10cm_p50": {
+      "path": "outputs/pointcloud/mount_v2_empty_background_10cm_p50.npz",
+      "size_bytes": 13040,
+      "sha256": "A369C67CDAB18878D79E0460F2A152B33AC3620830B7A1FDFDF97840CFD81490",
+      "voxel_size_m": 0.1,
+      "min_presence_ratio": 0.5,
+      "threshold_count": 150,
+      "kept_voxels": 3191,
+      "selected_research_baseline": true
+    },
+    "empty_preflight": {
+      "path": "outputs/pointcloud/mount_v2_empty_preflight_30frames.npz",
+      "size_bytes": 7335566,
+      "sha256": "2658E4B1BBFA4C8A793540D106508FB19F20CB26EF6D00376F34E4D541DD2144"
+    },
+    "background_preview": {
+      "path": "outputs/pointcloud/mount_v2_empty_background_10cm_p50_preview.png",
+      "size_bytes": 251266,
+      "sha256": "5E6E1160E97AF993B1A12A7EF4260D87749015FB2C022CFF06E8F2A929E8E2B7"
+    },
+    "ground_transform": "outputs/pointcloud/mount_v2_ground_frame_transform.json",
+    "training_map_transform": "outputs/pointcloud/mount_v2_ground_to_training_map_transform.json"
+  }
+}

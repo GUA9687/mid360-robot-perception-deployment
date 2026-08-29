@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "created_at_local": "2026-08-29T17:02:00+08:00",
+  "mount_id": "mount_v2",
+  "source_frame": "livox_frame",
+  "target_frame": "mid360_ground_v2",
+  "method": "Empty-scene floor candidate from deterministic RANSAC on the 10 cm / 50% occupancy model, followed by four rounds of SVD refinement on bounded raw points from all 300 frames.",
+  "floor_plane_lidar": {
+    "equation": "normal dot point + d = 0",
+    "normal_up": [-0.12535321888873885, -0.035324152887197695, -0.9914831187352782],
+    "d": 1.6531047360287099,
+    "radar_height_m": 1.6531047360287099
+  },
+  "ground_origin_in_lidar": [0.20722199982141773, 0.05839452443402873, 1.639025439273804],
+  "rotation_world_from_lidar_rows": [
+    [0.9921121763763571, -0.004463201212892292, -0.12527373755381177],
+    [0.0, -0.9993659410134683, 0.03560499883815306],
+    [-0.12535321888873885, -0.035324152887197695, -0.9914831187352782]
+  ],
+  "translation_convention": "ground = R_ground_from_lidar * (lidar - ground_origin_in_lidar)",
+  "axis_convention": {
+    "z": "fitted floor normal pointing toward the robot/room above the floor",
+    "x": "projection of native lidar +X onto the fitted floor",
+    "y": "z cross x; right-handed"
+  },
+  "fit_quality": {
+    "raw_inliers_within_5cm": 2024842,
+    "median_abs_error_m": 0.00415120879526043,
+    "p95_abs_error_m": 0.013015074495284395,
+    "p99_abs_error_m": 0.029640841815177295,
+    "projected_p05_p95_span_m": [9.145662894933896, 5.663945425721937],
+    "rotation_determinant": 0.9999999999999999,
+    "orthogonality_max_abs_error": 1.1102230246251565e-16
+  },
+  "source_artifacts": {
+    "raw_sequence": "outputs/pointcloud/mount_v2_empty_30s_300frames.npz",
+    "raw_sequence_sha256": "24DB8FB84208C5225D8607C95CC75E9FB7C46175DA48B86B8F43519D73CF23D2",
+    "background_10cm_p50": "outputs/pointcloud/mount_v2_empty_background_10cm_p50.npz",
+    "background_10cm_p50_sha256": "A369C67CDAB18878D79E0460F2A152B33AC3620830B7A1FDFDF97840CFD81490"
+  }
+}

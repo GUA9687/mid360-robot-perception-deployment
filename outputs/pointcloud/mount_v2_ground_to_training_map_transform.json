@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "created_at_local": "2026-08-29T17:02:00+08:00",
+  "mount_id": "mount_v2",
+  "source_frame": "mid360_ground_v2",
+  "target_frame": "training_map",
+  "coordinate_convention": "column vector: p_training_xy = R_training_from_ground * p_ground_xy + t_training_from_ground",
+  "rotation_training_from_ground_rows": [
+    [0.12082965123307024, -0.9926732571107649],
+    [0.9926732571107649, 0.12082965123306988]
+  ],
+  "translation_training_from_ground_m": [1.4579075082938184, -1.078102607141923],
+  "yaw_training_from_ground_rad": 1.4496707120712105,
+  "yaw_training_from_ground_deg": 83.06001348540512,
+  "homogeneous_2d": [
+    [0.12082965123307024, -0.9926732571107649, 1.4579075082938184],
+    [0.9926732571107649, 0.12082965123306988, -1.078102607141923],
+    [0.0, 0.0, 1.0]
+  ],
+  "inverse": {
+    "rotation_ground_from_training_rows": [
+      [0.12082965123307024, 0.9926732571107649],
+      [-0.9926732571107649, 0.12082965123306988]
+    ],
+    "translation_ground_from_training_m": [0.8940451707739637, 1.5774925568386862]
+  },
+  "fit": {
+    "method": "Seven robot probability-difference components projected along the refined floor normal, followed by a 2D rigid Kabsch fit to measured robot training_map positions.",
+    "reference_ids": ["QR21", "QR13", "QR12", "QR11", "QR14", "QR17", "QR18"],
+    "predicted_training_xy_m": {
+      "QR21": [-0.03246096392257436, 0.9407677288409075],
+      "QR13": [-0.010016152599280348, -0.06361292234918725],
+      "QR12": [-0.012350131407707465, -1.0507100615370106],
+      "QR11": [-0.001953782040647001, -1.9173888801792038],
+      "QR14": [-0.9622416125312692, -1.9135855965112782],
+      "QR17": [-1.9630027857527093, -1.9589577294339382],
+      "QR18": [-1.9928504867958095, -0.9925269667302892]
+    },
+    "per_reference_xy_error_m": {
+      "QR21": 0.08842841007345321,
+      "QR13": 0.08060235343866651,
+      "QR12": 0.03778393594187687,
+      "QR11": 0.06995583243088223,
+      "QR14": 0.0837935191946001,
+      "QR17": 0.04339219137104428,
+      "QR18": 0.01522356406725414
+    },
+    "xy_rmse_m": 0.0652180523083196,
+    "xy_max_error_m": 0.08842841007345321,
+    "rotation_determinant": 1.0000000000000002,
+    "orthogonality_max_abs_error": 3.578264429420127e-16
+  },
+  "quality": {
+    "status": "engineering_first_pass",
+    "usable_for_visualization_and_boundary_prototyping": true,
+    "recommended_minimum_position_margin_m": 0.15,
+    "warning": "The floor transform is high quality, but the training-map fit uses the visible point-cloud geometry center of an asymmetrically observed robot. Different visible faces shift that center. Add a dedicated lidar marker or estimate base-to-geometry offset before using this transform for tighter absolute positioning."
+  },
+  "composed_lidar_to_training": {
+    "rotation_training3_from_lidar_rows": [
+      [0.1198765682556375, 0.9915045566654674, -0.05048091218338465],
+      [0.9848432255427682, -0.1251835385920086, -0.1200537494962136],
+      [-0.12535321888873885, -0.035324152887197695, -0.9914831187352782]
+    ],
+    "translation_training3_from_lidar_m": [1.4579075082938184, -1.078102607141923, 1.6531047360287099]
+  },
+  "source_artifacts": {
+    "coverage_report": "outputs/pointcloud/mount_v2_coverage_report.json",
+    "ground_transform": "outputs/pointcloud/mount_v2_ground_frame_transform.json"
+  }
+}
