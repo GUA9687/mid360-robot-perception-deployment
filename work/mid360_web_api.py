@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 import json
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
+from fastapi import Body, FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -83,6 +83,39 @@ def create_app(engine, web_directory, config_manager=None):
     @app.get("/api/events")
     async def events(limit: int = Query(default=50, ge=1, le=200)):
         return _read_events(engine.events_path, limit)
+
+    if config_manager is not None:
+        def current_xy():
+            snapshot = engine.store.latest()
+            if snapshot is None:
+                return None
+            tracking = snapshot.get("tracking", {})
+            if tracking.get("state") != "TRACKING":
+                return None
+            return tracking.get("training_xy")
+
+        @app.get("/api/geofence")
+        async def geofence():
+            return config_manager.current_payload()
+
+        @app.post("/api/geofence/preview")
+        async def preview(payload: dict = Body(...)):
+            try:
+                return config_manager.preview(
+                    payload["polygon_vertices"], current_xy=current_xy()
+                )
+            except (KeyError, TypeError, ValueError) as error:
+                raise HTTPException(status_code=400, detail=str(error)) from error
+
+        @app.put("/api/geofence")
+        async def save_geofence(request: Request, payload: dict = Body(...)):
+            try:
+                source_ip = "unknown" if request.client is None else request.client.host
+                return config_manager.save(
+                    payload["polygon_vertices"], source_ip=source_ip
+                )
+            except (KeyError, TypeError, ValueError, OSError) as error:
+                raise HTTPException(status_code=400, detail=str(error)) from error
 
     @app.websocket("/ws/monitor")
     async def monitor(websocket: WebSocket):

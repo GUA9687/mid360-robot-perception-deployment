@@ -14,13 +14,16 @@ from fastapi.testclient import TestClient
 try:
     from mid360_monitoring_engine import SnapshotStore
     from mid360_web_api import create_app
+    from mid360_geofence_config_manager import GeofenceConfigManager
 except (ImportError, ModuleNotFoundError):
     try:
         from work.mid360_monitoring_engine import SnapshotStore
         from work.mid360_web_api import create_app
+        from work.mid360_geofence_config_manager import GeofenceConfigManager
     except (ImportError, ModuleNotFoundError):
         SnapshotStore = None
         create_app = None
+        GeofenceConfigManager = None
 
 
 def snapshot(sequence, state="INSIDE"):
@@ -118,6 +121,33 @@ class WebApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["events"], [{"event": "recovered", "alarm_id": "alarm-1"}])
         self.assertEqual(response.json()["invalid_lines"], 1)
+
+    def test_geofence_preview_and_save_routes_use_manager_and_client_ip(self):
+        """Catches API edits bypassing validation, backup, or source-IP audit."""
+        config_path = Path(self.temp.name) / "geofence.json"
+        source = Path(__file__).resolve().parent / "config" / "mount_v2_geofence.json"
+        config_path.write_bytes(source.read_bytes())
+        manager = GeofenceConfigManager(config_path)
+        app = create_app(self.engine, self.web, config_manager=manager)
+        vertices = [[-2.7, -2.7], [0.7, -2.7], [0.7, 1.7], [-2.7, 1.7]]
+
+        with TestClient(app) as client:
+            before = client.get("/api/geofence").json()
+            preview = client.post(
+                "/api/geofence/preview", json={"polygon_vertices": vertices}
+            )
+            saved = client.put(
+                "/api/geofence", json={"polygon_vertices": vertices}
+            )
+            after = client.get("/api/geofence").json()
+
+        self.assertEqual(before["version"], "mount-v2-default-v1")
+        self.assertEqual(preview.status_code, 200)
+        self.assertEqual(preview.json()["state"], "TRACK_UNCERTAIN")
+        self.assertEqual(saved.status_code, 200)
+        self.assertEqual(after["version"], saved.json()["version"])
+        audit = json.loads(manager.audit_path.read_text(encoding="utf-8").splitlines()[-1])
+        self.assertEqual(audit["source_ip"], "testclient")
 
 
 if __name__ == "__main__":
