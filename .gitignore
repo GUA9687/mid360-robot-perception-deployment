@@ -4,6 +4,7 @@ work/.venv-rerun/
 *.py[cod]
 .pytest_cache/
 .mypy_cache/
+.worktrees/
 
 # Bundled/runtime binaries
 work/tools/**/rerun.exe
