@@ -1,0 +1,90 @@
+"""Served-page tests for the dashboard's user-visible interaction regions."""
+
+from html.parser import HTMLParser
+from pathlib import Path
+import tempfile
+import unittest
+import warnings
+
+from starlette.exceptions import StarletteDeprecationWarning
+
+warnings.filterwarnings("ignore", category=StarletteDeprecationWarning)
+from fastapi.testclient import TestClient
+
+try:
+    from mid360_monitoring_engine import DemoMonitoringEngine
+    from mid360_web_api import create_app
+except ModuleNotFoundError:
+    from work.mid360_monitoring_engine import DemoMonitoringEngine
+    from work.mid360_web_api import create_app
+
+
+WORK = Path(__file__).resolve().parent
+
+
+class RegionParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.ids = set()
+        self.buttons = set()
+
+    def handle_starttag(self, tag, attrs):
+        attributes = dict(attrs)
+        if "id" in attributes:
+            self.ids.add(attributes["id"])
+        if tag == "button" and "id" in attributes:
+            self.buttons.add(attributes["id"])
+
+
+class WebAssetTests(unittest.TestCase):
+    def test_served_dashboard_exposes_map_status_editor_and_alarm_regions(self):
+        """Catches shipping the placeholder page instead of an operable dashboard."""
+        with tempfile.TemporaryDirectory() as directory:
+            engine = DemoMonitoringEngine(
+                WORK / "config" / "mount_v2_geofence.json",
+                Path(directory) / "events.jsonl",
+            )
+            app = create_app(engine, WORK / "web")
+            with TestClient(app) as client:
+                page = client.get("/")
+                script = client.get("/static/app.js")
+                styles = client.get("/static/styles.css")
+
+        parser = RegionParser()
+        parser.feed(page.text)
+        required = {
+            "mapCanvas",
+            "statusRail",
+            "fenceEditor",
+            "alarmNotice",
+            "connectionState",
+            "saveFence",
+            "discardFence",
+        }
+        self.assertEqual(page.status_code, 200)
+        self.assertTrue(required <= parser.ids)
+        self.assertEqual(script.status_code, 200)
+        self.assertGreater(len(script.content), 2000)
+        self.assertEqual(styles.status_code, 200)
+        self.assertGreater(len(styles.content), 2000)
+
+    def test_application_has_no_robot_or_alarm_action_routes_or_buttons(self):
+        """Catches UI scope silently expanding into robot control or alarm actions."""
+        with tempfile.TemporaryDirectory() as directory:
+            engine = DemoMonitoringEngine(
+                WORK / "config" / "mount_v2_geofence.json",
+                Path(directory) / "events.jsonl",
+            )
+            app = create_app(engine, WORK / "web")
+            paths = {route.path for route in app.routes}
+            parser = RegionParser()
+            parser.feed((WORK / "web" / "index.html").read_text(encoding="utf-8"))
+
+        self.assertFalse(any(path.startswith("/api/robot/") for path in paths))
+        self.assertNotIn("/api/alarm/acknowledge", paths)
+        self.assertNotIn("/api/alarm/mute", paths)
+        self.assertFalse({"emergencyStop", "gotoRobot", "ackAlarm", "muteAlarm"} & parser.buttons)
+
+
+if __name__ == "__main__":
+    unittest.main()

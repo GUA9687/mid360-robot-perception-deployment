@@ -3,11 +3,74 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#07151c">
   <title>Mid-360 训练场监控</title>
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
-  <main><h1>Mid-360 训练场监控</h1><p>监控界面正在连接。</p></main>
+  <header id="statusRail" class="signal-rail">
+    <div class="identity-block">
+      <span class="eyebrow">EXTERNAL SUPERVISION / TRAINING MAP</span>
+      <div class="title-line"><span class="radar-glyph" aria-hidden="true"><i></i></span><h1>Mid-360 训练场监控</h1></div>
+    </div>
+    <div class="rail-signals" aria-label="系统状态">
+      <div class="signal"><span>连接</span><strong id="connectionState" data-level="pending">连接中</strong></div>
+      <div class="signal"><span>雷达</span><strong id="lidarState">—</strong></div>
+      <div class="signal"><span>跟踪</span><strong id="trackingState">—</strong></div>
+      <div class="signal signal-safety"><span>安全状态</span><strong id="safetyState" data-state="TRACK_UNCERTAIN">TRACK_UNCERTAIN</strong></div>
+      <div class="signal"><span>序列</span><strong id="sequenceValue" class="mono">—</strong></div>
+    </div>
+  </header>
+
+  <main class="dashboard-shell">
+    <section class="map-panel" aria-labelledby="mapTitle">
+      <div class="panel-heading">
+        <div><span class="section-label">LIVE / TOP VIEW</span><h2 id="mapTitle">训练场俯视测绘</h2></div>
+        <div class="map-tools"><button id="resetView" class="quiet-button" type="button">适应场地</button><button id="editFence" class="primary-button" type="button">编辑围栏</button></div>
+      </div>
+      <div id="canvasFrame" class="canvas-frame">
+        <canvas id="mapCanvas" aria-label="训练场米制俯视图"></canvas>
+        <div class="canvas-corner canvas-scale"><span id="scaleValue">1 格 = 0.5 m</span></div>
+        <div class="canvas-corner canvas-legend" aria-label="图例">
+          <span><i class="legend-dot scene"></i>场地点</span><span><i class="legend-dot foreground"></i>前景</span>
+          <span><i class="legend-line raw"></i>安全围栏</span><span><i class="legend-line effective"></i>有效区域</span>
+          <span><i class="legend-line trajectory"></i>机器人轨迹</span>
+        </div>
+        <div id="canvasEmpty" class="canvas-empty">等待监控快照…</div>
+      </div>
+      <div id="alarmNotice" class="alarm-notice" hidden role="alert" aria-live="assertive">
+        <div class="alarm-mark">!</div>
+        <div><span class="section-label">BOUNDARY ALARM</span><strong id="alarmTitle">机器人已越出安全区域</strong><p id="alarmDetail">等待报警信息</p></div>
+      </div>
+    </section>
+
+    <aside class="control-column">
+      <section class="readout-panel">
+        <div class="panel-heading compact"><div><span class="section-label">ROBOT / READOUT</span><h2>实时读数</h2></div><span id="sourceBadge" class="source-badge">—</span></div>
+        <dl class="readout-grid">
+          <div><dt>X 坐标</dt><dd id="robotX" class="mono">—</dd></div><div><dt>Y 坐标</dt><dd id="robotY" class="mono">—</dd></div>
+          <div><dt>速度</dt><dd id="robotSpeed" class="mono">—</dd></div><div><dt>边界余量</dt><dd id="clearanceValue" class="mono">—</dd></div>
+          <div><dt>Prior score</dt><dd id="priorScore" class="mono">—</dd></div><div><dt>Prior age</dt><dd id="priorAge" class="mono">—</dd></div>
+        </dl>
+        <div class="health-list"><div><span>雷达链路</span><b id="healthLidar">—</b></div><div><span>位置先验</span><b id="healthPrior">—</b></div><div><span>事件记录</span><b id="healthEvents">—</b></div></div>
+      </section>
+
+      <section id="fenceEditor" class="fence-panel" data-editing="false">
+        <div class="panel-heading compact"><div><span class="section-label">GEOFENCE / DRAFT</span><h2>安全围栏</h2></div><span id="fenceVersion" class="version-tag mono">—</span></div>
+        <p class="editor-hint" id="editorHint">点击“编辑围栏”，再拖动顶点；点击边可以增加顶点。</p>
+        <div class="editor-meta"><span>顶点 <b id="vertexCount">—</b></span><span>预览 <b id="previewState">未开始</b></span></div>
+        <div id="editorMessage" class="editor-message" aria-live="polite"></div>
+        <div class="editor-actions"><button id="previewFence" class="quiet-button" type="button" disabled>预览变化</button><button id="saveFence" class="primary-button" type="button" disabled>保存并启用</button><button id="discardFence" class="danger-quiet" type="button" disabled>放弃修改</button></div>
+      </section>
+
+      <section class="events-panel">
+        <div class="panel-heading compact"><div><span class="section-label">EVENT LOG / RECENT</span><h2>最近事件</h2></div><button id="refreshEvents" class="icon-button" type="button" aria-label="刷新事件">↻</button></div>
+        <ol id="eventList" class="event-list"><li class="empty-event">暂无事件</li></ol>
+      </section>
+
+      <section class="next-stage"><span class="section-label">NEXT STAGE</span><p>急停与 Goto 尚未接入。当前网页只监控并编辑安全围栏。</p></section>
+    </aside>
+  </main>
   <script src="/static/app.js"></script>
 </body>
 </html>
