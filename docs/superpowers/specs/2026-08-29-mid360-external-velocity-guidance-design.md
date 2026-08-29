@@ -54,9 +54,9 @@ EXTERNAL_TURN
 EXTERNAL_APPROACH
   ↓ target QR detected or distance ≤ 0.35 m
 QR_CREEP
-  ↓ distance ≤ 0.12 m
+  ↓ fresh target QR + QR pose error ≤ 0.12 m + QR/LiDAR discrepancy ≤ 0.30 m
 FINAL_ALIGN
-  ↓ yaw error ≤ 8° and both speeds zero for 0.5 s
+  ↓ chassis command and odometry speeds zero for 0.5 s
 ARRIVED
 
 Any active state ── failure/manual stop/ALARM ──→ STOPPING
@@ -86,9 +86,10 @@ STOPPING ── zero confirmed + /disable confirmed ──→ STOPPED_DISABLED
 - 最大线速度 `0.05 m/s`；
 - 最大角速度 `0.06 rad/s`；
 - 速度随目标距离按比例下降，不以固定 0.05 m/s冲到终点；
-- fresh `/agv/result` 用于确认二维码 ID 和位置一致性；
+- fresh `/agv/result` 用于确认二维码 ID 和机器人二维码定位位置；
 - 运动位置主反馈仍为固定 Mid-360；
-- 距目标中心不超过 0.12 m 且目标二维码已经 fresh 识别后进入 `FINAL_ALIGN`；
+- 目标二维码 fresh、二维码计算的机器人位置距目标不超过0.12 m，且该位置与Mid-360
+  跟踪位置相差不超过0.30 m时，立即输出零速度并进入 `FINAL_ALIGN`；
 - 距离已满足但目标二维码仍未识别时保持零速度，不能宣告到达。
 
 ### 4.4 FINAL_ALIGN（二维码到达确认）
@@ -101,9 +102,11 @@ STOPPING ── zero confirmed + /disable confirmed ──→ STOPPED_DISABLED
 - `linear.x = 0`；
 - `angular.z = 0`，不得为了匹配二维码地图 `yaw` 继续旋转；
 - 目标二维码必须已经 fresh 识别；
-- Mid-360位置距离目标中心不超过0.12 m；
+- 二维码计算的机器人位置距离目标中心不超过0.12 m；
+- Mid-360位置只作同一目标一致性检查，与二维码位置差不得超过0.30 m；
 - 机器人内部连续 `theta` 仅作为当前真实姿态保留给下一条指令，不参与本次到达判定；
-- 满足二维码、位置和双速度静止条件0.5秒后进入 `ARRIVED`。
+- 底盘实际速度和底盘指令速度均不超过0.01 m/s并保持0.5秒后进入 `ARRIVED`；
+- 静止判定不使用Mid-360瞬时速度，避免固定机器人因点云中心抖动无法到达。
 
 ### 4.5 ARRIVED
 
@@ -205,7 +208,8 @@ predicted_xy = current_xy + velocity_xy * 0.5
 
 ## 9. 二维码处理
 
-- 目标二维码 fresh 检测会进入 `QR_CREEP`；
+- 目标二维码 fresh 但二维码位置尚未进入0.12 m时仍处于 `QR_CREEP`；
+- 目标二维码 fresh 且二维码位置进入0.12 m后立即停止外部引导并进入二维码确认；
 - 识别到其他已知二维码只用于校验/修正，不改变活动目标；
 - QR位置与Mid-360位置差超过 0.30 m时停止，记录 `QR_LIDAR_CONFLICT`；
 - `/location.score` 只作诊断，不替代 `/agv/result` fresh证据；
@@ -270,8 +274,8 @@ predicted_xy = current_xy + velocity_xy * 0.5
 - 桥端再次限幅且具备0.25秒命令有效期；
 - 心跳/跟踪/围栏/VCU故障均能零速度并底盘失能；
 - 机器人可从QR13附近受控到达QR21；
-- 目标二维码重新识别后继续低速靠近；
-- fresh识别目标二维码、最终位置≤0.12 m、双速度静止0.5秒；
+- 目标二维码重新识别但二维码位置误差仍大于0.12 m时继续低速靠近；
+- fresh识别目标二维码、二维码位置≤0.12 m、QR/LiDAR差异≤0.30 m、底盘双速度静止0.5秒；
 - 到达时不强制改变车身朝向，当前真实yaw由下一条运动指令继续使用；
 - 正常到达保持使能，异常停止保持失能；
 - 现有180项测试不退化，并新增控制律、协议、状态机、API、网页和现场证据测试；
