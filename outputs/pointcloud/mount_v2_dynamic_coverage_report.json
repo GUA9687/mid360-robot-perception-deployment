@@ -2,7 +2,7 @@
   "schema_version": 1,
   "created_at_local": "2026-08-29T17:24:00+08:00",
   "mount_id": "mount_v2",
-  "status": "PARTIAL_PENDING_QR11_RELOCALIZATION",
+  "status": "COMPLETE_WITH_LEG4_TRACKER_IDENTITY_LIMITATION",
   "route": {
     "planned": [
       "QR13->QR17",
@@ -13,10 +13,11 @@
     "completed": [
       "QR13->QR17",
       "QR17->QR21",
-      "QR21->QR11"
+      "QR21->QR11",
+      "QR11->QR18"
     ],
-    "pending": "QR11->QR18",
-    "pending_reason": "Robot is stationary and accurately positioned at QR11, but /location score remains 0.7150, below the existing 0.8 motion preflight threshold. The threshold was not bypassed."
+    "pending": null,
+    "pending_reason": null
   },
   "static_preflight": {
     "path": "outputs/pointcloud/mount_v2_dynamic_start_qr13_30frames.npz",
@@ -51,7 +52,8 @@
       "planar_center_span_m": 2.8135612939142636,
       "max_planar_jump_m": 0.10398790955282854,
       "compensated_center_error_p95_m": 0.09742565581761725,
-      "covered_route": "QR13->QR17->QR21"
+      "covered_route": "QR13->QR17->QR21",
+      "accepted_for_continuous_tracking_verdict": true
     },
     {
       "path": "outputs/pointcloud/mount_v2_dynamic_boundary_remaining_600frames.rrd",
@@ -71,10 +73,34 @@
       "planar_center_span_m": 2.763180239053357,
       "max_planar_jump_m": 0.0973035833786814,
       "compensated_center_error_p95_m": 0.05094423880316213,
-      "covered_route": "QR21->QR11"
+      "covered_route": "QR21->QR11",
+      "accepted_for_continuous_tracking_verdict": true
+    },
+    {
+      "path": "outputs/pointcloud/mount_v2_dynamic_leg4_qr11_to_qr18_350frames.rrd",
+      "size_bytes": 166961629,
+      "sha256": "06039E2E0019C5F7CE423C272A375C3C2E241C2EF3031F74A9166691C34F5F48",
+      "rrd_verify": "PASS",
+      "processed_frames": 350,
+      "observed_rate_hz": 10.000361417074858,
+      "tracking_frames": 349,
+      "tracking_coverage": 0.9971428571428571,
+      "state_counts": {
+        "UNINITIALIZED": 1,
+        "TRACKING": 349,
+        "COASTING": 0,
+        "LOST": 0
+      },
+      "planar_center_span_m": 0.014556325523188042,
+      "max_planar_jump_m": 0.012790590206696961,
+      "compensated_center_error_p95_m": 0.0365192673783653,
+      "covered_route": "QR11->QR18",
+      "accepted_for_continuous_tracking_verdict": false,
+      "rejection_reason": "The selected candidate remained at the QR11 start location while the robot moved roughly 2.24 m. This is a stationary foreground identity lock, not the robot trajectory."
     }
   ],
   "combined_live_tracking": {
+    "scope": "Accepted RRD runs 1 and 2 only; the Leg 4 RRD is excluded because of verified identity lock.",
     "processed_frames": 1500,
     "tracking_frames": 1498,
     "initialization_frames": 2,
@@ -115,25 +141,60 @@
       "total_points": 4599936,
       "raw_valid_points": 3481655,
       "rate_hz": 10.001097500346095
+    },
+    {
+      "leg": "QR11->QR18",
+      "path": "outputs/pointcloud/mount_v2_dynamic_leg4_qr11_to_qr18_220frames.npz",
+      "size_bytes": 53859012,
+      "sha256": "739578E0F59EF7FC1C26333488AC15E3514C592C3D69BE869305D56777C8DCE1",
+      "frame_count": 220,
+      "total_points": 4399968,
+      "raw_valid_points": 3321864,
+      "rate_hz": 10.004249841880892
     }
   ],
   "offline_raw_replay_warning": {
     "accepted_for_dynamic_verdict": false,
     "symptom": "Using rough static coverage seeds on individual raw leg sequences reported near-100% TRACKING but only centimeter-scale planar span.",
     "cause_evidence": "At least one rough start seed differs from the current new-background filtered center, and QR17 cannot initialize from its rough static seed. The tracker can associate a stationary foreground impostor after the robot departs.",
-    "current_authoritative_evidence": "The bounded live RRD runs, which maintained continuous association from a verified live seed and show 2.76-2.81 m trajectory spans.",
+    "current_authoritative_evidence": "The first two bounded live RRD runs, which maintained continuous association from a verified live seed and show 2.76-2.81 m trajectory spans. The third RRD is explicitly excluded.",
     "next_improvement": "Persist per-frame live track centers or derive each leg seed from the preceding continuously tracked endpoint before accepting per-leg offline metrics."
   },
-  "current_robot_gate": {
+  "leg4_identity_association": {
+    "physical_route_completed": true,
+    "start": "QR11",
+    "end": "QR18",
+    "map_distance_m": 2.23606797749979,
+    "raw_sensor_data_recorded": true,
+    "rrd_raw_sensor_data_recorded": true,
+    "tracker_trajectory_valid": false,
+    "observed_false_track_center_xy_m": [-0.9028143364061022, 1.3325982617581538],
+    "false_track_planar_span_m": 0.014556325523188042,
+    "failure_mode": "After the robot departed QR11, newly exposed static foreground continued to pass the robot geometry filter and remained nearer to the predicted track than the moving robot."
+  },
+  "final_robot_state": {
     "location_xytheta": [
-      0.0004609096112769746,
-      -1.992534514433577,
-      -0.044919904267746724
+      -1.9932710270500928,
+      -0.9734244548968054,
+      0.04306029131382048
     ],
-    "location_score": 0.7150249336616329,
+    "location_score": 0.9930044476145619,
     "cmd_vel_zero": true,
     "safety_inputs_clear": true,
-    "motion_authorized": false,
-    "required_action": "Manually re-center/re-align the robot over QR11 until score is at least 0.8, then resume Leg 4."
+    "position": "QR18"
+  },
+  "verdict": {
+    "all_planned_physical_routes_completed": true,
+    "static_seven_qr_sensor_coverage": "PASS",
+    "continuous_sensor_recording_all_routes": "PASS",
+    "continuous_tracking_accepted_routes": "PASS",
+    "accepted_live_tracking_frames": 1498,
+    "accepted_live_tracking_total_frames": 1500,
+    "accepted_live_tracking_coverage": 0.9986666666666667,
+    "accepted_live_tracking_coasting_frames": 0,
+    "accepted_live_tracking_lost_frames": 0,
+    "leg4_tracking_association": "FAIL_STATIC_IDENTITY_LOCK",
+    "overall": "SENSOR_COVERAGE_PASS_TRACKER_IDENTITY_IMPROVEMENT_REQUIRED",
+    "route_plot": "outputs/pointcloud/mount_v2_dynamic_coverage_routes.png"
   }
 }

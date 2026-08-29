@@ -6,7 +6,7 @@
 
 ## Next Step
 
-检查机器人/雷达当前状态，使用 mount_v2 新背景和地面外参重新确认跟踪种子；然后录制围栏边界/对角线连续运动序列。
+改进跟踪身份关联：将机器人 `/location` 或上一段实时轨迹终点作为每帧/每段先验，防止机器人离开后锁定起点新暴露的静态前景。
 
 ## Current Phase
 
@@ -29,11 +29,11 @@ Phase 9：mount_v2 连续运动覆盖验收。
 - [x] 复核机器人定位、Task/Standby、安全输入、零速和雷达实时点云。
 - [x] 使用 `mount_v2_empty_background_10cm_p50.npz` 和 `mount_v2_ground_frame_transform.json` 采集 30 帧静止序列，确认当前跟踪种子 `[1.02894,1.61143] m`。
 - [x] 启动 900 帧有限 Rerun 总记录，并按路段启动有限原始 NPZ 采集。
-- [ ] 让机器人沿二维码边界和对角线路线连续运动；Leg 1～3 已完成，Leg 4 QR11→QR18 因终点 score 0.715 < 0.8 暂停，等待人工重新对准 QR11。
-- [ ] 离线统计 TRACKING/COASTING/LOST、连续覆盖率、最弱区域点数和轨迹跨度。
-- [ ] 生成 mount_v2 动态覆盖报告并完成提交后验证。
+- [x] 机器人完成 QR13→QR17→QR21→QR11→QR18 的四段边界/对角线路线，每段均保留原始数据和 Stop/位姿监控。
+- [x] 统计有效连续跟踪 RRD 的 TRACKING/COASTING/LOST、跨度和补偿误差；单独记录 Leg 4 的起点静态身份锁定，不将其假高 TRACKING 并入结论。
+- [x] 生成 mount_v2 动态覆盖报告和路线图，明确“传感器覆盖通过、Leg 4 跟踪身份关联需改进”。
 
-**Status:** in_progress
+**Status:** complete
 
 ### Phase 7：训练场坐标和虚拟围栏
 
