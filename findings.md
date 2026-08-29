@@ -13,6 +13,17 @@
 - Stone Soup 1.9.1 在当前 Python 3.13 venv 的 `pip install --dry-run` 能解析出 Windows cp313 依赖，可作为成熟 Kalman、Mahalanobis 门控和关联框架。
 - Open3D 最新官方文档已列 Python 3.13，但当前项目 venv 的 PyPI 实测对 `open3d` 和 `open3d-cpu` 均返回 `No matching distribution found`。DBSCAN A/B 必须做成可插拔、非阻塞路径，并在可安装官方 wheel 的独立兼容环境中执行；不能为了 A/B 破坏现有 Rerun 环境。
 
+## 2026-08-29 跟踪 v2 与虚拟围栏验收结论
+
+- 主跟踪器升级为 Stone Soup 1.9.1 Kalman + Mahalanobis，旧 α-β 继续作为显式 baseline；Open3D DBSCAN 是可插拔 A/B provider，缺依赖时明确返回 `DEPENDENCY_UNAVAILABLE`。
+- 四段历史 per-leg NPZ 没有同步 `/location`，即使表面约 99.5% TRACKING，轨迹跨度仍仅 1.3～2.6 cm。新回归器全部判为 `STATIC_IDENTITY_LOCK`，不再接受假高指标。
+- 新增严格 SSH `/location --csv` prior 流：只使用专用 key、严格 known_hosts、禁用密码/交互；以本机接收单调时间打戳，并为每个雷达帧选择不晚于该帧的最近 prior。score < 0.80 或年龄 > 0.5 s 自动忽略。
+- QR18→QR21 同步现场记录为 500 帧、约 10.00045 Hz、499 TRACKING、0 COASTING/LOST、跨度 2.76135 m、最大跳变 9.71 cm；prior 使用 330 帧，验收通过。
+- 默认围栏使用 training_map 顶点 `(-2.65,-2.65) (0.65,-2.65) (0.65,1.65) (-2.65,1.65)`，机器人包络 0.35 m、标定余量 0.15 m、预警 0.20 m、报警迟滞 0.30 s、恢复迟滞 1.00 s。
+- 报警现场验证不让机器人驶出物理围栏：机器人静止 QR21，临时 validation-only 多边形将其排除，产生唯一 `alarm-000001` triggered 事件；随后恢复生产配置，QR21 状态 `NEAR_BOUNDARY`、余量约 7.11 cm、alarm=false。
+- 最终机器人位于 QR21，`/location=(-0.011206,0.993799,0.04527)`、score 0.999223、cmd_vel 全零、急停/碰撞条全 false、move_state=finish；无 Viewer、SSH prior 或运动 helper 遗留进程。
+- 报警核心现有确认/消音 API 和 JSON 状态合同，但本轮未实现完整操作网页；下一步应基于该合同实现俯视地图、围栏编辑和报警操作，再独立接入急停/goto。
+
 ## 当前迁移事实
 
 - 正式项目根：`C:\CODE\mid360雷达`。

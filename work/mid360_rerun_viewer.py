@@ -150,6 +150,8 @@ def parse_args(argv=None):
         parser.error("--geofence-config conflicts with --disable-geofence")
     if args.geofence_config is not None and args.tracker != "stonesoup-v2":
         parser.error("geofence requires --tracker stonesoup-v2")
+    if args.geofence_config is not None and args.disable_robot_tracking:
+        parser.error("geofence cannot run with --disable-robot-tracking")
     if args.geofence_config is not None and not args.geofence_config.is_file():
         parser.error("--geofence-config must name an existing file")
     if args.geofence_config is not None and not args.map_transform.is_file():
@@ -165,6 +167,8 @@ def parse_args(argv=None):
         parser.error("robot prior SSH host, key, and known_hosts are required together")
     if args.robot_prior_ssh_host is not None and args.tracker != "stonesoup-v2":
         parser.error("robot prior requires --tracker stonesoup-v2")
+    if args.robot_prior_ssh_host is not None and args.disable_robot_tracking:
+        parser.error("robot prior cannot run with --disable-robot-tracking")
     if args.robot_prior_ssh_key is not None and not args.robot_prior_ssh_key.is_file():
         parser.error("--robot-prior-ssh-key must name an existing file")
     if (
@@ -229,6 +233,19 @@ def tracking_summary(args, metrics, initial_xy):
         "robot_tracker_backend": getattr(args, "tracker", "alpha-beta-v1"),
         "robot_initial_xy_m": np.asarray(initial_xy, dtype=np.float64).tolist(),
         "robot_tracking": metrics.summary(),
+    }
+
+
+def geofence_summary(monitor, alarm_manager):
+    if monitor is None or alarm_manager is None:
+        return {"geofence_enabled": False, "geofence": None}
+    return {
+        "geofence_enabled": True,
+        "geofence": (
+            None
+            if alarm_manager.current is None
+            else alarm_manager.current.as_dict()
+        ),
     }
 
 
@@ -768,6 +785,7 @@ def run(args):
             **playback_bound_summary(args),
             **visualization_summary(args, grpc_uri),
             **tracking_summary(args, robot_metrics, initial_xy),
+            **geofence_summary(geofence_monitor, alarm_manager),
             "robot_prior_samples_used": prior_samples_used,
             "robot_prior_samples_received": (
                 0 if prior_source is None else prior_source.accepted_samples

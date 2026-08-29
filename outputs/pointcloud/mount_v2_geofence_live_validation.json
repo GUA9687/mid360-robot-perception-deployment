@@ -1,0 +1,65 @@
+{
+  "schema": "mid360-geofence-live-validation-v1",
+  "created_at_local": "2026-08-29T20:05:00+08:00",
+  "mount_id": "mount_v2",
+  "status": "PASS_ALARM_AND_PRODUCTION_RESTORE",
+  "production_config": {
+    "path": "work/config/mount_v2_geofence.json",
+    "version": "mount-v2-default-v1",
+    "robot_radius_m": 0.35,
+    "calibration_margin_m": 0.15,
+    "warning_distance_m": 0.20,
+    "alarm_delay_s": 0.30,
+    "recovery_delay_s": 1.00
+  },
+  "alarm_validation": {
+    "method": "Robot remained stationary at QR21. A validation-only polygon whose effective region excluded QR21 was loaded; the robot was not driven outside the physical fence.",
+    "temporary_polygon_training_xy": [[-2.65, -2.65], [-0.65, -2.65], [-0.65, -0.65], [-2.65, -0.65]],
+    "processed_frames": 80,
+    "tracking_frames": 79,
+    "tracking_coverage": 0.9875,
+    "event_count": 1,
+    "event": {
+      "event": "triggered",
+      "alarm_id": "alarm-000001",
+      "acknowledged": false,
+      "muted": false,
+      "timestamp": 90583.2574534
+    },
+    "event_log": {
+      "path": "outputs/pointcloud/mount_v2_alarm_validation_events.jsonl",
+      "size_bytes": 118,
+      "sha256": "7DEBEC2F46F37E8FEA82814E6BE62F31BB1F798AAB6614F3A28F6EB74CD1BAA2"
+    },
+    "rrd": {
+      "path": "outputs/pointcloud/mount_v2_geofence_alarm_validation_80frames.rrd",
+      "size_bytes": 36844758,
+      "sha256": "C273322F0B6892E042A753A88F7A0E73709198545C09F0A9A9151854F4C19667",
+      "verify": "PASS"
+    }
+  },
+  "production_restore": {
+    "processed_frames": 40,
+    "tracking_frames": 39,
+    "final_safety_state": "NEAR_BOUNDARY",
+    "alarm_active": false,
+    "training_xy": [-0.05239891451803813, 1.0788680127729895],
+    "signed_clearance_m": 0.07113198722701042,
+    "nearest_boundary_xy": [-0.05239891451803791, 1.15],
+    "event_log_healthy": true,
+    "rrd": {
+      "path": "outputs/pointcloud/mount_v2_geofence_production_restore_40frames.rrd",
+      "size_bytes": 17939174,
+      "sha256": "ECAF024CB95163AE8C5E841B678F9F1641113C389F4CF09ED28B0071A82BAE15",
+      "verify": "PASS"
+    }
+  },
+  "acceptance": {
+    "alarm_triggered_after_hysteresis": true,
+    "single_trigger_event": true,
+    "robot_remained_inside_physical_fence": true,
+    "production_config_restored": true,
+    "production_alarm_inactive": true,
+    "overall": true
+  }
+}

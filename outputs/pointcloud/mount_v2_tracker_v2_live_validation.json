@@ -1,0 +1,54 @@
+{
+  "schema": "mid360-tracker-v2-live-validation-v1",
+  "created_at_local": "2026-08-29T20:00:00+08:00",
+  "mount_id": "mount_v2",
+  "status": "PASS_SYNCHRONIZED_PRIOR_LIVE",
+  "historical_regression": {
+    "path": "outputs/pointcloud/mount_v2_tracker_v2_regression.json",
+    "status": "NEEDS_SYNCHRONIZED_PRIOR_CAPTURE",
+    "interpretation": "All four lidar-only per-leg archives were correctly rejected because they lock to centimeter-scale stationary start foreground and contain no synchronized robot location prior. They are retained as negative regression evidence, not presented as tracker-v2 success."
+  },
+  "live_route": {
+    "route": "QR18->QR21",
+    "processed_frames": 500,
+    "observed_rate_hz": 10.000450421089877,
+    "tracking_frames": 499,
+    "tracking_coverage": 0.998,
+    "state_counts": {
+      "UNINITIALIZED": 1,
+      "TRACKING": 499,
+      "COASTING": 0,
+      "LOST": 0,
+      "IDENTITY_UNCERTAIN": 0
+    },
+    "planar_center_span_m": 2.76134968874518,
+    "max_planar_jump_m": 0.09708847247395297,
+    "robot_prior_samples_used": 330,
+    "robot_prior_samples_received": 4394,
+    "robot_prior_error": "",
+    "rrd": {
+      "path": "outputs/pointcloud/mount_v2_tracker_v2_qr18_to_qr21_500frames.rrd",
+      "size_bytes": 235000040,
+      "sha256": "BFDFF8F03D491F9C3771DEA1548AEDA28B95EB3AC25A581D49B7CB7DF64CC098",
+      "verify": "PASS"
+    }
+  },
+  "acceptance": {
+    "tracking_coverage_at_least_0_99": true,
+    "planar_span_at_least_1_50_m": true,
+    "max_planar_jump_at_most_0_15_m": true,
+    "synchronized_prior_used": true,
+    "no_coasting_or_lost": true,
+    "overall": true
+  },
+  "final_robot_state": {
+    "position": "QR21",
+    "location_xytheta": [-0.011206000713223464, 0.993799054862526, 0.04527144964702551],
+    "location_score": 0.9992234151045708,
+    "cmd_vel_zero": true,
+    "safety_inputs_clear": true,
+    "move_state": "finish",
+    "state_machine_mode": 1,
+    "charge_wheel_state": 1
+  }
+}

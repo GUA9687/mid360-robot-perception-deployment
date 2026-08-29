@@ -116,6 +116,34 @@ class Mid360RerunViewerCliTests(unittest.TestCase):
             module.parse_args(
                 ["--mode", "native", "--geofence-config", str(config)]
             )
+        with self.assertRaises(SystemExit):
+            module.parse_args(
+                [
+                    "--mode",
+                    "native",
+                    "--tracker",
+                    "stonesoup-v2",
+                    "--disable-robot-tracking",
+                    "--geofence-config",
+                    str(config),
+                ]
+            )
+
+    def test_geofence_summary_exposes_final_web_snapshot(self):
+        """Catches a successful alarm run returning no machine-readable final safety state."""
+        module = self.load_module()
+        self.assertEqual(
+            module.geofence_summary(None, None),
+            {"geofence_enabled": False, "geofence": None},
+        )
+        alarm = SimpleNamespace(
+            current=SimpleNamespace(as_dict=lambda: {"safety_state": "NEAR_BOUNDARY"})
+        )
+
+        actual = module.geofence_summary(object(), alarm)
+
+        self.assertTrue(actual["geofence_enabled"])
+        self.assertEqual(actual["geofence"]["safety_state"], "NEAR_BOUNDARY")
 
     def test_bounded_frames_does_not_pull_one_item_beyond_max_frames(self):
         """Catches a live limit reading and decoding one unnecessary next TCPROS message."""

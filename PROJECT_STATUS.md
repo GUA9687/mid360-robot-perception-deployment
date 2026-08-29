@@ -1,6 +1,6 @@
 # Mid-360 项目状态
 
-更新时间：2026-08-28
+更新时间：2026-08-29
 
 ## 已完成
 
@@ -23,6 +23,8 @@
 - 只读核验机器人二维码地图：活动 `agv_code_reader_node` 加载 7 个世界坐标，原点为 `00000013=(0,0)`；配置、ROS 参数、源码和启动日志一致。
 - 配置工具从 `172.20.0.47` 导出的地图/二维码与 SSH 直接读取文件哈希及内容完全一致：5 站点、8 路径、7 二维码。
 - 安装受来源 IP 和 restrict 限制的专用 root SSH key，免密码 BatchMode 验证通过；密码和私钥内容未进入项目或 Git。
+- 接入 Stone Soup 1.9.1 Kalman/Mahalanobis 跟踪、身份冲突状态和严格 SSH `/location` 弱先验；QR18→QR21 同步现场验收为 499/500 TRACKING。
+- 实现 Shapely 虚拟围栏、机器人包络、标定余量、预警/报警/恢复迟滞、JSONL 事件和 Rerun safety 图层。
 
 ## 当前基线
 
@@ -35,15 +37,16 @@
 | 密集窗口 | 500 ms，约 9 万到 11 万点 |
 | 世界坐标 | 右手系、Z 轴向上、单位米 |
 | Rerun | CLI/SDK 0.36.3，绑定 `127.0.0.1` |
-| 当前模式 | 只读感知，不控制机器人 |
-| Git 基线 | `537e558 chore: establish canonical Mid-360 project baseline` |
+| 当前模式 | 外部监控与报警；报警不会自动控制机器人 |
+| 当前开发分支 | `codex/tracker-geofence-alarm`，待合并到 `main` |
 | 正式项目根 | `C:\CODE\mid360雷达` |
-| 跟踪状态码 | `0 UNINITIALIZED / 1 TRACKING / 2 COASTING / 3 LOST` |
-| 静止跟踪验收 | overall acceptance = true，两段覆盖率均 99% |
+| 跟踪状态码 | `0 UNINITIALIZED / 1 TRACKING / 2 COASTING / 3 LOST / 4 IDENTITY_UNCERTAIN` |
+| 跟踪 v2 验收 | QR18→QR21 为 499/500 TRACKING，跨度 2.761 m，最大跳变 9.71 cm |
+| 围栏报警验收 | 临时测试围栏触发一次报警；生产围栏恢复后 NEAR_BOUNDARY、alarm=false |
 
 ## 当前唯一下一步
 
-`mount_v2` 已完成 7 点静止覆盖、300 帧空场、新地面/地图外参和 QR13→QR17→QR21→QR11→QR18 四段动态路线。两份有效连续 RRD 合计 1,500 帧、1,498 TRACKING、0 COASTING/LOST，覆盖率 99.867%；传感器静态/动态记录覆盖判定通过。Leg 4 原始/RRD 数据完整，但跟踪器锁定 QR11 起点新暴露的静态前景，其假高 TRACKING 已排除。下一步是引入机器人位置/连续轨迹先验改进身份关联，再进入虚拟围栏实时判定。
+跟踪 v2 和虚拟围栏报警 MVP 已完成。下一步是实现操作网页：俯视 training_map、实时机器人/关键点、安全多边形框选编辑、报警确认/消音；网页稳定后，再分别接入急停和 goto 命令适配器及状态回读。
 
 完成标准：
 
@@ -53,13 +56,16 @@
 - 默认 0.5 s 窗口改善中位数约 1.35%，78.69% 窗口为正改善。
 - 同一数据在 1.0 s/1.5 s 窗口中位改善约 5.01%/10.59%，证明低速情况下窗口长度决定可见拖影幅度。
 - 本地功能分支已 fast-forward 合并到 `main`，合并后全套 84/84、定向 50/50 和正式运动 RRD 校验通过。
+- Stone Soup v2 同步现场路线 QR18→QR21 为 499/500 TRACKING、0 COASTING/LOST、跨度 2.761 m、最大跳变 9.71 cm，验收通过。
+- 虚拟围栏的 INSIDE/NEAR_BOUNDARY/OUTSIDE_PENDING/ALARM/TRACK_UNCERTAIN、0.30 s 报警迟滞和 1.00 s 恢复迟滞均已实现。
+- 真实报警用静止机器人加临时测试围栏触发，未让机器人驶出物理围栏；生产围栏恢复后为 NEAR_BOUNDARY、alarm=false。
 
 ## 已知限制和注意点
 
 - 当前前景仍含围栏、墙面和非重复扫描残留；显式位置门控用于防止跳到远处残留簇。
 - 机器人平移补偿已完成 300 帧连续运动验收；默认 0.5 s 低延迟层改善较小，1.0～1.5 s 对低速运动更明显。
 - 2026-08-28 的 50 帧实时 smoke 在旧种子附近没有找到机器人，状态保持 UNINITIALIZED；说明机器人当前不在该已确认位置或当前场景已变化，不能自动猜测新身份。
-- 世界 Z 已与地面对齐，但 X/Y 尚未与二维码地图航向对齐。
+- `mount_v2_ground → training_map` 已建立，但首版 XY RMSE 约 6.52 cm，紧边界判断必须保留至少 15 cm 标定余量。
 - 同型多机器人遮挡后的 ID 保持不属于当前阶段。
 - Rerun Web Viewer 受浏览器/Wasm 内存限制，不应无限保留历史。
 - 任何机器人停止、归位或速度控制都需要新的明确授权和独立接口验证。
@@ -82,3 +88,7 @@
 - `outputs/robot_export_172.20.0.47/export_summary.json`
 - `outputs/robot_export_172.20.0.47/comparison.json`
 - `outputs/Mid360_Rerun_使用说明.md`
+- `outputs/pointcloud/mount_v2_tracker_v2_regression.json`
+- `outputs/pointcloud/mount_v2_tracker_v2_live_validation.json`
+- `outputs/pointcloud/mount_v2_geofence_live_validation.json`
+- `work/config/mount_v2_geofence.json`

@@ -9,6 +9,12 @@
 - 已写入并自审 `docs/superpowers/specs/2026-08-29-mid360-tracker-geofence-alarm-design.md`；下一步等待用户审核书面规格，再编写 TDD 实施计划。
 - 用户批准设计并授权自动执行，也授权在离线验收通过后操控机器人完成现场验证。
 - 已编写 `docs/superpowers/plans/2026-08-29-mid360-tracker-geofence-alarm.md`，选择当前会话内联执行，不派发子代理；现场 ALARM 使用临时测试围栏，不让机器人实际驶出物理围栏。
+- 在 `codex/tracker-geofence-alarm` 隔离 worktree 按 TDD 完成候选 provider、Stone Soup 跟踪、身份冲突、历史回归、Shapely 围栏、报警事件、Rerun 图层和 SSH 同步 prior。
+- 单元/集成测试从 87 增长到 116，代码阶段最后一次全套为 116/116；10 帧 geofence RRD smoke 完整通过。
+- 四段历史回放明确复现每段起点静态锁定，生成 `mount_v2_tracker_v2_regression.json`，状态为 `NEEDS_SYNCHRONIZED_PRIOR_CAPTURE`，避免误报通过。
+- 用户授权现场运动后，先复核严格主机指纹、Task/Standby、fresh `/location`、零速、安全输入和雷达约 10.036 Hz；随后 QR18→QR21 完成同步先验记录，499/500 TRACKING、跨度 2.761 m、最大跳变 9.71 cm。
+- 机器人静止 QR21 时用临时多边形触发唯一报警事件；恢复生产配置后最终为 NEAR_BOUNDARY、alarm=false。三份关键 RRD 均 `1 file verified without error`。
+- 远端 validation helper 位于 `/tmp/mid360_tracker_validation_20260829`，仅含与本地哈希一致的两个 Python 文件，当前无运行进程；可在后续清理时删除。
 
 ## 2026-08-27：正式项目移交
 
