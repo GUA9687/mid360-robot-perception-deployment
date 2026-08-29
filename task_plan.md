@@ -6,13 +6,29 @@
 
 ## Next Step
 
-固定背景真实场景底图、雷达位置和机器人 UI 标签已完成；保持新版 live 服务供研发使用，后续按现场需要继续调整底图或围栏。
+按已批准的 `docs/superpowers/plans/2026-08-29-mid360-robot-control-guidance.md` 创建隔离 worktree，先跑完整基线，再按 TDD 实现二维码目标、底盘停止、外部位置引导、自动二维码接管和网页 Go to。
 
 ## Current Phase
 
-Phase 12：固定背景真实场景底图、雷达和机器人标记设计。
+Phase 13：底盘停止与二维码归位引导。
 
 ## Phases
+
+### Phase 13：底盘停止与二维码归位引导
+
+- [x] 只读核对机器人当前底盘、运动、二维码、EKF、机载雷达和导航链。
+- [x] 确认正常停止使用现有底盘 `/disable`，保留 `auto_enable=true`。
+- [x] 确认第一版只恢复已经通过二维码初始化后的驶出/漂移，不支持二维码外冷启动。
+- [x] 确认使用 Mid-360 `x/y` 临时修正 `/livox_location`，fresh `/agv/result` 一致后自动交接。
+- [x] 确认地图二维码、右侧下拉双向联动，只有 Go to 才发送命令。
+- [x] 写入并提交正式设计规格 `b30b055`，用户书面批准自动继续。
+- [x] 编写并自审 TDD 实施计划，选择当前会话 Inline Execution，不派发子代理。
+- [ ] 在隔离 worktree 完成基线、TDD 实现和逐任务提交。
+- [ ] 完成完整测试、真实浏览器和机器人静止门验证。
+- [ ] 在低速短路线验证外部引导、二维码接管、到达和统一停止链。
+- [ ] 保存证据、更新文档、本地合并并恢复正式 live 服务。
+
+**Status:** in_progress
 
 ### Phase 12：固定背景真实场景底图和地图标记
 
@@ -166,6 +182,11 @@ Phase 12：固定背景真实场景底图、雷达和机器人标记设计。
 | 保留 `work/` 与 `outputs/` 现有布局 | 减少迁移时无关重构和路径破坏 |
 | 历史事实保存在 `docs/history/`，活跃文档使用新根或相对路径 | 同时满足可追溯性与未来命令可执行性 |
 | `training_map` 直接复用机器人二维码世界坐标 | 活动节点从 CSV 读取世界位姿并发布 `/agv/result`，避免新建第五套坐标系 |
+| 正常停止使用 `MoveCtrl stop + /disable` | `/disable` 直接将 diff2 左右轮目标速度归零并写 CANopen 失能；网页和导航取消不承担最终停车 |
+| 保留 `auto_enable=true` | 正常 `/disable` 不重启底盘节点，也不会重触发启动期自动使能；异常重启作为研发边界 |
+| 外部引导只覆盖已完成二维码初始化的机器人 | 当前 EKF `init_without_qr=false` 且 `/livox_location` 不允许冷启动，第一版使用内部连续航向和外部 `x/y` |
+| 二维码接管看 fresh `/agv/result` 而非 score | 外部位置修正也会提高 EKF score，不能把 score 上升等同于二维码重新识别 |
+| 全部二维码统一调用 `/slam/move_base/move_control` | `/pose_nav` 会拒绝 QR13 的 `(0,0,0)`，不能伪造角度绕过 |
 
 ## Errors Encountered
 
@@ -192,3 +213,7 @@ Phase 12：固定背景真实场景底图、雷达和机器人标记设计。
 | 首次真实 Uvicorn 只有 HTTP、WebSocket 升级返回 404 | 1 | 系统化定位为缺 `websockets` runtime；新增启动前依赖门、锁定 `websockets==17.1` 并用真实浏览器复验 |
 | 实时画布仍显示“等待监控快照” | 2 | 第一次补 `[hidden]` 后发现浏览器缓存旧 CSS；新增 no-store 响应头测试/中间件并重启复验 |
 | demo 重启后重复使用 `alarm-000001` | 1 | RED 测试后从 JSONL 恢复最大 alarm 序号，demo/live 均继续编号 |
+| 严格 known_hosts 中没有 `172.20.0.47` 别名 | 1 | 未放宽校验；用 `HostKeyAlias=192.168.2.123` 强制当前地址匹配此前固定的同机 ED25519 指纹 |
+| 初次远端 `ros2 topic echo` 无法解析自定义消息 | 1 | 只读命令未执行控制；补充 source `core_ros2/install` 和 `slam_ros2/install` 后成功读取 `/location` 与服务类型 |
+| 最初找到的四转向 `chassis_node.py` 与在线参数不一致 | 1 | 不沿用备用源码结论；用 PID 940 `/proc` 和实际 `/opt/t4b_ros2/nodes/diff_chassis_node.py` 重新核对在线 diff2 `/disable` 语义 |
+| Phase 13 三文件组合补丁顶部上下文匹配失败 | 1 | 补丁整体未写入；改为逐文件小补丁并核对各文件头部，不重复组合补丁 |

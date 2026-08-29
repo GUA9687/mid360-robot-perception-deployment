@@ -1,5 +1,20 @@
 # Mid-360 技术记忆
 
+## 2026-08-29 底盘停止与二维码归位引导设计输入
+
+- 当前在线机器人是 `diff2` 两轮差速底盘，PID 940 运行 `/opt/t4b_ros2/nodes/diff_chassis_node.py`；全局 ROS 2 `/disable` 先把左右轮目标速度归零，再通过 CANopen `0x6040=0x06` 失能。
+- `/stop_motor` 属于升降 Modbus 节点，不是行走轮停止；不得按名字误用。
+- 正常 `/disable` 不重启底盘、ROS 2 或机器人。启动期 `auto_enable=true` 的定时器成功后停止，不会因为后续正常失能再次触发；设计保留现状。
+- 当前全局定位是 `/agv/result` 地面二维码绝对校正，加 `/odom` 和 IMU 的 EKF 航位推算；`/livox_location` 已预留但没有发布者。
+- 当前 `/location` 在没有新二维码时仍约 95 Hz 输出，现场样本约 `(-0.0046,0.5776,0.129)`、score 0.6117；score 来自 EKF 协方差，不代表 fresh QR。
+- `move_base` 的 location callback 只读取 `x/y/theta`，不读取 score；它只在 `/location` 停止超过 0.5 秒后零速、60 秒后失败，因此低 score 仍可能继续导航。
+- 机载 Vanjee 节点和 publisher endpoint 存在，但 6 秒内 `/livox/lidar` 无样本，`/livox/lidar/trans`、`/grid_map`、`/scan_obstacle` 同样无样本；生产 launch 未启动点云全局定位器，当前不能按有效激光 SLAM 返航设计。
+- EKF `init_without_qr=false`，`LaserCallback` 在 EKF 未初始化时直接忽略 `/livox_location`；第一版明确不支持二维码外重启冷启动。
+- 已初始化后，小位置漂移使用最多 5 Hz `/livox_location` 修正；大偏差在外部跟踪稳定且机器人静止时允许一次 `region_reloc`，使用 Mid-360 `x/y` 和内部连续 `theta`。
+- 二维码自动接管以 fresh、连续、已知且与 Mid-360 一致的 `/agv/result` 为证据；任意已知二维码均可接管，不要求等到目标二维码。
+- `/pose_nav` 将 `(0,0,0)` 判为空目标，QR13 正好是全零；全部 7 个二维码统一使用已经现场验证过的 `/slam/move_base/move_control`。
+- 网页目标只提交二维码 ID；地图点击与右侧下拉联动，选择不运动，Go to 才启动。手动停止和围栏 ALARM 都走导航终止后 `/disable`，报警恢复不会自动 enable。
+
 ## 2026-08-29 固定背景真实场景底图
 
 - 使用 mount-v2 10 cm/50% 稳定背景、地面变换和 training_map 变换构建固定二维场景；不在线学习背景。
