@@ -92,10 +92,7 @@ WebSocket 快照只增加：
 
 ```json
 {
-  "site_map_version": "...",
-  "tracking": {
-    "display_name": "机器人"
-  }
+  "site_map_version": "..."
 }
 ```
 
@@ -172,15 +169,7 @@ Y -1.078 m
 
 当前右侧面板标题“实时读数”改为“机器人”。
 
-机器人当前位置圆点旁增加固定文字标签“机器人”。
-
-WebSocket 快照的 tracking 中增加：
-
-```json
-{"display_name": "机器人"}
-```
-
-网页使用数据字段作为标签，Demo 和 Live 都返回同一名称。
+机器人当前位置圆点旁增加固定文字标签“机器人”。该名称是当前单机器人网页的固定 UI 文案，不修改 tracking JSON 合同，也不增加 `display_name` 字段。
 
 图例“机器人轨迹”继续保留，同时增加独立“机器人”标记说明。
 
@@ -215,7 +204,7 @@ Python TDD：
 - 二维量化和最高类别合并；
 - 确定性排序和版本；
 - 雷达位置等于地图变换平移；
-- Demo/Live schema 一致；
+- Demo/Live site-map schema 一致；
 - `/api/site-map` 返回且无机器人控制路由变化；
 - WebSocket 快照只携带版本，不重复携带 cells。
 
