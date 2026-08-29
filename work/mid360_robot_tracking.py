@@ -540,7 +540,9 @@ class RobotFrameOutput:
     compensated_points_xyz: np.ndarray
 
 
-def process_robot_frame(foreground_xyz, receive_time, tracker, point_window, config):
+def process_robot_frame(
+    foreground_xyz, receive_time, tracker, point_window, config, prior=None
+):
     """Generate candidates, advance tracking, and compensate valid robot points."""
     if not callable(getattr(tracker, "step", None)):
         raise ValueError("tracker must provide a callable step method")
@@ -549,7 +551,11 @@ def process_robot_frame(foreground_xyz, receive_time, tracker, point_window, con
     if not isinstance(config, RobotTrackingConfig):
         raise ValueError("config must be RobotTrackingConfig")
     candidates = tuple(generate_robot_candidates(foreground_xyz, config))
-    track = tracker.step(receive_time, candidates)
+    track = (
+        tracker.step(receive_time, candidates)
+        if prior is None
+        else tracker.step(receive_time, candidates, prior)
+    )
     if not isinstance(track, RobotTrackResult):
         raise ValueError("tracker step must return RobotTrackResult")
     if (

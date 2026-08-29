@@ -40,6 +40,7 @@ from mid360_identity_association import IdentityAwareRobotTracker
 from mid360_stonesoup_tracking import StoneSoupTrackingConfig
 from mid360_alarm import AlarmManager, JsonlEventWriter
 from mid360_geofence import GeofenceMonitor, SafetyState, load_geofence_config
+from mid360_robot_prior import SshRobotPriorSource
 from ros1_topic_probe import POINTCLOUD2_MD5, decode_pointcloud_points, recv_exact, ros_header
 
 
@@ -129,6 +130,9 @@ def parse_args(argv=None):
         default=POINTCLOUD_DIRECTORY / "mount_v2_alarm_events.jsonl",
     )
     parser.add_argument("--disable-geofence", action="store_true")
+    parser.add_argument("--robot-prior-ssh-host")
+    parser.add_argument("--robot-prior-ssh-key", type=Path)
+    parser.add_argument("--robot-prior-known-hosts", type=Path)
     args = parser.parse_args(argv)
     if args.mode == "rrd" and args.output_rrd is None:
         parser.error("--output-rrd is required in rrd mode")
@@ -150,6 +154,24 @@ def parse_args(argv=None):
         parser.error("--geofence-config must name an existing file")
     if args.geofence_config is not None and not args.map_transform.is_file():
         parser.error("--map-transform must name an existing file")
+    prior_values = (
+        args.robot_prior_ssh_host,
+        args.robot_prior_ssh_key,
+        args.robot_prior_known_hosts,
+    )
+    if any(value is not None for value in prior_values) and not all(
+        value is not None for value in prior_values
+    ):
+        parser.error("robot prior SSH host, key, and known_hosts are required together")
+    if args.robot_prior_ssh_host is not None and args.tracker != "stonesoup-v2":
+        parser.error("robot prior requires --tracker stonesoup-v2")
+    if args.robot_prior_ssh_key is not None and not args.robot_prior_ssh_key.is_file():
+        parser.error("--robot-prior-ssh-key must name an existing file")
+    if (
+        args.robot_prior_known_hosts is not None
+        and not args.robot_prior_known_hosts.is_file()
+    ):
+        parser.error("--robot-prior-known-hosts must name an existing file")
     return args
 
 
@@ -644,6 +666,20 @@ def run(args):
         geofence_monitor = GeofenceMonitor(load_geofence_config(args.geofence_config))
         alarm_manager = AlarmManager(JsonlEventWriter(args.alarm_events))
         map_rotation, map_translation = load_training_map_transform(args.map_transform)
+    prior_source = None
+    prior_samples_used = 0
+    if args.robot_prior_ssh_host is not None:
+        if map_rotation is None:
+            map_rotation, map_translation = load_training_map_transform(
+                args.map_transform
+            )
+        prior_source = SshRobotPriorSource(
+            args.robot_prior_ssh_host,
+            args.robot_prior_ssh_key,
+            args.robot_prior_known_hosts,
+            map_rotation,
+            map_translation,
+        ).start()
     process = None
     source = None
     try:
@@ -674,12 +710,20 @@ def run(args):
             )
             robot_output = None
             if tracking_config is not None:
+                prior = (
+                    None
+                    if prior_source is None
+                    else prior_source.latest_at(receive_time)
+                )
+                if prior is not None and prior.is_valid_for(receive_time):
+                    prior_samples_used += 1
                 robot_output = process_robot_frame(
                     foreground_xyz,
                     receive_time,
                     robot_tracker,
                     robot_window,
                     tracking_config,
+                    prior=prior,
                 )
                 robot_metrics.update(robot_output)
             if geofence_monitor is not None:
@@ -724,10 +768,17 @@ def run(args):
             **playback_bound_summary(args),
             **visualization_summary(args, grpc_uri),
             **tracking_summary(args, robot_metrics, initial_xy),
+            "robot_prior_samples_used": prior_samples_used,
+            "robot_prior_samples_received": (
+                0 if prior_source is None else prior_source.accepted_samples
+            ),
+            "robot_prior_error": None if prior_source is None else prior_source.last_error,
         }
         print(json.dumps(summary, ensure_ascii=False))
         return summary
     finally:
+        if prior_source is not None:
+            prior_source.close()
         cleanup_runtime(source, rr, process)
 
 

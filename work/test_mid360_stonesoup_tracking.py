@@ -23,15 +23,18 @@ except ModuleNotFoundError:
 
 try:
     from mid360_stonesoup_tracking import StoneSoupRobotTracker, StoneSoupTrackingConfig
+    from mid360_identity_association import RobotLocationPrior
 except (ImportError, ModuleNotFoundError):
     try:
         from work.mid360_stonesoup_tracking import (
             StoneSoupRobotTracker,
             StoneSoupTrackingConfig,
         )
+        from work.mid360_identity_association import RobotLocationPrior
     except (ImportError, ModuleNotFoundError):
         StoneSoupRobotTracker = None
         StoneSoupTrackingConfig = None
+        RobotLocationPrior = None
 
 
 def candidate(x, y=0.0):
@@ -136,6 +139,39 @@ class StoneSoupTrackerTests(unittest.TestCase):
 
         self.assertEqual(first.track.state, TrackState.UNINITIALIZED)
         self.assertEqual(second.track.state, TrackState.TRACKING)
+
+    def test_common_frame_pipeline_forwards_optional_robot_prior(self):
+        """Catches synchronized `/location` being dropped before identity association."""
+        class PriorRecordingTracker:
+            def __init__(self):
+                self.prior = None
+
+            def step(self, receive_time, candidates, prior=None):
+                self.prior = prior
+                base = StoneSoupRobotTracker((0.0, 0.0), self_outer.config(confirm_hits=1))
+                return base.step(receive_time, candidates)
+
+        self_outer = self
+        tracker = PriorRecordingTracker()
+        config = RobotTrackingConfig(
+            z_min_m=0.0,
+            z_max_m=2.0,
+            min_points=2,
+            min_horizontal_extent_m=0.0,
+            min_height_m=0.0,
+        )
+        prior = RobotLocationPrior((0.0, 0.0), 0.0, 0.99)
+
+        process_robot_frame(
+            candidate(0.0).points_xyz,
+            0.0,
+            tracker,
+            RobotPointWindow(0.5),
+            config,
+            prior=prior,
+        )
+
+        self.assertIs(tracker.prior, prior)
 
 
 if __name__ == "__main__":
