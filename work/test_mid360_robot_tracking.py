@@ -209,7 +209,7 @@ class RobotTrackerTests(unittest.TestCase):
         """Catches a single foreground flash immediately becoming TRACKING."""
         self.assertEqual(
             [state.value for state in TrackState],
-            [0, 1, 2, 3],
+            [0, 1, 2, 3, 4],
         )
         tracker = RobotTracker(np.array([0.0, 0.0]), self.config())
 

@@ -245,6 +245,7 @@ class TrackState(IntEnum):
     TRACKING = 1
     COASTING = 2
     LOST = 3
+    IDENTITY_UNCERTAIN = 4
 
 
 @dataclass(frozen=True)
@@ -260,6 +261,7 @@ class RobotTrackResult:
     association_distance_m: float | None
     hit_count: int
     missed_frames: int
+    identity_conflict_reason: str = ""
 
 
 def _validated_candidate(candidate):
