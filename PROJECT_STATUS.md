@@ -38,7 +38,7 @@
 | 世界坐标 | 右手系、Z 轴向上、单位米 |
 | Rerun | CLI/SDK 0.36.3，绑定 `127.0.0.1` |
 | 当前模式 | 外部监控与报警；报警不会自动控制机器人 |
-| 当前开发分支 | `codex/tracker-geofence-alarm`，待合并到 `main` |
+| 当前分支 | `main`，tracker/geofence/alarm 已本地合并 |
 | 正式项目根 | `C:\CODE\mid360雷达` |
 | 跟踪状态码 | `0 UNINITIALIZED / 1 TRACKING / 2 COASTING / 3 LOST / 4 IDENTITY_UNCERTAIN` |
 | 跟踪 v2 验收 | QR18→QR21 为 499/500 TRACKING，跨度 2.761 m，最大跳变 9.71 cm |
