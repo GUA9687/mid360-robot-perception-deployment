@@ -29,11 +29,13 @@ class SshRobotBridgeConfig:
     telemetry_timeout_s: float = 0.75
 
     def __post_init__(self):
-        for name in ("key_path", "known_hosts_path", "remote_script_path"):
+        for name in ("key_path", "known_hosts_path"):
             path=Path(getattr(self,name))
             if not path.is_file(): raise ValueError(f"{name} must name an existing file")
             object.__setattr__(self,name,path)
         if not self.host or not self.user or not self.host_key_alias: raise ValueError("SSH identity fields are required")
+        if not isinstance(self.remote_script_path,str) or not self.remote_script_path.startswith("/") or any(c in self.remote_script_path for c in "\r\n\0"):
+            raise ValueError("remote_script_path must be an absolute robot path")
 
 
 class SshRobotBridgeClient:
@@ -48,7 +50,7 @@ class SshRobotBridgeClient:
         remote=("source /opt/ros/humble/setup.bash; "
                 "source /opt/tetraelc/applet/TRobot_BASE/core_ros2/install/setup.bash; "
                 "source /opt/tetraelc/applet/TRobot_BASE/slam_ros2/install/setup.bash; "
-                f"python3 {c.remote_script_path.as_posix()}")
+                f"python3 {c.remote_script_path}")
         return [self.ssh_executable,"-i",str(c.key_path),"-o","BatchMode=yes","-o","PasswordAuthentication=no",
                 "-o","KbdInteractiveAuthentication=no","-o","StrictHostKeyChecking=yes","-o",f"HostKeyAlias={c.host_key_alias}",
                 "-o",f"UserKnownHostsFile={c.known_hosts_path}","-o","ConnectTimeout=5","-o","ServerAliveInterval=1",

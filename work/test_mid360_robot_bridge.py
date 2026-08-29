@@ -30,7 +30,7 @@ class SshBridgeTests(unittest.TestCase):
         self.temp=tempfile.TemporaryDirectory(); root=Path(self.temp.name)
         self.key=root/"key"; self.known=root/"known"; self.script=root/"bridge.py"
         for path in (self.key,self.known,self.script): path.write_text("x",encoding="utf-8")
-        self.config=SshRobotBridgeConfig("172.20.0.47","root",self.key,self.known,"192.168.2.123",self.script)
+        self.config=SshRobotBridgeConfig("172.20.0.47","root",self.key,self.known,"192.168.2.123","/opt/tetraelc/applet/mid360_monitor/mid360_ros2_bridge.py")
     def tearDown(self): self.temp.cleanup()
 
     def test_command_is_key_only_strict_and_uses_host_alias(self):
@@ -41,6 +41,9 @@ class SshBridgeTests(unittest.TestCase):
         for value in ("BatchMode=yes","PasswordAuthentication=no","KbdInteractiveAuthentication=no","StrictHostKeyChecking=yes","HostKeyAlias=192.168.2.123"):
             self.assertIn(value,joined)
         self.assertNotIn("tc123456",joined)
+
+    def test_remote_script_is_absolute_robot_path_not_local_file(self):
+        self.assertEqual(self.config.remote_script_path,"/opt/tetraelc/applet/mid360_monitor/mid360_ros2_bridge.py")
 
     def test_reader_returns_copy_of_latest_telemetry(self):
         payload={"seq":1,"monotonic":20.0,"connected":True,"timestamp":20.0,"location":{"x":1.0,"y":2.0,"theta":0.1,"score":0.9,"age_s":0.0},"qr_initialized":True,"detected_qr":None,"move_state":"finish","cmd_speed_mps":0.0,"chassis":{"enabled":True,"odom":{"vx":0.0}},"vcu_safety":{}}

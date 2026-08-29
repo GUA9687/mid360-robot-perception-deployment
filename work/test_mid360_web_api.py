@@ -68,6 +68,17 @@ class StaticEngine:
         self.stopped += 1
 
 
+class FakeRobotControl:
+    def __init__(self): self.calls=[]
+    def snapshot(self): return type("S",(),{"to_dict":lambda _self:{"connection":"ONLINE","state":"READY"}})()
+    def request_goto(self, code_id, *, now):
+        self.calls.append(("goto",code_id)); return type("R",(),{"accepted":True,"error":None})()
+    def request_stop(self, reason, *, now):
+        self.calls.append(("stop",getattr(reason,"value",str(reason)))); return type("R",(),{"accepted":True,"error":None})()
+    def request_enable(self, *, now):
+        self.calls.append(("enable",)); return type("R",(),{"accepted":True,"error":None})()
+
+
 class WebApiTests(unittest.TestCase):
     def setUp(self):
         self.assertIsNotNone(create_app, "mid360_web_api is not implemented")
@@ -92,8 +103,6 @@ class WebApiTests(unittest.TestCase):
             health = client.get("/api/health")
             index = client.get("/")
             script = client.get("/static/app.js")
-            stop = client.post("/api/robot/stop")
-            goto = client.post("/api/robot/goto")
 
         self.assertEqual(state.status_code, 200)
         self.assertEqual(state.json()["sequence"], 7)
@@ -102,9 +111,26 @@ class WebApiTests(unittest.TestCase):
         self.assertIn("dashboard", script.text)
         self.assertIn("no-store", index.headers.get("cache-control", ""))
         self.assertIn("no-store", script.headers.get("cache-control", ""))
-        self.assertEqual(stop.status_code, 404)
-        self.assertEqual(goto.status_code, 404)
         self.assertEqual((self.engine.started, self.engine.stopped), (1, 1))
+
+    def test_qr_points_and_robot_routes_use_id_only_coordinator(self):
+        control=FakeRobotControl(); app=create_app(self.engine,self.web,robot_control=control)
+        with TestClient(app) as client:
+            qrs=client.get("/api/qr-points")
+            goto=client.post("/api/robot/goto",json={"code_id":"00000013"})
+            stop=client.post("/api/robot/stop",json={"reason":"MANUAL"})
+            enable=client.post("/api/robot/enable")
+            coords=client.post("/api/robot/goto",json={"x":0,"y":0,"yaw":0})
+            unknown=client.post("/api/robot/goto",json={"code_id":"00009999"})
+        self.assertEqual(qrs.json()["targets"][0]["code_id"],"00000013")
+        self.assertEqual((goto.status_code,stop.status_code,enable.status_code),(202,202,202))
+        self.assertIn(coords.status_code,(400,422)); self.assertEqual(unknown.status_code,400)
+        self.assertEqual(control.calls,[("goto","00000013"),("stop","MANUAL"),("enable",)])
+
+    def test_robot_routes_return_503_without_control_coordinator(self):
+        with TestClient(self.app) as client:
+            response=client.post("/api/robot/goto",json={"code_id":"00000013"})
+        self.assertEqual(response.status_code,503)
 
     def test_websocket_sends_current_snapshot_then_newest_sequence(self):
         """Catches clients starting blank or receiving a stale queued snapshot."""

@@ -34,5 +34,10 @@ class MonitoringControlIntegrationTests(unittest.TestCase):
         self.assertEqual(control.stop_reasons,["GEOFENCE_ALARM"])
         self.assertEqual(control.observations[-1].safety_state,"ALARM")
 
+    def test_demo_start_with_injected_control_never_requires_bridge(self):
+        with tempfile.TemporaryDirectory() as directory:
+            engine=DemoMonitoringEngine(CONFIG,Path(directory)/"events.jsonl",update_hz=20,robot_control=FakeControl())
+            engine.start(); engine.stop()
+
 
 if __name__ == "__main__": unittest.main()

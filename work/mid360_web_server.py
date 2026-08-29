@@ -7,15 +7,20 @@ from pathlib import Path
 import socket
 
 import uvicorn
+from shapely.geometry import Point
 
 try:
     from mid360_geofence_config_manager import GeofenceConfigManager
     from mid360_monitoring_engine import DemoMonitoringEngine, LiveMonitoringEngine
     from mid360_web_api import create_app
+    from mid360_robot_bridge import SshRobotBridgeClient, SshRobotBridgeConfig
+    from mid360_robot_control import RobotRecoveryCoordinator
 except ModuleNotFoundError:
     from work.mid360_geofence_config_manager import GeofenceConfigManager
     from work.mid360_monitoring_engine import DemoMonitoringEngine, LiveMonitoringEngine
     from work.mid360_web_api import create_app
+    from work.mid360_robot_bridge import SshRobotBridgeClient, SshRobotBridgeConfig
+    from work.mid360_robot_control import RobotRecoveryCoordinator
 
 
 MODULE = Path(__file__).resolve().parent
@@ -49,7 +54,9 @@ def parse_args(argv=None):
     parser.add_argument("--topic", default="/livox/lidar")
     parser.add_argument("--robot-host", default="172.20.0.47")
     parser.add_argument("--robot-key", type=Path, default=Path.home() / ".ssh" / "mid360_t4b_root_ed25519")
-    parser.add_argument("--robot-known-hosts", type=Path, default=Path.home() / ".ssh" / "known_hosts")
+    parser.add_argument("--robot-known-hosts", type=Path, default=Path.home() / ".ssh" / "mid360_t4b_known_hosts")
+    parser.add_argument("--robot-host-key-alias", default="192.168.2.123")
+    parser.add_argument("--robot-bridge-script", default="/opt/tetraelc/applet/mid360_monitor/mid360_ros2_bridge.py")
     args = parser.parse_args(argv)
     if not 1 <= args.port <= 65535:
         parser.error("--port must be in 1..65535")
@@ -81,7 +88,7 @@ def access_urls(host, port, addresses=None):
 def build_engine(args):
     if args.demo:
         return DemoMonitoringEngine(args.geofence_config, args.events)
-    return LiveMonitoringEngine.from_paths(
+    engine = LiveMonitoringEngine.from_paths(
         config_path=args.geofence_config,
         events_path=args.events,
         background_path=args.background,
@@ -94,12 +101,24 @@ def build_engine(args):
         robot_key=args.robot_key,
         robot_known_hosts=args.robot_known_hosts,
     )
+    bridge = SshRobotBridgeClient(SshRobotBridgeConfig(
+        args.robot_host, "root", args.robot_key, args.robot_known_hosts,
+        args.robot_host_key_alias, args.robot_bridge_script,
+    ))
+    def effective_contains(xy):
+        with engine._config_lock:
+            return bool(engine._monitor.effective_polygon.covers(Point(xy)))
+    engine.robot_control = RobotRecoveryCoordinator(bridge, effective_contains)
+    return engine
 
 
 def build_app(args):
     engine = build_engine(args)
     manager = GeofenceConfigManager(args.geofence_config, on_activate=engine.replace_geofence)
-    return create_app(engine, MODULE / "web", config_manager=manager)
+    return create_app(
+        engine, MODULE / "web", config_manager=manager,
+        robot_control=getattr(engine, "robot_control", None),
+    )
 
 
 def main(argv=None):

@@ -80,8 +80,8 @@ class WebAssetTests(unittest.TestCase):
         self.assertEqual(styles.status_code, 200)
         self.assertGreater(len(styles.content), 2000)
 
-    def test_application_has_no_robot_or_alarm_action_routes_or_buttons(self):
-        """Catches UI scope silently expanding into robot control or alarm actions."""
+    def test_application_exposes_only_approved_robot_routes_before_control_ui(self):
+        """Catches arbitrary motion routes or premature alarm-action scope."""
         with tempfile.TemporaryDirectory() as directory:
             engine = DemoMonitoringEngine(
                 WORK / "config" / "mount_v2_geofence.json",
@@ -92,7 +92,9 @@ class WebAssetTests(unittest.TestCase):
             parser = RegionParser()
             parser.feed((WORK / "web" / "index.html").read_text(encoding="utf-8"))
 
-        self.assertFalse(any(path.startswith("/api/robot/") for path in paths))
+        robot_paths={path for path in paths if path.startswith("/api/robot/")}
+        self.assertEqual(robot_paths,{"/api/robot/status","/api/robot/goto","/api/robot/stop","/api/robot/enable"})
+        self.assertIn("/api/qr-points",paths)
         self.assertNotIn("/api/alarm/acknowledge", paths)
         self.assertNotIn("/api/alarm/mute", paths)
         self.assertFalse({"emergencyStop", "gotoRobot", "ackAlarm", "muteAlarm"} & parser.buttons)

@@ -559,6 +559,9 @@ class LiveMonitoringEngine:
             raise RuntimeError("live frame source is not configured")
         if self._thread is not None and self._thread.is_alive():
             return self
+        bridge = None if self.robot_control is None else getattr(self.robot_control, "bridge", None)
+        if bridge is not None and hasattr(bridge, "start"):
+            bridge.start()
         self._stop_event.clear()
         self._thread = threading.Thread(target=self._run, daemon=True)
         self._thread.start()
@@ -569,3 +572,6 @@ class LiveMonitoringEngine:
         if self._thread is not None:
             self._thread.join(timeout=3.0)
         self._thread = None
+        bridge = None if self.robot_control is None else getattr(self.robot_control, "bridge", None)
+        if bridge is not None and hasattr(bridge, "stop"):
+            bridge.stop()
