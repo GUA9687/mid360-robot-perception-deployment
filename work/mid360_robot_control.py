@@ -76,6 +76,7 @@ class MonitoringObservation:
     speed_mps: float | None
     safety_state: str
     lidar_online: bool
+    alarm_active: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -174,7 +175,7 @@ class RobotRecoveryCoordinator:
             return "CHASSIS_NOT_READY"
         if self._observation is None or not self._observation.lidar_online:
             return "LIDAR_OFFLINE"
-        if self._observation.safety_state == "ALARM":
+        if self._observation.safety_state == "ALARM" or self._observation.alarm_active:
             return "GEOFENCE_ALARM"
         if self._observation.tracking_state != "TRACKING" or self._tracking_since is None or now - self._tracking_since < 0.5:
             return "TRACKING_NOT_STABLE"
@@ -204,7 +205,7 @@ class RobotRecoveryCoordinator:
             telemetry = self.bridge.latest_telemetry()
             if self._state is not RobotControlState.STOPPED_DISABLED:
                 return CommandResult(False, "NOT_STOPPED_DISABLED")
-            if self._observation and self._observation.safety_state == "ALARM":
+            if self._observation and (self._observation.safety_state == "ALARM" or self._observation.alarm_active):
                 return CommandResult(False, "GEOFENCE_ALARM")
             if telemetry is None or not telemetry.vcu_safe or abs(telemetry.cmd_speed_mps or 0.0) > 0.01:
                 return CommandResult(False, "ENABLE_PRECHECK_FAILED")
@@ -351,6 +352,7 @@ class RobotRecoveryCoordinator:
             target = get_qr_target(self._active_target)
             distance = math.dist(self._observation.training_xy, (target.x_m, target.y_m))
         state = self._state.value
+        alarm_active=bool(self._observation and self._observation.alarm_active)
         return RobotControlSnapshot(
             connection="ONLINE" if telemetry and telemetry.connected else "OFFLINE",
             state=state,
@@ -362,7 +364,7 @@ class RobotRecoveryCoordinator:
             distance_to_target_m=distance,
             last_stop_reason=self._last_stop_reason,
             error=self._error,
-            can_goto=state in ("READY", "ARRIVED"),
+            can_goto=state in ("READY", "ARRIVED") and not alarm_active,
             can_stop=state not in ("STOPPING", "STOPPED_DISABLED"),
-            can_enable=state == "STOPPED_DISABLED",
+            can_enable=state == "STOPPED_DISABLED" and not alarm_active,
         )

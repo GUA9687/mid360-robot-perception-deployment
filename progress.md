@@ -35,6 +35,7 @@
 - 同时发现正式8766的SSH prior未使用已配置HostKeyAlias，机器人IP切换后其状态为STALE/LOST；按TDD将alias从web CLI贯通到prior SSH参数，真实临时live在约4.5秒启动后连续5帧FRESH/TRACKING。未重启正式8766，修复将在合并后生效。
 - 首次fast-forward到main后，6项测试因直接读取用户已保存的 `mount-v2-web-0001` 围栏而失败；没有覆盖或暂存用户文件，三份SHA-256前后相同。增加专用默认围栏测试夹具后，受影响22项恢复通过。
 - 正式8766首次用合并代码启动后LiDAR ONLINE、prior FRESH、TRACKING恢复；同时发现底盘disabled但控制状态仍READY。按TDD增加空闲状态同步，STOPPED_DISABLED下Go to禁用、显式解除停止可用，且不自动enable。
+- QR21当前几何中心在有效围栏边缘抖动，正式live触发alarm-000010；按TDD把AlarmManager锁存状态传入控制合同，报警active期间Go to/enable按钮和API均禁止。未自动修改用户围栏，机器人保持失能零速。
 
 ## 2026-08-29：启动固定背景真实场景底图设计
 

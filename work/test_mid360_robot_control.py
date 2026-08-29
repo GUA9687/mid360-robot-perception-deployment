@@ -34,10 +34,10 @@ class FakeBridge:
         return self.telemetry
 
 
-def observation(timestamp=10.0, xy=(0.0, 0.5), tracking="TRACKING", safety="INSIDE", speed=0.0):
+def observation(timestamp=10.0, xy=(0.0, 0.5), tracking="TRACKING", safety="INSIDE", speed=0.0, alarm=False):
     return MonitoringObservation(
         timestamp=timestamp, tracking_state=tracking, training_xy=xy,
-        speed_mps=speed, safety_state=safety, lidar_online=True,
+        speed_mps=speed, safety_state=safety, lidar_online=True,alarm_active=alarm,
     )
 
 
@@ -174,6 +174,24 @@ class RobotRecoveryCoordinatorTests(unittest.TestCase):
         self.assertEqual(snapshot.state,"STOPPED_DISABLED")
         self.assertFalse(snapshot.can_goto)
         self.assertTrue(snapshot.can_enable)
+
+    def test_latched_alarm_blocks_enable_during_outside_pending(self):
+        bridge=FakeBridge();bridge.telemetry=replace(bridge.telemetry,timestamp=10.0,chassis_enabled=False)
+        control=RobotRecoveryCoordinator(bridge,effective_contains=lambda _xy:True)
+        snapshot=control.observe(observation(10.0,safety="OUTSIDE_PENDING",alarm=True))
+        result=control.request_enable(now=10.1)
+        self.assertFalse(snapshot.can_enable)
+        self.assertEqual((result.accepted,result.error),(False,"GEOFENCE_ALARM"))
+        self.assertEqual(bridge.commands,[])
+
+    def test_latched_alarm_rejects_goto_during_outside_pending(self):
+        bridge=FakeBridge();control=RobotRecoveryCoordinator(bridge,effective_contains=lambda _xy:True)
+        control.observe(observation(10.0,safety="OUTSIDE_PENDING",alarm=True))
+        snapshot=control.observe(observation(10.6,safety="OUTSIDE_PENDING",alarm=True))
+        result=control.request_goto("00000021",now=10.6)
+        self.assertFalse(snapshot.can_goto)
+        self.assertEqual((result.accepted,result.error),(False,"GEOFENCE_ALARM"))
+        self.assertEqual(bridge.commands,[])
 
     def test_direct_controller_completes_synthetic_qr21_without_disable(self):
         controller=ExternalGuidanceController(GuidanceConfig.from_json(Path(__file__).parent/"config"/"mount_v2_external_guidance.json"))

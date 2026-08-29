@@ -43,6 +43,7 @@
 - 正式8766旧进程的prior在机器人IP改为172.20.0.47后未传递 `HostKeyAlias=192.168.2.123`，导致strict known_hosts连接失败并最终STALE/LOST。分支已按TDD贯通 web CLI→monitoring factory→prior source；真实strict SSH约4.5秒启动后收到47条prior，临时live连续5帧FRESH/TRACKING、age约0.003–0.066秒。正式8766需合并重启后生效。
 - 首次fast-forward后在main实测发现6项测试读取了用户网页保存的运行态围栏，并硬编码期待默认版本；三份用户围栏工件哈希均未改变。新增独立 `work/testdata/mount_v2_default_geofence.json`，四组测试改用确定性夹具，运行态配置与测试基线不再耦合。
 - 合并后正式live恢复FRESH/TRACKING，但服务重启时协调器初始READY未同步真实 `chassis_enabled=false`，导致Go to表面可点而解除停止不可用。新增空闲失能回归：READY/ARRIVED观察到底盘disabled后只更新为STOPPED_DISABLED，不自动发命令；UI由合同自动禁用Go to并开放显式解除停止。
+- 正式live在QR21有效围栏边缘约±1 mm抖动并触发锁存报警 `alarm-000010`；控制观察原先只有瞬时safety state，报警active但瞬时回到OUTSIDE_PENDING/NEAR时可能过早开放enable。现将 `alarm_active` 纳入观察、snapshot、Go to和enable三层门，报警恢复前按钮和直接API均拒绝，围栏配置保持用户原值。
 
 ## 2026-08-29 固定背景真实场景底图
 

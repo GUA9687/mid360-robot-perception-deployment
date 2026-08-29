@@ -274,7 +274,7 @@ class DemoMonitoringEngine:
             self.robot_control.observe(MonitoringObservation(
                 timestamp=timestamp, tracking_state="TRACKING",
                 training_xy=tuple(position), speed_mps=0.0,
-                safety_state=safety.state.value, lidar_online=True,
+                safety_state=safety.state.value,lidar_online=True,alarm_active=alarm.alarm_active,
             ))
             if alarm.alarm_active and alarm.alarm_id != self._control_alarm_id:
                 self.robot_control.request_stop(StopReason.GEOFENCE_ALARM, now=timestamp)
@@ -517,7 +517,7 @@ class LiveMonitoringEngine:
                 timestamp=receive_time, tracking_state=track_state.name,
                 training_xy=None if training_xy is None else tuple(training_xy),
                 speed_mps=float(np.linalg.norm(velocity)),
-                safety_state=safety.state.value, lidar_online=True,
+                safety_state=safety.state.value,lidar_online=True,alarm_active=alarm.alarm_active,
             ))
             if alarm.alarm_active and alarm.alarm_id != self._control_alarm_id:
                 self.robot_control.request_stop(StopReason.GEOFENCE_ALARM, now=receive_time)
