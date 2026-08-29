@@ -1,6 +1,7 @@
 """Deterministic tests for robot recovery, handoff, and bottom-stop behavior."""
 
 from dataclasses import replace
+import math
 import unittest
 from pathlib import Path
 from work.mid360_external_guidance import GuidanceConfig,ExternalGuidanceController
@@ -159,6 +160,22 @@ class RobotRecoveryCoordinatorTests(unittest.TestCase):
         self.assertFalse(any(kind=="goto" for kind,_ in bridge.commands))
         commands=[payload for kind,payload in bridge.commands if kind=="manual_velocity"]
         self.assertTrue(commands);self.assertEqual(commands[-1]["linear_x_mps"],0.0);self.assertLessEqual(abs(commands[-1]["angular_z_radps"]),.12)
+
+    def test_direct_controller_completes_synthetic_qr21_without_disable(self):
+        controller=ExternalGuidanceController(GuidanceConfig.from_json(Path(__file__).parent/"config"/"mount_v2_external_guidance.json"))
+        bridge=FakeBridge();bridge.telemetry=replace(bridge.telemetry,theta=math.pi/2)
+        control=RobotRecoveryCoordinator(bridge,effective_contains=lambda _xy:True,guidance_controller=controller)
+        control.observe(observation(10,xy=(0,.5)));control.observe(observation(10.6,xy=(0,.5)));control.request_goto("00000021",now=10.6)
+        for t,y in ((10.7,.55),(10.8,.7),(10.9,.88)):
+            if y>=.7:bridge.telemetry=replace(bridge.telemetry,timestamp=t,theta=math.pi/2,detected_qr_id="00000021",detected_qr_xy=(0,y),qr_detected_at=t)
+            control.observe(observation(t,xy=(0,y),speed=.04))
+        bridge.telemetry=replace(bridge.telemetry,timestamp=11.0,theta=0.0,detected_qr_id="00000021",detected_qr_xy=(0,.9),qr_detected_at=11.0)
+        control.observe(observation(11.0,xy=(0,.9),speed=0));control.observe(observation(11.51,xy=(0,.9),speed=0))
+        self.assertEqual(control.snapshot().state,"ARRIVED")
+        velocities=[p for k,p in bridge.commands if k=="manual_velocity"]
+        self.assertTrue(all(abs(p["linear_x_mps"])<=.08 and abs(p["angular_z_radps"])<=.12 for p in velocities))
+        self.assertEqual(sum(k=="manual_velocity_stop" for k,_ in bridge.commands),5)
+        self.assertFalse(any(k=="disable" for k,_ in bridge.commands))
 
 
 if __name__ == "__main__":
