@@ -1,6 +1,7 @@
 """CLI for the LAN-accessible Mid-360 monitoring dashboard."""
 
 import argparse
+import importlib.util
 import json
 from pathlib import Path
 import socket
@@ -20,6 +21,15 @@ except ModuleNotFoundError:
 MODULE = Path(__file__).resolve().parent
 ROOT = MODULE.parent
 POINTCLOUD = ROOT / "outputs" / "pointcloud"
+
+
+def require_websocket_runtime(finder=importlib.util.find_spec):
+    for name in ("websockets", "wsproto"):
+        if finder(name) is not None:
+            return name
+    raise RuntimeError(
+        "WebSocket runtime is unavailable; install the locked dashboard requirements"
+    )
 
 
 def parse_args(argv=None):
@@ -94,6 +104,7 @@ def build_app(args):
 
 def main(argv=None):
     args = parse_args(argv)
+    require_websocket_runtime()
     urls = access_urls(args.host, args.port)
     print(json.dumps({"mode": "live" if args.live else "demo", "urls": urls}, ensure_ascii=False), flush=True)
     uvicorn.run(build_app(args), host=args.host, port=args.port, log_level="info")

@@ -3,14 +3,15 @@
 import unittest
 
 try:
-    from mid360_web_server import access_urls, build_engine, parse_args
+    from mid360_web_server import access_urls, build_engine, parse_args, require_websocket_runtime
 except (ImportError, ModuleNotFoundError):
     try:
-        from work.mid360_web_server import access_urls, build_engine, parse_args
+        from work.mid360_web_server import access_urls, build_engine, parse_args, require_websocket_runtime
     except (ImportError, ModuleNotFoundError):
         access_urls = None
         build_engine = None
         parse_args = None
+        require_websocket_runtime = None
 
 
 class WebServerTests(unittest.TestCase):
@@ -47,6 +48,18 @@ class WebServerTests(unittest.TestCase):
 
         self.assertEqual(engine.source, "demo")
         self.assertIsNone(engine.store.latest())
+
+    def test_server_refuses_to_start_without_a_websocket_runtime(self):
+        """Catches HTTP working while every real browser WebSocket receives a 404."""
+        with self.assertRaisesRegex(RuntimeError, "WebSocket runtime"):
+            require_websocket_runtime(finder=lambda _name: None)
+
+        self.assertEqual(
+            require_websocket_runtime(
+                finder=lambda name: object() if name == "websockets" else None
+            ),
+            "websockets",
+        )
 
 
 if __name__ == "__main__":

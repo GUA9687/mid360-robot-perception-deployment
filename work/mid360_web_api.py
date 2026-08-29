@@ -57,6 +57,14 @@ def create_app(engine, web_directory, config_manager=None):
     app = FastAPI(title="Mid-360 Monitoring Dashboard", lifespan=lifespan)
     app.state.engine = engine
     app.state.config_manager = config_manager
+
+    @app.middleware("http")
+    async def development_no_cache(request, call_next):
+        response = await call_next(request)
+        if request.url.path == "/" or request.url.path.startswith("/static/"):
+            response.headers["Cache-Control"] = "no-store, max-age=0"
+        return response
+
     app.mount("/static", StaticFiles(directory=web_directory), name="static")
 
     @app.get("/", include_in_schema=False)

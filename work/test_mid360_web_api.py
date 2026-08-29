@@ -90,6 +90,8 @@ class WebApiTests(unittest.TestCase):
         self.assertEqual(health.json()["source"], "test")
         self.assertEqual(index.text, "<html>dashboard</html>")
         self.assertIn("dashboard", script.text)
+        self.assertIn("no-store", index.headers.get("cache-control", ""))
+        self.assertIn("no-store", script.headers.get("cache-control", ""))
         self.assertEqual(stop.status_code, 404)
         self.assertEqual(goto.status_code, 404)
         self.assertEqual((self.engine.started, self.engine.stopped), (1, 1))

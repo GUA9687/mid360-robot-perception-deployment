@@ -60,12 +60,14 @@ def windows_alarm_sound(_alarm_id):
 class AlarmManager:
     """Preserve geometry while managing human-facing alarm side effects."""
 
-    def __init__(self, event_writer, sound_player=windows_alarm_sound):
+    def __init__(self, event_writer, sound_player=windows_alarm_sound, initial_counter=0):
         if not callable(event_writer) or not callable(sound_player):
             raise ValueError("event_writer and sound_player must be callable")
+        if isinstance(initial_counter, bool) or not isinstance(initial_counter, int) or initial_counter < 0:
+            raise ValueError("initial_counter must be a non-negative integer")
         self._event_writer = event_writer
         self._sound_player = sound_player
-        self._counter = 0
+        self._counter = initial_counter
         self._active = False
         self._alarm_id = None
         self._acknowledged = False

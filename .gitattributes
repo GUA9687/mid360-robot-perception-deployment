@@ -9,6 +9,9 @@
 *.yml text eol=lf
 *.csv text eol=lf
 *.mapinfo text eol=lf
+*.html text eol=lf
+*.css text eol=lf
+*.js text eol=lf
 
 *.npz binary
 *.rrd binary

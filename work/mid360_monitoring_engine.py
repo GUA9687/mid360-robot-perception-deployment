@@ -7,6 +7,7 @@ import math
 from pathlib import Path
 import threading
 import time
+import re
 
 import numpy as np
 
@@ -107,6 +108,21 @@ def _polygon_xy(polygon):
     return [[float(x), float(y)] for x, y in list(polygon.exterior.coords)[:-1]]
 
 
+def _alarm_counter(events_path):
+    path = Path(events_path)
+    if not path.is_file():
+        return 0
+    maximum = 0
+    try:
+        for line in path.read_text(encoding="utf-8").splitlines():
+            match = re.search(r'"alarm_id"\s*:\s*"alarm-(\d+)"', line)
+            if match:
+                maximum = max(maximum, int(match.group(1)))
+    except OSError:
+        return 0
+    return maximum
+
+
 class DemoMonitoringEngine:
     """Deterministic dashboard source that exercises the real safety and alarm code."""
 
@@ -128,7 +144,11 @@ class DemoMonitoringEngine:
             writer(event)
             self.events.append(copy.deepcopy(event))
 
-        self._alarm = AlarmManager(record_event, sound_player=lambda _alarm_id: None)
+        self._alarm = AlarmManager(
+            record_event,
+            sound_player=lambda _alarm_id: None,
+            initial_counter=_alarm_counter(self.events_path),
+        )
         self._trajectory = deque(maxlen=MAX_TRAJECTORY_POINTS)
         self._sequence = 0
         self._stop_event = threading.Event()
@@ -277,7 +297,9 @@ class LiveMonitoringEngine:
         self._config_lock = threading.Lock()
         self._monitor = GeofenceMonitor(load_geofence_config(self.config_path))
         self._alarm = AlarmManager(
-            JsonlEventWriter(self.events_path), sound_player=lambda _alarm_id: None
+            JsonlEventWriter(self.events_path),
+            sound_player=lambda _alarm_id: None,
+            initial_counter=_alarm_counter(self.events_path),
         )
         self._robot_config = RobotTrackingConfig()
         self._tracker = None

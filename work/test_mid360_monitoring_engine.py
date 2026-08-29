@@ -125,6 +125,20 @@ class DemoMonitoringEngineTests(unittest.TestCase):
         self.assertEqual(second["safety"]["alarm_id"], "alarm-000001")
         self.assertEqual(len(lines), 1)
 
+    def test_demo_alarm_id_continues_after_existing_event_log(self):
+        """Catches a server restart reusing an alarm ID already suppressed by browsers."""
+        with tempfile.TemporaryDirectory() as directory:
+            events = Path(directory) / "events.jsonl"
+            events.write_text(
+                '{"event":"triggered","alarm_id":"alarm-000005"}\n',
+                encoding="utf-8",
+            )
+            engine = DemoMonitoringEngine(PRODUCTION_CONFIG, events_path=events)
+            engine.step(8.0)
+            alarm = engine.step(8.31)
+
+        self.assertEqual(alarm["safety"]["alarm_id"], "alarm-000006")
+
 
 class LiveMonitoringEngineTests(unittest.TestCase):
     def setUp(self):
