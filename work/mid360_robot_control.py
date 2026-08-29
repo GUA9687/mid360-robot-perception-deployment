@@ -266,6 +266,8 @@ class RobotRecoveryCoordinator:
 
     def _observe_direct(self,observation):
         telemetry=self.bridge.latest_telemetry();target=get_qr_target(self._active_target)
+        if telemetry is None or not telemetry.chassis_enabled:
+            self.bridge.send("manual_velocity_stop");self._state=RobotControlState.STOPPED_DISABLED;self._error="CHASSIS_DISABLED";self._last_stop_reason="CHASSIS_DISABLED";return
         qr_fresh=bool(telemetry and telemetry.detected_qr_id==self._active_target and telemetry.qr_detected_at is not None and observation.timestamp-telemetry.qr_detected_at<=1.0)
         decision=self.guidance_controller.step(GuidanceInput(observation.timestamp,tuple(observation.training_xy),telemetry.theta,(target.x_m,target.y_m),target.yaw_rad,qr_fresh,observation.speed_mps,0.0,self.effective_contains(tuple(observation.training_xy))))
         if decision.stop_reason:
@@ -274,7 +276,7 @@ class RobotRecoveryCoordinator:
         if decision.arrived:
             for _ in range(5):self.bridge.send("manual_velocity_stop")
             return
-        self._velocity_sequence+=1;self.bridge.send("manual_velocity",sequence=self._velocity_sequence,linear_x_mps=decision.linear_x_mps,angular_z_radps=decision.angular_z_radps,valid_for_s=.2)
+        self._velocity_sequence+=1;self.bridge.send("manual_velocity",sequence=self._velocity_sequence,linear_x_mps=decision.linear_x_mps,angular_z_radps=decision.angular_z_radps,valid_for_s=.25)
 
     def _observe_qr(self, telemetry, observation):
         if telemetry is None or telemetry.detected_qr_id is None or telemetry.detected_qr_xy is None or telemetry.qr_detected_at is None:

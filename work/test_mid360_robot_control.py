@@ -159,7 +159,13 @@ class RobotRecoveryCoordinatorTests(unittest.TestCase):
         control.observe(observation(10));control.observe(observation(10.6));control.request_goto("00000021",now=10.6);control.observe(observation(10.7))
         self.assertFalse(any(kind=="goto" for kind,_ in bridge.commands))
         commands=[payload for kind,payload in bridge.commands if kind=="manual_velocity"]
-        self.assertTrue(commands);self.assertEqual(commands[-1]["linear_x_mps"],0.0);self.assertLessEqual(abs(commands[-1]["angular_z_radps"]),.12)
+        self.assertTrue(commands);self.assertEqual(commands[-1]["linear_x_mps"],0.0);self.assertLessEqual(abs(commands[-1]["angular_z_radps"]),.12);self.assertEqual(commands[-1]["valid_for_s"],.25)
+
+    def test_direct_control_detects_bridge_disabled_chassis(self):
+        controller=ExternalGuidanceController(GuidanceConfig.from_json(Path(__file__).parent/"config"/"mount_v2_external_guidance.json"));bridge=FakeBridge();bridge.telemetry=replace(bridge.telemetry,theta=0.0)
+        control=RobotRecoveryCoordinator(bridge,effective_contains=lambda _xy:True,guidance_controller=controller);control.observe(observation(10));control.observe(observation(10.6));control.request_goto("00000021",now=10.6)
+        bridge.telemetry=replace(bridge.telemetry,timestamp=10.7,chassis_enabled=False);control.observe(observation(10.7))
+        self.assertEqual((control.snapshot().state,control.snapshot().error),("STOPPED_DISABLED","CHASSIS_DISABLED"))
 
     def test_direct_controller_completes_synthetic_qr21_without_disable(self):
         controller=ExternalGuidanceController(GuidanceConfig.from_json(Path(__file__).parent/"config"/"mount_v2_external_guidance.json"))
