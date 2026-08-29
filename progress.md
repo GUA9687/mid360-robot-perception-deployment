@@ -7,6 +7,7 @@
 - 用户批准方案 B：固定空场背景投影，不持续在线学习，避免把静止机器人或临时物品写入地图。
 - 已写入 `docs/superpowers/specs/2026-08-29-mid360-static-site-map-design.md`，下一步等待书面规格审核。
 - 用户批准继续，并明确“机器人”只作为圆点旁和右侧面板的 UI 名称，不需要修改 tracking 合同或增加 `display_name` 字段；规格已同步修正。
+- 已编写 `docs/superpowers/plans/2026-08-29-mid360-static-site-map.md`，选择当前会话内联执行，不派发子代理。
 
 ## 2026-08-29：启动局域网监控网页 MVP 设计
 
