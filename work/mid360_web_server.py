@@ -15,12 +15,14 @@ try:
     from mid360_web_api import create_app
     from mid360_robot_bridge import SshRobotBridgeClient, SshRobotBridgeConfig
     from mid360_robot_control import RobotRecoveryCoordinator
+    from mid360_external_guidance import GuidanceConfig, ExternalGuidanceController
 except ModuleNotFoundError:
     from work.mid360_geofence_config_manager import GeofenceConfigManager
     from work.mid360_monitoring_engine import DemoMonitoringEngine, LiveMonitoringEngine
     from work.mid360_web_api import create_app
     from work.mid360_robot_bridge import SshRobotBridgeClient, SshRobotBridgeConfig
     from work.mid360_robot_control import RobotRecoveryCoordinator
+    from work.mid360_external_guidance import GuidanceConfig, ExternalGuidanceController
 
 
 MODULE = Path(__file__).resolve().parent
@@ -57,11 +59,14 @@ def parse_args(argv=None):
     parser.add_argument("--robot-known-hosts", type=Path, default=Path.home() / ".ssh" / "mid360_t4b_known_hosts")
     parser.add_argument("--robot-host-key-alias", default="192.168.2.123")
     parser.add_argument("--robot-bridge-script", default="/opt/tetraelc/applet/mid360_monitor/mid360_ros2_bridge.py")
+    parser.add_argument("--guidance-config", type=Path, default=MODULE / "config" / "mount_v2_external_guidance.json")
     args = parser.parse_args(argv)
     if not 1 <= args.port <= 65535:
         parser.error("--port must be in 1..65535")
     if not args.geofence_config.is_file():
         parser.error("--geofence-config must name an existing file")
+    if not args.guidance_config.is_file():
+        parser.error("--guidance-config must name an existing file")
     if args.live:
         for name in ("background", "ground_transform", "map_transform", "robot_key", "robot_known_hosts"):
             if not getattr(args, name).is_file():
@@ -108,7 +113,8 @@ def build_engine(args):
     def effective_contains(xy):
         with engine._config_lock:
             return bool(engine._monitor.effective_polygon.covers(Point(xy)))
-    engine.robot_control = RobotRecoveryCoordinator(bridge, effective_contains)
+    controller=ExternalGuidanceController(GuidanceConfig.from_json(args.guidance_config))
+    engine.robot_control = RobotRecoveryCoordinator(bridge, effective_contains, guidance_controller=controller)
     return engine
 
 

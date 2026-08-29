@@ -25,6 +25,7 @@ class WebServerTests(unittest.TestCase):
         self.assertEqual((args.host, args.port), ("0.0.0.0", 8766))
         self.assertEqual(args.robot_host_key_alias, "192.168.2.123")
         self.assertEqual(args.robot_bridge_script, "/opt/tetraelc/applet/mid360_monitor/mid360_ros2_bridge.py")
+        self.assertTrue(args.guidance_config.name.endswith("external_guidance.json"))
         with self.assertRaises(SystemExit):
             parse_args([])
         with self.assertRaises(SystemExit):
