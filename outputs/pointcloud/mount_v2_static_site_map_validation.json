@@ -83,6 +83,21 @@
     "move_state": "finish",
     "robot_motion_used": false
   },
+  "post_merge_live_service": {
+    "sequence": 451,
+    "source": "live",
+    "lidar": "ONLINE",
+    "robot_prior": "FRESH",
+    "prior_score": 0.9991215591042368,
+    "prior_age_s": 0.0017245999915758148,
+    "tracking": "TRACKING",
+    "safety": "NEAR_BOUNDARY",
+    "robot_training_xy": [-0.028089075411255937, 0.08464973478119409],
+    "site_map_cells": 405,
+    "site_map_version": "1AB753DFDA217251077A4BF78D337825C4F6A2795823497804C50CE8ED32C091",
+    "listener_count": 1,
+    "dashboard_process_count": 1
+  },
   "verification": {
     "tests_before_final_docs": 146,
     "site_map_unit_tests": "PASS",

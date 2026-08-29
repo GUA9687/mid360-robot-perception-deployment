@@ -11,6 +11,7 @@
 - 右侧标题由“实时读数”改为“机器人”，机器人圆点旁固定显示“机器人”；这是 UI 文案，不修改 tracking 合同。
 - Demo 浏览器雷达坐标为模拟 `(1.5,-1.0)`；live 浏览器真实雷达坐标为 `(1.458,-1.078)`，固定结构轮廓清晰，控制台无 error/warn。
 - Live 验收时机器人已在 QR13 附近但 `/location` score 为 0.7013，低于 0.80 初始化门，因此页面正确显示 UNINITIALIZED/TRACK_UNCERTAIN；未降低门、未发送运动。
+- 合并并重启正式 8766 live 服务后 score 恢复到 0.9991，tracker 自动初始化；最终页面为 ONLINE/FRESH/TRACKING/NEAR_BOUNDARY，机器人 training_map 位置约 `(-0.0281,0.0846)`，场景底图 405 格。
 
 ## 2026-08-29 局域网监控网页 MVP
 

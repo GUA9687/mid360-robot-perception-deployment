@@ -11,6 +11,7 @@
 - 在 `codex/static-site-map` worktree 按 TDD 实现确定性构建器、Demo/Live 缓存、`/api/site-map` 和 Canvas 三高度层。
 - 真实场景构建为 405 格，LOW/MEDIUM/HIGH 58/212/135；Demo 和 live 浏览器确认雷达/机器人标签和读数，tracking 合同未增加 display_name。
 - Live 验收不移动机器人；当前 score 0.7013 触发既定初始化门，底图/雷达正常而机器人状态为 TRACK_UNCERTAIN，结论如实记录。
+- 本地 fast-forward 到 main 后重启正式 8766 服务，score 随后恢复到 0.9991，tracker 自动进入 TRACKING；浏览器显示真实底图、雷达和“机器人”标签。
 - 验收报告保存为 `outputs/pointcloud/mount_v2_static_site_map_validation.json`。
 
 ## 2026-08-29：启动局域网监控网页 MVP 设计
