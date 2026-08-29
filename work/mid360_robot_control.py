@@ -114,6 +114,8 @@ class RobotRecoveryCoordinator:
         self._error = None
         self._last_external_at = -math.inf
         self._qr_evidence = deque(maxlen=4)
+        self._goal_at = None
+        self._arrive_since = None
 
     def request_goto(self, code_id, *, now):
         target = get_qr_target(code_id)
@@ -126,6 +128,8 @@ class RobotRecoveryCoordinator:
                 self._error = error
                 return CommandResult(False, error)
             self._active_target = code_id
+            self._goal_at = now
+            self._arrive_since = None
             self._error = None
             self._qr_evidence.clear()
             external_xy = self._observation.training_xy
@@ -208,6 +212,8 @@ class RobotRecoveryCoordinator:
                 return self.snapshot()
             if self._state is RobotControlState.EXTERNAL_GUIDANCE:
                 self._observe_guidance(observation)
+            if self._state is RobotControlState.QR_FINE_NAV:
+                self._observe_arrival(observation)
             if self._state is RobotControlState.STOPPING:
                 telemetry = self.bridge.latest_telemetry()
                 if telemetry and not telemetry.chassis_enabled and abs(telemetry.chassis_speed_mps or 0.0) <= 0.01 and abs(observation.speed_mps or 0.0) <= 0.01:
@@ -250,6 +256,24 @@ class RobotRecoveryCoordinator:
             return
         self.bridge.send("stop_external_pose")
         self._state = RobotControlState.QR_FINE_NAV
+
+    def _observe_arrival(self, observation):
+        telemetry = self.bridge.latest_telemetry()
+        if telemetry is None or self._active_target is None or observation.training_xy is None:
+            self._arrive_since = None; return
+        target = get_qr_target(self._active_target)
+        ready = (
+            telemetry.timestamp >= (self._goal_at or math.inf)
+            and telemetry.move_state.strip().lower() in {"finish", "finished", "arrived"}
+            and math.dist(observation.training_xy, (target.x_m, target.y_m)) <= 0.25
+            and abs(telemetry.chassis_speed_mps or 0.0) <= 0.01
+            and abs(observation.speed_mps or 0.0) <= 0.01
+        )
+        if not ready:
+            self._arrive_since = None; return
+        if self._arrive_since is None: self._arrive_since = observation.timestamp
+        if observation.timestamp - self._arrive_since >= 0.5:
+            self._state = RobotControlState.ARRIVED
 
     def snapshot(self):
         telemetry = self.bridge.latest_telemetry()

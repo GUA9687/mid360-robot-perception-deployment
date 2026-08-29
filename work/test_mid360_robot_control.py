@@ -103,6 +103,18 @@ class RobotRecoveryCoordinatorTests(unittest.TestCase):
         self.assertEqual(self.control.snapshot().error, "QR_LIDAR_CONFLICT")
         self.assertEqual(self.bridge.commands[-2:], [("stop_navigation", {}), ("disable", {})])
 
+    def test_fresh_finish_near_target_becomes_arrived_without_disable(self):
+        self.control.request_goto("00000021", now=10.6)
+        for when in (10.8, 11.1):
+            self.bridge.telemetry=replace(self.bridge.telemetry,timestamp=when,detected_qr_id="00000021",detected_qr_xy=(0.0,1.0),qr_detected_at=when,move_state="moving")
+            self.control.observe(observation(when,xy=(0.0,1.0)))
+        self.bridge.commands.clear()
+        self.bridge.telemetry=replace(self.bridge.telemetry,timestamp=11.2,move_state="finish",chassis_speed_mps=0.0,detected_qr_id="00000021",detected_qr_xy=(0.0,1.0),qr_detected_at=11.2)
+        self.control.observe(observation(11.2,xy=(0.0,1.0),speed=0.0))
+        self.control.observe(observation(11.71,xy=(0.0,1.0),speed=0.0))
+        self.assertEqual(self.control.snapshot().state,"ARRIVED")
+        self.assertNotIn(("disable",{}),self.bridge.commands)
+
     def test_cold_start_and_unknown_target_never_send_commands(self):
         cold = FakeBridge()
         cold.telemetry = replace(cold.telemetry, qr_initialized=False)
