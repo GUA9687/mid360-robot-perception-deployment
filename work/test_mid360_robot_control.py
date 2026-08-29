@@ -2,6 +2,8 @@
 
 from dataclasses import replace
 import unittest
+from pathlib import Path
+from work.mid360_external_guidance import GuidanceConfig,ExternalGuidanceController
 
 try:
     from mid360_robot_control import (
@@ -148,6 +150,15 @@ class RobotRecoveryCoordinatorTests(unittest.TestCase):
         with self.assertRaises(KeyError):
             control.request_goto("00009999", now=10.7)
         self.assertEqual(cold.commands, [])
+
+    def test_direct_controller_emits_velocity_and_never_navigation_goto(self):
+        controller=ExternalGuidanceController(GuidanceConfig.from_json(Path(__file__).parent/"config"/"mount_v2_external_guidance.json"))
+        bridge=FakeBridge();bridge.telemetry=replace(bridge.telemetry,theta=0.0)
+        control=RobotRecoveryCoordinator(bridge,effective_contains=lambda _xy:True,guidance_controller=controller)
+        control.observe(observation(10));control.observe(observation(10.6));control.request_goto("00000021",now=10.6);control.observe(observation(10.7))
+        self.assertFalse(any(kind=="goto" for kind,_ in bridge.commands))
+        commands=[payload for kind,payload in bridge.commands if kind=="manual_velocity"]
+        self.assertTrue(commands);self.assertEqual(commands[-1]["linear_x_mps"],0.0);self.assertLessEqual(abs(commands[-1]["angular_z_radps"]),.12)
 
 
 if __name__ == "__main__":

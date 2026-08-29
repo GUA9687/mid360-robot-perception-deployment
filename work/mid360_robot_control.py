@@ -8,14 +8,20 @@ import threading
 
 try:
     from mid360_qr_targets import get_qr_target
+    from mid360_external_guidance import GuidanceInput
 except ModuleNotFoundError:
     from work.mid360_qr_targets import get_qr_target
+    from work.mid360_external_guidance import GuidanceInput
 
 
 class RobotControlState(StrEnum):
     DISCONNECTED = "DISCONNECTED"
     READY = "READY"
     EXTERNAL_GUIDANCE = "EXTERNAL_GUIDANCE"
+    EXTERNAL_TURN = "EXTERNAL_TURN"
+    EXTERNAL_APPROACH = "EXTERNAL_APPROACH"
+    QR_CREEP = "QR_CREEP"
+    FINAL_ALIGN = "FINAL_ALIGN"
     QR_FINE_NAV = "QR_FINE_NAV"
     ARRIVED = "ARRIVED"
     STOPPING = "STOPPING"
@@ -98,9 +104,10 @@ class RobotControlSnapshot:
 class RobotRecoveryCoordinator:
     """Thread-safe policy engine; the injected bridge owns all I/O."""
 
-    ACTIVE = {RobotControlState.EXTERNAL_GUIDANCE, RobotControlState.QR_FINE_NAV}
+    DIRECT = {RobotControlState.EXTERNAL_TURN,RobotControlState.EXTERNAL_APPROACH,RobotControlState.QR_CREEP,RobotControlState.FINAL_ALIGN}
+    ACTIVE = {RobotControlState.EXTERNAL_GUIDANCE, RobotControlState.QR_FINE_NAV}|DIRECT
 
-    def __init__(self, bridge, effective_contains, config=None):
+    def __init__(self, bridge, effective_contains, config=None, guidance_controller=None):
         self.bridge = bridge
         self.effective_contains = effective_contains
         self._lock = threading.RLock()
@@ -118,6 +125,7 @@ class RobotRecoveryCoordinator:
         self._arrive_since = None
         self._guidance_start_xy = None
         self._navigation_active_seen = False
+        self.guidance_controller=guidance_controller;self._velocity_sequence=0
 
     def request_goto(self, code_id, *, now):
         target = get_qr_target(code_id)
@@ -137,6 +145,9 @@ class RobotRecoveryCoordinator:
             self._error = None
             self._qr_evidence.clear()
             external_xy = self._observation.training_xy
+            if self.guidance_controller is not None:
+                self._state=RobotControlState.EXTERNAL_TURN
+                return CommandResult(True)
             if math.dist(external_xy, telemetry.location_xy) > 0.5:
                 self.bridge.send(
                     "region_reloc", x=external_xy[0], y=external_xy[1],
@@ -175,7 +186,8 @@ class RobotRecoveryCoordinator:
         with self._lock:
             if self._state in (RobotControlState.STOPPING, RobotControlState.STOPPED_DISABLED):
                 return CommandResult(True)
-            self.bridge.send("stop_navigation")
+            if self.guidance_controller is not None and self._state in self.DIRECT:self.bridge.send("manual_velocity_stop")
+            else:self.bridge.send("stop_navigation")
             self.bridge.send("disable")
             self._state = RobotControlState.STOPPING
             self._last_stop_reason = reason.value
@@ -215,7 +227,7 @@ class RobotRecoveryCoordinator:
                 self.request_stop(StopReason.GEOFENCE_ALARM, now=observation.timestamp)
                 return self.snapshot()
             telemetry = self.bridge.latest_telemetry()
-            if self._state in self.ACTIVE and telemetry is not None:
+            if self._state in {RobotControlState.EXTERNAL_GUIDANCE,RobotControlState.QR_FINE_NAV} and telemetry is not None:
                 move_state = telemetry.move_state.strip().lower()
                 if move_state in {"moving", "rotate", "back", "middle", "run"}:
                     self._navigation_active_seen = True
@@ -228,6 +240,8 @@ class RobotRecoveryCoordinator:
                     return self.snapshot()
             if self._state is RobotControlState.EXTERNAL_GUIDANCE:
                 self._observe_guidance(observation)
+            if self._state in self.DIRECT:
+                self._observe_direct(observation)
             if self._state is RobotControlState.QR_FINE_NAV:
                 self._observe_arrival(observation)
             if self._state is RobotControlState.STOPPING:
@@ -249,6 +263,18 @@ class RobotRecoveryCoordinator:
             )
             self._last_external_at = observation.timestamp
         self._observe_qr(telemetry, observation)
+
+    def _observe_direct(self,observation):
+        telemetry=self.bridge.latest_telemetry();target=get_qr_target(self._active_target)
+        qr_fresh=bool(telemetry and telemetry.detected_qr_id==self._active_target and telemetry.qr_detected_at is not None and observation.timestamp-telemetry.qr_detected_at<=1.0)
+        decision=self.guidance_controller.step(GuidanceInput(observation.timestamp,tuple(observation.training_xy),telemetry.theta,(target.x_m,target.y_m),target.yaw_rad,qr_fresh,observation.speed_mps,0.0,self.effective_contains(tuple(observation.training_xy))))
+        if decision.stop_reason:
+            self.bridge.send("manual_velocity_stop");self.bridge.send("disable");self._state=RobotControlState.STOPPING;self._error=decision.stop_reason;self._last_stop_reason=decision.stop_reason;return
+        self._state=RobotControlState(decision.state)
+        if decision.arrived:
+            for _ in range(5):self.bridge.send("manual_velocity_stop")
+            return
+        self._velocity_sequence+=1;self.bridge.send("manual_velocity",sequence=self._velocity_sequence,linear_x_mps=decision.linear_x_mps,angular_z_radps=decision.angular_z_radps,valid_for_s=.2)
 
     def _observe_qr(self, telemetry, observation):
         if telemetry is None or telemetry.detected_qr_id is None or telemetry.detected_qr_xy is None or telemetry.qr_detected_at is None:
