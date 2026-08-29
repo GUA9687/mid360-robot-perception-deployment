@@ -40,7 +40,7 @@
 - 当前朝向下Mid-360点云几何中心末20帧中位约 `(-0.0559,1.1139)`，距QR21地图点约0.127 m，静止点云速度中位仍约0.022 m/s；二者受可见面和滤波抖动影响，不适合作为二维码接管后的厘米级到达/静止判据。
 - 到达合同改为：fresh目标QR报告位置误差≤0.12 m、QR/LiDAR差异≤0.30 m、底盘cmd/odom线速度≤0.01 m/s且角速度≤0.01 rad/s保持0.5秒；到达阶段始终输出零线速和零角速，不强制二维码地图yaw。
 - 无运动现场验收30帧中29帧TRACKING，末10帧均FRESH/TRACKING；QR误差0.00767 m、QR/LiDAR差异0.11889 m，纯控制器由零速度 `FINAL_ALIGN` 在0.51秒后进入零速度 `ARRIVED`，发布命令数0，底盘始终失能。
-- 正式8766旧进程的prior在机器人IP改为172.20.0.47后未传递 `HostKeyAlias=192.168.2.123`，导致strict known_hosts连接失败并最终STALE/LOST；一次性验收使用同一管线和fresh只读先验，不修改正式服务。该参数传递缺口需要单独TDD修复。
+- 正式8766旧进程的prior在机器人IP改为172.20.0.47后未传递 `HostKeyAlias=192.168.2.123`，导致strict known_hosts连接失败并最终STALE/LOST。分支已按TDD贯通 web CLI→monitoring factory→prior source；真实strict SSH约4.5秒启动后收到47条prior，临时live连续5帧FRESH/TRACKING、age约0.003–0.066秒。正式8766需合并重启后生效。
 
 ## 2026-08-29 固定背景真实场景底图
 

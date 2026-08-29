@@ -395,12 +395,14 @@ class LiveMonitoringEngine:
         robot_host,
         robot_key,
         robot_known_hosts,
+        robot_host_key_alias,
     ):
         data = json.loads(Path(map_transform_path).read_text(encoding="utf-8"))
         rotation = np.asarray(data["rotation_training_from_ground_rows"], dtype=np.float64)
         translation = np.asarray(data["translation_training_from_ground_m"], dtype=np.float64)
         prior_source = SshRobotPriorSource(
-            robot_host, robot_key, robot_known_hosts, rotation, translation
+            robot_host, robot_key, robot_known_hosts, rotation, translation,
+            host_key_alias=robot_host_key_alias,
         )
         site_map = build_static_site_map_from_paths(
             background_path,

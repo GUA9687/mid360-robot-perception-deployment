@@ -72,12 +72,13 @@ class RobotPriorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             key=Path(directory)/"key"; known=Path(directory)/"known"
             key.write_text("x"); known.write_text("x")
-            source=SshRobotPriorSource("172.20.0.47",key,known,np.eye(2),np.zeros(2))
+            source=SshRobotPriorSource("172.20.0.47",key,known,np.eye(2),np.zeros(2),host_key_alias="192.168.2.123")
             process=mock.MagicMock(); process.stdout=io.StringIO(""); process.poll.return_value=0
             with mock.patch("subprocess.Popen",return_value=process) as popen:
                 source.start(); source.close()
             command=popen.call_args.args[0]
         self.assertIn("python3 -u /opt/ros/humble/bin/ros2 topic echo /location --csv",command[-1])
+        self.assertIn("HostKeyAlias=192.168.2.123",command)
 
 
 if __name__ == "__main__":

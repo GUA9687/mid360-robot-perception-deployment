@@ -32,7 +32,7 @@
 - 按TDD移除二维码地图yaw末端旋转，并进一步把fresh目标QR位置作为Mid-360到二维码定位的交接条件；fresh但位置未确认仍爬行，QR/LiDAR差异>0.30 m统一零速后失能。
 - 静止判断改用底盘cmd/odom的线速度和角速度，避免Mid-360静止速度约0.022 m/s的点云抖动阻止ARRIVED，同时防止原地旋转时过早到达；网页把兼容状态 `FINAL_ALIGN` 显示为“二维码确认”。
 - 无运动现场验收：30帧中29帧TRACKING，末10帧均FRESH；QR/LiDAR差异0.11889 m，首帧零速度二维码确认，0.51秒后零速度ARRIVED，未连接控制桥、未发布命令，底盘全程失能。
-- 同时发现正式8766的SSH prior未使用已配置HostKeyAlias，机器人IP切换后其状态为STALE/LOST；记录为合并前待修复项，未重启或修改正式服务。
+- 同时发现正式8766的SSH prior未使用已配置HostKeyAlias，机器人IP切换后其状态为STALE/LOST；按TDD将alias从web CLI贯通到prior SSH参数，真实临时live在约4.5秒启动后连续5帧FRESH/TRACKING。未重启正式8766，修复将在合并后生效。
 
 ## 2026-08-29：启动固定背景真实场景底图设计
 

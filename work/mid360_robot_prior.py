@@ -98,10 +98,13 @@ class RobotPriorBuffer:
 class SshRobotPriorSource:
     """Own a strict-key SSH process that streams robot `/location` CSV rows."""
 
-    def __init__(self, host, key_path, known_hosts_path, rotation, translation):
+    def __init__(self, host, key_path, known_hosts_path, rotation, translation, *, host_key_alias):
         if not isinstance(host, str) or not host or any(char.isspace() for char in host):
             raise ValueError("host must be a non-empty address without whitespace")
+        if not isinstance(host_key_alias, str) or not host_key_alias or any(char.isspace() for char in host_key_alias):
+            raise ValueError("host_key_alias must be a non-empty address without whitespace")
         self.host = host
+        self.host_key_alias = host_key_alias
         self.key_path = Path(key_path)
         self.known_hosts_path = Path(known_hosts_path)
         if not self.key_path.is_file() or not self.known_hosts_path.is_file():
@@ -133,6 +136,8 @@ class SshRobotPriorSource:
             "KbdInteractiveAuthentication=no",
             "-o",
             "StrictHostKeyChecking=yes",
+            "-o",
+            f"HostKeyAlias={self.host_key_alias}",
             "-o",
             f"UserKnownHostsFile={self.known_hosts_path}",
             f"root@{self.host}",

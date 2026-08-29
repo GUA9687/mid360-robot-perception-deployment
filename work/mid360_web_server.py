@@ -105,6 +105,7 @@ def build_engine(args):
         robot_host=args.robot_host,
         robot_key=args.robot_key,
         robot_known_hosts=args.robot_known_hosts,
+        robot_host_key_alias=args.robot_host_key_alias,
     )
     bridge = SshRobotBridgeClient(SshRobotBridgeConfig(
         args.robot_host, "root", args.robot_key, args.robot_known_hosts,

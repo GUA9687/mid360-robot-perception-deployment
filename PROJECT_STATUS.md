@@ -7,12 +7,12 @@
 ### Phase 13 功能分支（尚未合并）
 
 - `codex/robot-control-guidance` 已实现底盘停止、二维码注册表、机器人ROS桥、严格SSH、控制状态机、受限API、地图二维码和右侧Go to/停止/解除停止UI。
-- 离线/模拟/浏览器验证为197项测试全通过；机器人静止stop/disable/enable闭环通过。
+- 离线/模拟/浏览器验证为198项测试全通过；机器人静止stop/disable/enable闭环通过。
 - 原生MoveCtrl/`/pose_nav`路线不可用后，方案2固定Mid-360直接低速速度闭环已完成分级运动验证。
 - 分支未合并，正式main服务仍保持只读监控；机器人最终底盘失能、速度0。
 - QR21人工重新对准后fresh识别成功：二维码位置误差7.7 mm、score 0.99976、当前yaw约1.4974 rad；二维码地图yaw不再作为固定终点朝向。
 - 无运动ARRIVED验收通过：30帧Mid-360中29帧TRACKING，QR/LiDAR差异0.119 m；0.51秒内两次决策均为零速度并从二维码确认进入ARRIVED，发布命令0。
-- 正式8766仍运行main；其robot prior在机器人IP切换后缺少HostKeyAlias而变为STALE/LOST，分支合并前需单独修复并回归。
+- 机器人IP切换后的prior HostKeyAlias参数已在分支贯通；真实临时live管线连续5帧FRESH/TRACKING。正式8766仍运行main，需合并并重启后生效。
 
 - 确认外部 ROS 1 主机稳定发布 `/livox/lidar`，约 10 Hz、约 2 万点/帧。
 - 保存首帧点云和第一份 rosbag，并验证离线回放和 NPZ 往返。
