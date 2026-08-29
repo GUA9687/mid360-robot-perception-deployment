@@ -167,6 +167,14 @@ class RobotRecoveryCoordinatorTests(unittest.TestCase):
         bridge.telemetry=replace(bridge.telemetry,timestamp=10.7,chassis_enabled=False);control.observe(observation(10.7))
         self.assertEqual((control.snapshot().state,control.snapshot().error),("STOPPED_DISABLED","CHASSIS_DISABLED"))
 
+    def test_idle_disabled_chassis_is_exposed_as_stopped_disabled(self):
+        bridge=FakeBridge();bridge.telemetry=replace(bridge.telemetry,timestamp=10.0,chassis_enabled=False)
+        control=RobotRecoveryCoordinator(bridge,effective_contains=lambda _xy:True)
+        snapshot=control.observe(observation(10.0))
+        self.assertEqual(snapshot.state,"STOPPED_DISABLED")
+        self.assertFalse(snapshot.can_goto)
+        self.assertTrue(snapshot.can_enable)
+
     def test_direct_controller_completes_synthetic_qr21_without_disable(self):
         controller=ExternalGuidanceController(GuidanceConfig.from_json(Path(__file__).parent/"config"/"mount_v2_external_guidance.json"))
         bridge=FakeBridge();bridge.telemetry=replace(bridge.telemetry,theta=1.4974,chassis_speed_mps=0.0,cmd_speed_mps=0.0)

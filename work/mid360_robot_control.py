@@ -232,6 +232,8 @@ class RobotRecoveryCoordinator:
                 self.request_stop(StopReason.GEOFENCE_ALARM, now=observation.timestamp)
                 return self.snapshot()
             telemetry = self.bridge.latest_telemetry()
+            if telemetry is not None and not telemetry.chassis_enabled and self._state in {RobotControlState.READY,RobotControlState.ARRIVED}:
+                self._state=RobotControlState.STOPPED_DISABLED
             if self._state in {RobotControlState.EXTERNAL_GUIDANCE,RobotControlState.QR_FINE_NAV} and telemetry is not None:
                 move_state = telemetry.move_state.strip().lower()
                 if move_state in {"moving", "rotate", "back", "middle", "run"}:
