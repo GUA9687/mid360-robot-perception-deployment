@@ -17,6 +17,7 @@
 - Do not call `/pose_nav` or navigation goto `MoveCtrl`.
 - Abnormal stop is zero then `/disable`; normal arrival stays enabled.
 - QR-less cold start remains unsupported; API accepts only server-owned QR IDs.
+- QR-map `yaw` is metadata, not an arrival heading; the next command starts from the current measured robot yaw.
 - Use TDD and one commit per task.
 
 ---
@@ -37,7 +38,7 @@ self.assertEqual(creep.state,"QR_CREEP");self.assertLessEqual(creep.linear_x_mps
 ```
 
 - [ ] Run `python -m unittest work.test_mid360_external_guidance -v`; require RED because the module is absent.
-- [ ] Implement finite immutable config, wrapped-angle proportional control, 12° turn gate, 25° re-turn gate, 0.35 m creep gate, 0.12 m final distance, and 8° final yaw.
+- [ ] Implement finite immutable config, wrapped-angle proportional control, 12° turn gate, 25° re-turn gate, 0.35 m creep gate, and 0.12 m final distance.
 - [ ] Run focused tests and full suite; require GREEN.
 - [ ] Commit `feat: add external guidance controller`.
 
@@ -89,7 +90,7 @@ self.assertEqual(control.snapshot().state,"ARRIVED")
 
 **Files:** Extend integration tests and persistent progress documents.
 
-- [ ] Add a deterministic full-route test traversing every state, detecting target QR, aligning yaw, emitting five zero frames, and never exceeding 0.08/0.05/0.12 limits.
+- [ ] Add a deterministic full-route test traversing every state, detecting target QR, confirming stationary arrival without a forced final yaw, emitting five zero frames, and never exceeding 0.08/0.05/0.12 limits.
 - [ ] Add every stop reason and confirm zero then disable ordering.
 - [ ] Run the complete unittest suite, py_compile, node check, diff check, and secret scan.
 - [ ] Run demo browser QA on port 8876 at desktop and 390×844; verify diagnostics, QR selection without command, and clean console.
@@ -103,12 +104,50 @@ self.assertEqual(control.snapshot().state,"ARRIVED")
 - [ ] Rotate at most 10–15°, then zero and disable.
 - [ ] Drive at most 0.10 m, then zero and disable; verify Mid-360 direction/distance.
 - [ ] Return to start with the same limits.
-- [ ] Execute QR13→QR21; require QR creep ≤0.05 m/s and final position/yaw/0.5 s hold.
+- [ ] Execute QR13→QR21; require QR creep ≤0.05 m/s, fresh QR21, final position≤0.12 m, and 0.5 s stationary hold without forced final rotation.
 - [ ] Verify manual stop and stationary test-geofence ALARM stop.
 - [ ] Save commands, positions, yaw, QR, speeds, safety, stop results, and hashes.
 - [ ] Run fresh complete verification and code review; merge locally only if every gate passes.
 
 Any failed live step leaves the robot disabled and ends escalation.
+
+### Task 7: QR Arrival Uses Position, Not QR-Map Yaw
+
+**Files:**
+- Modify: `work/test_mid360_external_guidance.py`
+- Modify: `work/mid360_external_guidance.py`
+- Modify: `work/test_mid360_robot_control.py`
+- Modify: `work/test_mid360_web_assets.py`
+- Modify: `work/web/app.js`
+- Modify: `PROJECT_STATUS.md`, `task_plan.md`, `findings.md`, `progress.md`
+
+**Interfaces:** Keep `GuidanceInput.target_yaw` and API state `FINAL_ALIGN` for compatibility. `ExternalGuidanceController.step()` must ignore `target_yaw` only after the target QR is fresh and distance is at most `final_distance_m`. The web maps raw `FINAL_ALIGN` to the user-facing label `二维码确认`.
+
+- [ ] **Step 1: Write the controller regression test.** Add a case whose current yaw is the live QR21 value `1.4974 rad` while QR21 map yaw remains `0.0`; at `(0.002, 1.0074)`, fresh target QR and zero speed, both hold samples must command zero angular velocity and the second must be `ARRIVED`.
+
+```python
+first = self.c.step(inp(20.0, xy=(.002, 1.0074), theta=1.4974,
+                        target=(0, 1), target_yaw=0, qr=True, speed=0))
+second = self.c.step(inp(20.51, xy=(.002, 1.0074), theta=1.4974,
+                         target=(0, 1), target_yaw=0, qr=True, speed=0))
+self.assertEqual((first.state, first.angular_z_radps), ("FINAL_ALIGN", 0.0))
+self.assertEqual((second.state, second.angular_z_radps, second.arrived),
+                 ("ARRIVED", 0.0, True))
+```
+
+- [ ] **Step 2: Verify RED.** Run `python -m unittest work.test_mid360_external_guidance.GuidanceTests.test_fresh_qr_arrival_does_not_force_map_yaw -v`; require failure because the old controller emits a negative angular command.
+
+- [ ] **Step 3: Implement the minimal controller correction.** In the fresh-QR/final-distance branch, remove target-yaw error control; emit `FINAL_ALIGN` with zero linear/angular command while the speed/0.5 s hold is incomplete, then `ARRIVED`. Preserve target bearing control before the final-distance branch and every existing stop condition.
+
+- [ ] **Step 4: Add the coordinator regression.** Keep `theta=1.4974` throughout the QR21 synthetic arrival; assert `ARRIVED`, exactly five `manual_velocity_stop` commands, no `disable`, and no nonzero angular command after the first final-distance sample.
+
+- [ ] **Step 5: Add and implement the web-label contract.** The asset test must require the literal user-facing label `二维码确认`; add a small `controlStateLabel` mapping and render raw `FINAL_ALIGN` through it while leaving every other unknown/raw state unchanged.
+
+- [ ] **Step 6: Verify GREEN.** Run focused controller/coordinator/web tests, then the complete unittest suite, Python compile, `node --check work/web/app.js`, `git diff --check`, and the repository secret scan.
+
+- [ ] **Step 7: Perform a no-motion QR21 acceptance.** With the chassis disabled, read fresh `/agv/result`, `/location`, `/t4b/state`, and the Mid-360 snapshot. Feed the captured values to the corrected pure controller; require QR21 fresh, distance≤0.12 m, zero output for the full hold, and `ARRIVED`. Do not enable or publish velocity.
+
+- [ ] **Step 8: Record evidence and commit.** Update the four persistent project records with the observed QR21 values and no-motion result, then commit only branch-owned files as `fix: complete QR arrival without forced yaw`.
 
 ## Self-Review
 
@@ -116,5 +155,6 @@ Any failed live step leaves the robot disabled and ends escalation.
 - [x] No native navigation goto remains.
 - [x] Every abnormal path reaches zero plus disable.
 - [x] Normal arrival stays enabled.
+- [x] QR-map yaw is not treated as a required robot arrival heading.
 - [x] Each requirement maps to a task; names and limits are consistent.
 - [x] No placeholders remain.
