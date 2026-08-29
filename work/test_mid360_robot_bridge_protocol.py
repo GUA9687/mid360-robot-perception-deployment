@@ -35,5 +35,12 @@ class BridgeProtocolTests(unittest.TestCase):
             with self.subTest(pose=pose), self.assertRaises(ValueError):
                 encode_message("goto", {"code_id": "00000021", "pose": pose})
 
+    def test_manual_velocity_accepts_limits_and_rejects_invalid_frames(self):
+        valid={"sequence":1,"linear_x_mps":.08,"angular_z_radps":.12,"valid_for_s":.25}
+        self.assertEqual(decode_message(encode_message("manual_velocity",valid))["sequence"],1)
+        for update in ({"sequence":True},{"linear_x_mps":.081},{"angular_z_radps":.121},{"valid_for_s":.251},{"valid_for_s":0}):
+            payload={**valid,**update}
+            with self.subTest(update=update),self.assertRaises(ValueError):encode_message("manual_velocity",payload)
+
 
 if __name__ == "__main__": unittest.main()

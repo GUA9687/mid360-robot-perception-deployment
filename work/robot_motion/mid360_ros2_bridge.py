@@ -31,8 +31,16 @@ def dispatch(message, adapter):
     if kind == "disable": return adapter.disable()
     if kind == "enable": return adapter.enable()
     if kind == "stop_external_pose": return True
+    if kind == "manual_velocity":
+        adapter.publish_manual_velocity(message["sequence"],message["linear_x_mps"],message["angular_z_radps"],message["valid_for_s"]);return True
+    if kind == "manual_velocity_stop": adapter.stop_manual_velocity();return True
     if kind == "shutdown": return False
     raise ValueError(f"unsupported command: {kind}")
+
+def enforce_velocity_expiry(adapter,now=None):
+    deadline=getattr(adapter,"velocity_deadline",None);now=time.monotonic() if now is None else float(now)
+    if deadline is None or now<=deadline:return False
+    adapter.stop_manual_velocity();adapter.disable();adapter.velocity_deadline=None;return True
 
 
 def _write(stream, message):
@@ -66,8 +74,12 @@ def run_bridge(input_stream, output_stream, adapter, *, heartbeat_timeout=0.75):
                 _write(output_stream, {"kind":"result","ok":False,"error":str(error)})
     finally:
         if bool(getattr(adapter, "active", False)):
-            try: adapter.stop_navigation()
-            finally: adapter.disable()
+            if getattr(adapter,"velocity_deadline",None) is not None:
+                try:adapter.stop_manual_velocity()
+                finally:adapter.disable()
+            else:
+                try: adapter.stop_navigation()
+                finally: adapter.disable()
 
 
 class LockedWriter:
@@ -94,6 +106,7 @@ class RclpyRosAdapter:
         self._lock = threading.RLock(); self.active = False
         self._location = None; self._move_state = ""; self._cmd_speed = 0.0
         self._chassis = {}; self._vcu = {}; self._qr = None
+        self._last_velocity_sequence=-1;self.velocity_deadline=None
         self.node.create_subscription(Location, "/location", self._on_location, 10)
         self.node.create_subscription(AgvCodeResult, "/agv/result", self._on_qr, 10)
         self.node.create_subscription(String, "/move_state", self._on_move_state, 10)
@@ -102,6 +115,7 @@ class RclpyRosAdapter:
         self.node.create_subscription(String, "/vcu_safety", self._on_vcu, 10)
         self.external_pub = self.node.create_publisher(Location, "/livox_location", 10)
         self.reloc_pub = self.node.create_publisher(Pose, "/region_reloc", 10)
+        self.manual_velocity_pub = self.node.create_publisher(Twist, "/middleware/manual_control_cmd_vel", 10)
         self.move_client = self.node.create_client(MoveCtrl, "/slam/move_base/move_control")
         self.disable_client = self.node.create_client(Trigger, "/disable")
         self.enable_client = self.node.create_client(Trigger, "/enable")
@@ -160,6 +174,13 @@ class RclpyRosAdapter:
         request=self.MoveCtrl.Request(); request.ctrl_type=0; result=int(self._call(self.move_client,request).result); self.active=False; return result
     def disable(self): return bool(self._call(self.disable_client, __import__("std_srvs.srv",fromlist=["Trigger"]).Trigger.Request()).success)
     def enable(self): return bool(self._call(self.enable_client, __import__("std_srvs.srv",fromlist=["Trigger"]).Trigger.Request()).success)
+    def publish_manual_velocity(self,sequence,linear,angular,valid_for_s):
+        if sequence<=self._last_velocity_sequence:raise ValueError("velocity sequence replay")
+        if abs(linear)>.08 or abs(angular)>.12 or not 0<valid_for_s<=.25:raise ValueError("velocity limits")
+        msg=__import__("geometry_msgs.msg",fromlist=["Twist"]).Twist();msg.linear.x=float(linear);msg.angular.z=float(angular);self.manual_velocity_pub.publish(msg)
+        self._last_velocity_sequence=sequence;self.velocity_deadline=time.monotonic()+float(valid_for_s);self.active=True
+    def stop_manual_velocity(self):
+        msg=__import__("geometry_msgs.msg",fromlist=["Twist"]).Twist();self.manual_velocity_pub.publish(msg);self.active=False;self.velocity_deadline=None
     def close(self):
         self.executor.shutdown(); self.node.destroy_node(); self.rclpy.shutdown(); self.thread.join(timeout=1.0)
 
@@ -170,7 +191,7 @@ def main():
     def emit_telemetry():
         seq=0
         while not stopped.wait(0.1):
-            seq+=1; _write(writer,{"kind":"telemetry","seq":seq,"monotonic":time.monotonic(),**adapter.telemetry()})
+            enforce_velocity_expiry(adapter);seq+=1; _write(writer,{"kind":"telemetry","seq":seq,"monotonic":time.monotonic(),**adapter.telemetry()})
     thread=threading.Thread(target=emit_telemetry,daemon=True); thread.start()
     try: run_bridge(sys.stdin,writer,adapter)
     finally: stopped.set(); thread.join(timeout=1.0); adapter.close()

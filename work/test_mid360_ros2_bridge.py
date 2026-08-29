@@ -2,12 +2,12 @@ import io
 import unittest
 
 try:
-    from robot_motion.mid360_ros2_bridge import dispatch, run_bridge
+    from robot_motion.mid360_ros2_bridge import dispatch, enforce_velocity_expiry, run_bridge
 except (ImportError, ModuleNotFoundError):
     try:
-        from work.robot_motion.mid360_ros2_bridge import dispatch, run_bridge
+        from work.robot_motion.mid360_ros2_bridge import dispatch, enforce_velocity_expiry, run_bridge
     except (ImportError, ModuleNotFoundError):
-        dispatch = run_bridge = None
+        dispatch = enforce_velocity_expiry = run_bridge = None
 
 
 class FakeAdapter:
@@ -19,6 +19,8 @@ class FakeAdapter:
     def stop_navigation(self): self.active=False; self.calls.append(("stop_navigation",)); return 0
     def disable(self): self.calls.append(("disable",)); return True
     def enable(self): self.calls.append(("enable",)); return True
+    def publish_manual_velocity(self,sequence,linear,angular,valid_for_s):self.active=True;self.velocity_deadline=valid_for_s;self.calls.append(("velocity",linear,angular))
+    def stop_manual_velocity(self):self.active=False;self.calls.append(("velocity",0.0,0.0))
 
 
 class RobotBridgeTests(unittest.TestCase):
@@ -39,6 +41,12 @@ class RobotBridgeTests(unittest.TestCase):
         adapter=FakeAdapter(active=False)
         run_bridge(io.BytesIO(b""),io.BytesIO(),adapter)
         self.assertEqual(adapter.calls,[])
+
+    def test_velocity_expiry_publishes_zero_then_disables(self):
+        adapter=FakeAdapter();dispatch({"kind":"manual_velocity","sequence":1,"linear_x_mps":.05,"angular_z_radps":.03,"valid_for_s":.2},adapter)
+        adapter.velocity_deadline=.2
+        self.assertTrue(enforce_velocity_expiry(adapter,now=.21))
+        self.assertEqual(adapter.calls[-2:],[("velocity",0.0,0.0),("disable",)])
 
 
 if __name__ == "__main__": unittest.main()

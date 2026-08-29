@@ -5,7 +5,7 @@ import math
 
 
 COMMAND_KINDS = {
-    "heartbeat", "external_pose", "region_reloc", "goto", "stop_navigation",
+    "heartbeat", "external_pose", "region_reloc", "goto", "stop_navigation", "manual_velocity", "manual_velocity_stop",
     "stop_external_pose", "disable", "enable", "shutdown", "telemetry", "result",
 }
 POSE_FIELDS = {"external_pose": ("x", "y", "theta", "score"), "region_reloc": ("x", "y", "theta")}
@@ -39,6 +39,11 @@ def _validate(message):
             raise ValueError("goto pose must contain three numbers")
         for index, value in enumerate(pose):
             _number(value, f"pose[{index}]")
+    if kind == "manual_velocity":
+        if set(message)!={"kind","sequence","linear_x_mps","angular_z_radps","valid_for_s"}:raise ValueError("manual_velocity fields are invalid")
+        if isinstance(message.get("sequence"),bool) or not isinstance(message.get("sequence"),int):raise ValueError("sequence must be an integer")
+        linear=_number(message.get("linear_x_mps"),"linear_x_mps");angular=_number(message.get("angular_z_radps"),"angular_z_radps");valid=_number(message.get("valid_for_s"),"valid_for_s")
+        if abs(linear)>.08 or abs(angular)>.12 or not 0<valid<=.25:raise ValueError("manual velocity exceeds limits")
     if "seq" in message and (isinstance(message["seq"], bool) or not isinstance(message["seq"], int)):
         raise ValueError("seq must be an integer")
     return message
