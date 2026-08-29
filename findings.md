@@ -41,6 +41,7 @@
 - 到达合同改为：fresh目标QR报告位置误差≤0.12 m、QR/LiDAR差异≤0.30 m、底盘cmd/odom线速度≤0.01 m/s且角速度≤0.01 rad/s保持0.5秒；到达阶段始终输出零线速和零角速，不强制二维码地图yaw。
 - 无运动现场验收30帧中29帧TRACKING，末10帧均FRESH/TRACKING；QR误差0.00767 m、QR/LiDAR差异0.11889 m，纯控制器由零速度 `FINAL_ALIGN` 在0.51秒后进入零速度 `ARRIVED`，发布命令数0，底盘始终失能。
 - 正式8766旧进程的prior在机器人IP改为172.20.0.47后未传递 `HostKeyAlias=192.168.2.123`，导致strict known_hosts连接失败并最终STALE/LOST。分支已按TDD贯通 web CLI→monitoring factory→prior source；真实strict SSH约4.5秒启动后收到47条prior，临时live连续5帧FRESH/TRACKING、age约0.003–0.066秒。正式8766需合并重启后生效。
+- 首次fast-forward后在main实测发现6项测试读取了用户网页保存的运行态围栏，并硬编码期待默认版本；三份用户围栏工件哈希均未改变。新增独立 `work/testdata/mount_v2_default_geofence.json`，四组测试改用确定性夹具，运行态配置与测试基线不再耦合。
 
 ## 2026-08-29 固定背景真实场景底图
 

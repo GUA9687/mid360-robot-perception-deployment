@@ -1,0 +1,16 @@
+{
+  "schema": "mid360-geofence-v1",
+  "version": "mount-v2-default-v1",
+  "coordinate_frame": "training_map",
+  "polygon_vertices": [
+    [-2.65, -2.65],
+    [0.65, -2.65],
+    [0.65, 1.65],
+    [-2.65, 1.65]
+  ],
+  "robot_radius_m": 0.35,
+  "calibration_margin_m": 0.15,
+  "warning_distance_m": 0.20,
+  "alarm_delay_s": 0.30,
+  "recovery_delay_s": 1.00
+}

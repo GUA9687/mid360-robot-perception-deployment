@@ -35,8 +35,8 @@ except (ImportError, ModuleNotFoundError):
         bounded_xy = None
 
 
-PRODUCTION_CONFIG = (
-    Path(__file__).resolve().parent / "config" / "mount_v2_geofence.json"
+TEST_CONFIG = (
+    Path(__file__).resolve().parent / "testdata" / "mount_v2_default_geofence.json"
 )
 
 
@@ -95,7 +95,7 @@ class DemoMonitoringEngineTests(unittest.TestCase):
         """Catches a decorative demo that bypasses the real geofence/alarm code."""
         with tempfile.TemporaryDirectory() as directory:
             engine = DemoMonitoringEngine(
-                PRODUCTION_CONFIG, events_path=Path(directory) / "events.jsonl"
+                TEST_CONFIG, events_path=Path(directory) / "events.jsonl"
             )
             inside = engine.step(0.0)
             pending = engine.step(8.0)
@@ -120,7 +120,7 @@ class DemoMonitoringEngineTests(unittest.TestCase):
         """Catches the web demo using AlarmManager's Windows sound default."""
         with tempfile.TemporaryDirectory() as directory:
             events = Path(directory) / "events.jsonl"
-            engine = DemoMonitoringEngine(PRODUCTION_CONFIG, events_path=events)
+            engine = DemoMonitoringEngine(TEST_CONFIG, events_path=events)
             engine.step(8.0)
             first = engine.step(8.31)
             second = engine.step(8.60)
@@ -138,7 +138,7 @@ class DemoMonitoringEngineTests(unittest.TestCase):
                 '{"event":"triggered","alarm_id":"alarm-000005"}\n',
                 encoding="utf-8",
             )
-            engine = DemoMonitoringEngine(PRODUCTION_CONFIG, events_path=events)
+            engine = DemoMonitoringEngine(TEST_CONFIG, events_path=events)
             engine.step(8.0)
             alarm = engine.step(8.31)
 
@@ -160,7 +160,7 @@ class LiveMonitoringEngineTests(unittest.TestCase):
         """Catches live web startup requiring a manually copied lidar seed."""
         with tempfile.TemporaryDirectory() as directory:
             engine = LiveMonitoringEngine.for_observation_tests(
-                PRODUCTION_CONFIG,
+                TEST_CONFIG,
                 events_path=Path(directory) / "events.jsonl",
                 rotation_training_from_ground=np.eye(2),
                 translation_training_from_ground=np.zeros(2),
@@ -186,7 +186,7 @@ class LiveMonitoringEngineTests(unittest.TestCase):
         """Catches arbitrary foreground auto-initializing without the approved weak prior."""
         with tempfile.TemporaryDirectory() as directory:
             engine = LiveMonitoringEngine.for_observation_tests(
-                PRODUCTION_CONFIG,
+                TEST_CONFIG,
                 events_path=Path(directory) / "events.jsonl",
                 rotation_training_from_ground=np.eye(2),
                 translation_training_from_ground=np.zeros(2),

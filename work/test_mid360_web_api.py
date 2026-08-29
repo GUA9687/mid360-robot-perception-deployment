@@ -175,7 +175,7 @@ class WebApiTests(unittest.TestCase):
     def test_geofence_preview_and_save_routes_use_manager_and_client_ip(self):
         """Catches API edits bypassing validation, backup, or source-IP audit."""
         config_path = Path(self.temp.name) / "geofence.json"
-        source = Path(__file__).resolve().parent / "config" / "mount_v2_geofence.json"
+        source = Path(__file__).resolve().parent / "testdata" / "mount_v2_default_geofence.json"
         config_path.write_bytes(source.read_bytes())
         manager = GeofenceConfigManager(config_path)
         app = create_app(self.engine, self.web, config_manager=manager)

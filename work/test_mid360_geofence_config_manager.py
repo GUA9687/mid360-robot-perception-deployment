@@ -17,7 +17,7 @@ except (ImportError, ModuleNotFoundError):
         GeofenceConfigManager = None
 
 
-SOURCE_CONFIG = Path(__file__).resolve().parent / "config" / "mount_v2_geofence.json"
+SOURCE_CONFIG = Path(__file__).resolve().parent / "testdata" / "mount_v2_default_geofence.json"
 VALID_VERTICES = [[-2.7, -2.7], [0.7, -2.7], [0.7, 1.7], [-2.7, 1.7]]
 
 

@@ -5,7 +5,7 @@ import unittest
 from work.mid360_monitoring_engine import DemoMonitoringEngine
 
 
-CONFIG=Path(__file__).resolve().parent/"config"/"mount_v2_geofence.json"
+CONFIG=Path(__file__).resolve().parent/"testdata"/"mount_v2_default_geofence.json"
 
 
 class FakeControl:
