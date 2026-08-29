@@ -1,5 +1,18 @@
 # Mid-360 技术记忆
 
+## 2026-08-29 跟踪优化与虚拟围栏 MVP 设计输入
+
+- 用户确认最低目标是：机器人走出安全区域时报警；安全范围初值由项目自行决定，后续网页允许框选和修改。
+- 后续阶段再接机器人急停和 goto；当前第一增量必须先把感知、边界状态和报警事件做成可离线验证的只读闭环。
+- 当前跟踪候选、关联和 α-β 状态估计均为项目内纯 NumPy 实现；通用跟踪核心适合逐步升级，但固定雷达背景、坐标变换和场景规则仍需保留。
+- `mount_v2_ground_to_training_map_transform.json` 是研发级首版标定：XY RMSE 约 6.52 cm、最大约 8.84 cm，文件要求边界余量至少 15 cm。
+- Leg 4 QR11→QR18 已证明真实故障模式：机器人移动约 2.24 m，而错误轨迹仅移动约 1.46 cm；新暴露的静态前景通过几何过滤并保持在预测位置附近。
+- 第一版安全判定应使用 `training_map` 坐标、可编辑多边形、机器人平面安全包络和状态迟滞；不能只判断机器人中心点，也不能把单帧前景候选直接当机器人。
+- 机器人 `/location` 适合作为可选弱先验和冲突诊断，不能成为越界结论的唯一数据源，否则在机器人自身定位异常时会失去外部监督价值。
+- 当前系统 Python 和项目 Rerun venv 均为 3.13.5，项目 venv 为 NumPy 2.5.2、Rerun SDK 0.36.3；尚未安装 SciPy、Stone Soup 或 Open3D。
+- Stone Soup 1.9.1 在当前 Python 3.13 venv 的 `pip install --dry-run` 能解析出 Windows cp313 依赖，可作为成熟 Kalman、Mahalanobis 门控和关联框架。
+- Open3D 最新官方文档已列 Python 3.13，但当前项目 venv 的 PyPI 实测对 `open3d` 和 `open3d-cpu` 均返回 `No matching distribution found`。DBSCAN A/B 必须做成可插拔、非阻塞路径，并在可安装官方 wheel 的独立兼容环境中执行；不能为了 A/B 破坏现有 Rerun 环境。
+
 ## 当前迁移事实
 
 - 正式项目根：`C:\CODE\mid360雷达`。
