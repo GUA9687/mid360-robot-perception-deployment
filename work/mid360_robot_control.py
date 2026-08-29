@@ -1,0 +1,275 @@
+"""Pure single-robot recovery, QR handoff, and bottom-stop coordination."""
+
+from collections import deque
+from dataclasses import dataclass
+from enum import StrEnum
+import math
+import threading
+
+try:
+    from mid360_qr_targets import get_qr_target
+except ModuleNotFoundError:
+    from work.mid360_qr_targets import get_qr_target
+
+
+class RobotControlState(StrEnum):
+    DISCONNECTED = "DISCONNECTED"
+    READY = "READY"
+    EXTERNAL_GUIDANCE = "EXTERNAL_GUIDANCE"
+    QR_FINE_NAV = "QR_FINE_NAV"
+    ARRIVED = "ARRIVED"
+    STOPPING = "STOPPING"
+    STOPPED_DISABLED = "STOPPED_DISABLED"
+    STOP_FAILED = "STOP_FAILED"
+    FAILED = "FAILED"
+
+
+class StopReason(StrEnum):
+    MANUAL = "MANUAL"
+    GEOFENCE_ALARM = "GEOFENCE_ALARM"
+    TRACKING_LOST = "TRACKING_LOST"
+    QR_LIDAR_CONFLICT = "QR_LIDAR_CONFLICT"
+    BRIDGE_TIMEOUT = "BRIDGE_TIMEOUT"
+    NAVIGATION_FAILED = "NAVIGATION_FAILED"
+
+
+@dataclass(frozen=True, slots=True)
+class RobotTelemetry:
+    timestamp: float
+    connected: bool
+    location_xy: tuple[float, float] | None
+    theta: float | None
+    location_score: float | None
+    qr_initialized: bool
+    chassis_enabled: bool
+    chassis_speed_mps: float | None
+    cmd_speed_mps: float | None
+    vcu_safe: bool
+    move_state: str
+    detected_qr_id: str | None = None
+    detected_qr_xy: tuple[float, float] | None = None
+    qr_detected_at: float | None = None
+
+    @classmethod
+    def ready(cls, *, timestamp, xy, theta, location_score, chassis_enabled):
+        return cls(
+            float(timestamp), True, tuple(map(float, xy)), float(theta),
+            float(location_score), True, bool(chassis_enabled), 0.0, 0.0,
+            True, "finish",
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class MonitoringObservation:
+    timestamp: float
+    tracking_state: str
+    training_xy: tuple[float, float] | None
+    speed_mps: float | None
+    safety_state: str
+    lidar_online: bool
+
+
+@dataclass(frozen=True, slots=True)
+class CommandResult:
+    accepted: bool
+    error: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class RobotControlSnapshot:
+    connection: str
+    state: str
+    selected_target: str | None
+    active_target: str | None
+    localization_source: str
+    chassis_enabled: bool | None
+    qr_detected: str | None
+    distance_to_target_m: float | None
+    last_stop_reason: str | None
+    error: str | None
+    can_goto: bool
+    can_stop: bool
+    can_enable: bool
+
+    def to_dict(self):
+        return {name: getattr(self, name) for name in self.__dataclass_fields__}
+
+
+class RobotRecoveryCoordinator:
+    """Thread-safe policy engine; the injected bridge owns all I/O."""
+
+    ACTIVE = {RobotControlState.EXTERNAL_GUIDANCE, RobotControlState.QR_FINE_NAV}
+
+    def __init__(self, bridge, effective_contains, config=None):
+        self.bridge = bridge
+        self.effective_contains = effective_contains
+        self._lock = threading.RLock()
+        self._state = RobotControlState.READY
+        self._observation = None
+        self._tracking_since = None
+        self._uncertain_since = None
+        self._active_target = None
+        self._selected_target = None
+        self._last_stop_reason = None
+        self._error = None
+        self._last_external_at = -math.inf
+        self._qr_evidence = deque(maxlen=4)
+
+    def request_goto(self, code_id, *, now):
+        target = get_qr_target(code_id)
+        now = float(now)
+        with self._lock:
+            telemetry = self.bridge.latest_telemetry()
+            self._selected_target = code_id
+            error = self._goto_error(telemetry, target, now)
+            if error:
+                self._error = error
+                return CommandResult(False, error)
+            self._active_target = code_id
+            self._error = None
+            self._qr_evidence.clear()
+            external_xy = self._observation.training_xy
+            if math.dist(external_xy, telemetry.location_xy) > 0.5:
+                self.bridge.send(
+                    "region_reloc", x=external_xy[0], y=external_xy[1],
+                    theta=telemetry.theta,
+                )
+            self.bridge.send(
+                "goto", code_id=code_id,
+                pose=[target.x_m, target.y_m, target.yaw_rad],
+            )
+            self._state = RobotControlState.EXTERNAL_GUIDANCE
+            return CommandResult(True)
+
+    def _goto_error(self, telemetry, target, now):
+        if self._state in self.ACTIVE or self._state is RobotControlState.STOPPING:
+            return "NAVIGATION_ALREADY_ACTIVE"
+        if telemetry is None or not telemetry.connected or now - telemetry.timestamp > 0.75:
+            return "ROBOT_DISCONNECTED"
+        if not telemetry.qr_initialized:
+            return "COLD_START_UNSUPPORTED"
+        if not telemetry.vcu_safe or not telemetry.chassis_enabled:
+            return "CHASSIS_NOT_READY"
+        if self._observation is None or not self._observation.lidar_online:
+            return "LIDAR_OFFLINE"
+        if self._observation.safety_state == "ALARM":
+            return "GEOFENCE_ALARM"
+        if self._observation.tracking_state != "TRACKING" or self._tracking_since is None or now - self._tracking_since < 0.5:
+            return "TRACKING_NOT_STABLE"
+        if self._observation.training_xy is None or telemetry.location_xy is None or telemetry.theta is None:
+            return "LOCATION_UNAVAILABLE"
+        if not self.effective_contains((target.x_m, target.y_m)):
+            return "TARGET_OUTSIDE_GEOFENCE"
+        return None
+
+    def request_stop(self, reason, *, now):
+        reason = StopReason(reason)
+        with self._lock:
+            if self._state in (RobotControlState.STOPPING, RobotControlState.STOPPED_DISABLED):
+                return CommandResult(True)
+            self.bridge.send("stop_navigation")
+            self.bridge.send("disable")
+            self._state = RobotControlState.STOPPING
+            self._last_stop_reason = reason.value
+            self._error = reason.value if reason in (StopReason.QR_LIDAR_CONFLICT,) else None
+            return CommandResult(True)
+
+    def request_enable(self, *, now):
+        with self._lock:
+            telemetry = self.bridge.latest_telemetry()
+            if self._state is not RobotControlState.STOPPED_DISABLED:
+                return CommandResult(False, "NOT_STOPPED_DISABLED")
+            if self._observation and self._observation.safety_state == "ALARM":
+                return CommandResult(False, "GEOFENCE_ALARM")
+            if telemetry is None or not telemetry.vcu_safe or abs(telemetry.cmd_speed_mps or 0.0) > 0.01:
+                return CommandResult(False, "ENABLE_PRECHECK_FAILED")
+            self.bridge.send("enable")
+            self._state = RobotControlState.READY
+            return CommandResult(True)
+
+    def observe(self, observation):
+        if not isinstance(observation, MonitoringObservation):
+            raise TypeError("observation must be MonitoringObservation")
+        with self._lock:
+            if self._observation is not None and observation.timestamp < self._observation.timestamp:
+                raise ValueError("observation timestamp regressed")
+            self._observation = observation
+            if observation.tracking_state == "TRACKING" and observation.lidar_online:
+                if self._tracking_since is None:
+                    self._tracking_since = observation.timestamp
+                self._uncertain_since = None
+            else:
+                self._tracking_since = None
+                if self._uncertain_since is None:
+                    self._uncertain_since = observation.timestamp
+
+            if observation.safety_state == "ALARM" and self._state in self.ACTIVE:
+                self.request_stop(StopReason.GEOFENCE_ALARM, now=observation.timestamp)
+                return self.snapshot()
+            if self._state is RobotControlState.EXTERNAL_GUIDANCE:
+                self._observe_guidance(observation)
+            if self._state is RobotControlState.STOPPING:
+                telemetry = self.bridge.latest_telemetry()
+                if telemetry and not telemetry.chassis_enabled and abs(telemetry.chassis_speed_mps or 0.0) <= 0.01 and abs(observation.speed_mps or 0.0) <= 0.01:
+                    self._state = RobotControlState.STOPPED_DISABLED
+            return self.snapshot()
+
+    def _observe_guidance(self, observation):
+        if observation.tracking_state != "TRACKING" or not observation.lidar_online:
+            if self._uncertain_since is not None and observation.timestamp - self._uncertain_since >= 0.5:
+                self.request_stop(StopReason.TRACKING_LOST, now=observation.timestamp)
+            return
+        telemetry = self.bridge.latest_telemetry()
+        if telemetry and observation.training_xy is not None and observation.timestamp - self._last_external_at >= 0.2:
+            self.bridge.send(
+                "external_pose", x=observation.training_xy[0], y=observation.training_xy[1],
+                theta=telemetry.theta, score=0.95,
+            )
+            self._last_external_at = observation.timestamp
+        self._observe_qr(telemetry, observation)
+
+    def _observe_qr(self, telemetry, observation):
+        if telemetry is None or telemetry.detected_qr_id is None or telemetry.detected_qr_xy is None or telemetry.qr_detected_at is None:
+            return
+        try:
+            get_qr_target(telemetry.detected_qr_id)
+        except (KeyError, TypeError):
+            return
+        if observation.timestamp - telemetry.qr_detected_at > 1.0:
+            return
+        signature = (telemetry.detected_qr_id, telemetry.qr_detected_at)
+        if self._qr_evidence and self._qr_evidence[-1][0] == signature:
+            return
+        discrepancy = math.dist(telemetry.detected_qr_xy, observation.training_xy)
+        self._qr_evidence.append((signature, discrepancy))
+        recent = [item for item in self._qr_evidence if observation.timestamp - item[0][1] <= 1.0]
+        if len(recent) < 2:
+            return
+        if max(item[1] for item in recent[-2:]) > 0.30:
+            self.request_stop(StopReason.QR_LIDAR_CONFLICT, now=observation.timestamp)
+            return
+        self.bridge.send("stop_external_pose")
+        self._state = RobotControlState.QR_FINE_NAV
+
+    def snapshot(self):
+        telemetry = self.bridge.latest_telemetry()
+        distance = None
+        if self._active_target and self._observation and self._observation.training_xy:
+            target = get_qr_target(self._active_target)
+            distance = math.dist(self._observation.training_xy, (target.x_m, target.y_m))
+        state = self._state.value
+        return RobotControlSnapshot(
+            connection="ONLINE" if telemetry and telemetry.connected else "OFFLINE",
+            state=state,
+            selected_target=self._selected_target,
+            active_target=self._active_target,
+            localization_source="MID360_EXTERNAL" if self._state is RobotControlState.EXTERNAL_GUIDANCE else "QR_ODOM_IMU",
+            chassis_enabled=None if telemetry is None else telemetry.chassis_enabled,
+            qr_detected=None if telemetry is None else telemetry.detected_qr_id,
+            distance_to_target_m=distance,
+            last_stop_reason=self._last_stop_reason,
+            error=self._error,
+            can_goto=state in ("READY", "ARRIVED"),
+            can_stop=state not in ("STOPPING", "STOPPED_DISABLED"),
+            can_enable=state == "STOPPED_DISABLED",
+        )

@@ -1,0 +1,120 @@
+"""Deterministic tests for robot recovery, handoff, and bottom-stop behavior."""
+
+from dataclasses import replace
+import unittest
+
+try:
+    from mid360_robot_control import (
+        MonitoringObservation, RobotRecoveryCoordinator, RobotTelemetry, StopReason,
+    )
+except (ImportError, ModuleNotFoundError):
+    try:
+        from work.mid360_robot_control import (
+            MonitoringObservation, RobotRecoveryCoordinator, RobotTelemetry, StopReason,
+        )
+    except (ImportError, ModuleNotFoundError):
+        MonitoringObservation = RobotRecoveryCoordinator = RobotTelemetry = StopReason = None
+
+
+class FakeBridge:
+    def __init__(self):
+        self.commands = []
+        self.telemetry = RobotTelemetry.ready(
+            timestamp=10.0, xy=(0.0, 0.5), theta=0.0,
+            location_score=0.7, chassis_enabled=True,
+        ) if RobotTelemetry else None
+
+    def send(self, command, **payload):
+        self.commands.append((command, payload))
+
+    def latest_telemetry(self):
+        return self.telemetry
+
+
+def observation(timestamp=10.0, xy=(0.0, 0.5), tracking="TRACKING", safety="INSIDE", speed=0.0):
+    return MonitoringObservation(
+        timestamp=timestamp, tracking_state=tracking, training_xy=xy,
+        speed_mps=speed, safety_state=safety, lidar_online=True,
+    )
+
+
+class RobotRecoveryCoordinatorTests(unittest.TestCase):
+    def setUp(self):
+        self.assertIsNotNone(RobotRecoveryCoordinator, "mid360_robot_control is not implemented")
+        self.bridge = FakeBridge()
+        self.control = RobotRecoveryCoordinator(self.bridge, effective_contains=lambda _xy: True)
+        self.control.observe(observation(10.0))
+        self.control.observe(observation(10.6))
+
+    def test_goto_uses_server_qr_pose_and_starts_external_guidance(self):
+        result = self.control.request_goto("00000021", now=10.6)
+        self.assertTrue(result.accepted)
+        self.assertEqual(self.control.snapshot().state, "EXTERNAL_GUIDANCE")
+        self.assertIn(("goto", {"code_id": "00000021", "pose": [0.0, 1.0, 0.0]}), self.bridge.commands)
+
+    def test_manual_stop_orders_navigation_cancel_before_disable_and_confirms(self):
+        self.control.request_goto("00000021", now=10.6)
+        self.bridge.commands.clear()
+        self.control.request_stop(StopReason.MANUAL, now=10.7)
+        self.assertEqual(self.bridge.commands, [("stop_navigation", {}), ("disable", {})])
+        self.bridge.telemetry = replace(
+            self.bridge.telemetry, timestamp=10.8, chassis_enabled=False,
+            chassis_speed_mps=0.0,
+        )
+        self.control.observe(observation(10.8))
+        self.assertEqual(self.control.snapshot().state, "STOPPED_DISABLED")
+
+    def test_alarm_uses_same_idempotent_stop_path(self):
+        self.control.request_goto("00000021", now=10.6)
+        self.bridge.commands.clear()
+        self.control.observe(observation(10.7, safety="ALARM"))
+        self.control.observe(observation(10.8, safety="ALARM"))
+        self.assertEqual(self.bridge.commands, [("stop_navigation", {}), ("disable", {})])
+        self.assertEqual(self.control.snapshot().last_stop_reason, "GEOFENCE_ALARM")
+
+    def test_tracking_loss_stops_after_half_second_without_more_external_pose(self):
+        self.control.request_goto("00000021", now=10.6)
+        self.bridge.commands.clear()
+        self.control.observe(observation(11.0, tracking="COASTING"))
+        self.control.observe(observation(11.51, tracking="LOST"))
+        self.assertFalse(any(kind == "external_pose" for kind, _ in self.bridge.commands))
+        self.assertEqual(self.bridge.commands[-2:], [("stop_navigation", {}), ("disable", {})])
+
+    def test_two_consistent_known_qr_detections_handoff_without_stop(self):
+        self.control.request_goto("00000021", now=10.6)
+        for when in (10.8, 11.1):
+            self.bridge.telemetry = replace(
+                self.bridge.telemetry, timestamp=when, detected_qr_id="00000012",
+                detected_qr_xy=(0.01, -1.01), qr_detected_at=when,
+            )
+            self.control.observe(observation(when, xy=(0.0, -1.0)))
+        self.assertEqual(self.control.snapshot().state, "QR_FINE_NAV")
+        self.assertIn(("stop_external_pose", {}), self.bridge.commands)
+        self.assertNotIn(("disable", {}), self.bridge.commands)
+
+    def test_qr_lidar_conflict_stops_instead_of_guessing(self):
+        self.control.request_goto("00000021", now=10.6)
+        for when in (10.8, 11.1):
+            self.bridge.telemetry = replace(
+                self.bridge.telemetry, timestamp=when, detected_qr_id="00000012",
+                detected_qr_xy=(0.8, -1.0), qr_detected_at=when,
+            )
+            self.control.observe(observation(when, xy=(0.0, -1.0)))
+        self.assertEqual(self.control.snapshot().error, "QR_LIDAR_CONFLICT")
+        self.assertEqual(self.bridge.commands[-2:], [("stop_navigation", {}), ("disable", {})])
+
+    def test_cold_start_and_unknown_target_never_send_commands(self):
+        cold = FakeBridge()
+        cold.telemetry = replace(cold.telemetry, qr_initialized=False)
+        control = RobotRecoveryCoordinator(cold, effective_contains=lambda _xy: True)
+        control.observe(observation(10.0)); control.observe(observation(10.6))
+        result = control.request_goto("00000021", now=10.6)
+        self.assertFalse(result.accepted)
+        self.assertEqual(result.error, "COLD_START_UNSUPPORTED")
+        with self.assertRaises(KeyError):
+            control.request_goto("00009999", now=10.7)
+        self.assertEqual(cold.commands, [])
+
+
+if __name__ == "__main__":
+    unittest.main()
