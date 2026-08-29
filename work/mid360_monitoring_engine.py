@@ -26,6 +26,7 @@ try:
         build_static_site_map,
         build_static_site_map_from_paths,
     )
+    from mid360_robot_control import MonitoringObservation, StopReason
 except ModuleNotFoundError:
     from work.mid360_alarm import AlarmManager, JsonlEventWriter
     from work.mid360_geofence import GeofenceMonitor, load_geofence_config
@@ -41,6 +42,7 @@ except ModuleNotFoundError:
         build_static_site_map,
         build_static_site_map_from_paths,
     )
+    from work.mid360_robot_control import MonitoringObservation, StopReason
 
 
 MAX_SCENE_POINTS = 2000
@@ -155,7 +157,7 @@ class DemoMonitoringEngine:
 
     source = "demo"
 
-    def __init__(self, config_path, events_path, update_hz=10.0):
+    def __init__(self, config_path, events_path, update_hz=10.0, robot_control=None):
         self.config_path = Path(config_path)
         self.events_path = Path(events_path)
         self.update_hz = float(update_hz)
@@ -182,6 +184,8 @@ class DemoMonitoringEngine:
         self._sequence = 0
         self._stop_event = threading.Event()
         self._thread = None
+        self.robot_control = robot_control
+        self._control_alarm_id = None
         grid = np.linspace(-3.0, 2.0, 51)
         gx, gy = np.meshgrid(grid, grid)
         self._scene_points = np.column_stack((gx.ravel(), gy.ravel()))
@@ -266,6 +270,19 @@ class DemoMonitoringEngine:
                 ),
             },
         }
+        if self.robot_control is not None:
+            self.robot_control.observe(MonitoringObservation(
+                timestamp=timestamp, tracking_state="TRACKING",
+                training_xy=tuple(position), speed_mps=0.0,
+                safety_state=safety.state.value, lidar_online=True,
+            ))
+            if alarm.alarm_active and alarm.alarm_id != self._control_alarm_id:
+                self.robot_control.request_stop(StopReason.GEOFENCE_ALARM, now=timestamp)
+                self._control_alarm_id = alarm.alarm_id
+            if not alarm.alarm_active: self._control_alarm_id = None
+            snapshot["robot_control"] = self.robot_control.snapshot().to_dict()
+        else:
+            snapshot["robot_control"] = {"connection":"DEMO","state":"READY","can_goto":True,"can_stop":True,"can_enable":False}
         self.store.publish(snapshot)
         return copy.deepcopy(snapshot)
 
@@ -308,6 +325,7 @@ class LiveMonitoringEngine:
         frame_source_factory=None,
         prior_source=None,
         site_map=None,
+        robot_control=None,
     ):
         self.config_path = Path(config_path)
         self.events_path = Path(events_path)
@@ -324,6 +342,8 @@ class LiveMonitoringEngine:
         self.ground_transform = ground_transform
         self.frame_source_factory = frame_source_factory
         self.prior_source = prior_source
+        self.robot_control = robot_control
+        self._control_alarm_id = None
         self.site_map = _demo_site_map() if site_map is None else copy.deepcopy(site_map)
         self.site_map_version = self.site_map["version"]
         self.store = SnapshotStore()
@@ -490,6 +510,20 @@ class LiveMonitoringEngine:
                 "trajectory_xy": bounded_xy(np.asarray(self._trajectory, dtype=np.float64).reshape(-1, 2), MAX_TRAJECTORY_POINTS),
             },
         }
+        if self.robot_control is not None:
+            self.robot_control.observe(MonitoringObservation(
+                timestamp=receive_time, tracking_state=track_state.name,
+                training_xy=None if training_xy is None else tuple(training_xy),
+                speed_mps=float(np.linalg.norm(velocity)),
+                safety_state=safety.state.value, lidar_online=True,
+            ))
+            if alarm.alarm_active and alarm.alarm_id != self._control_alarm_id:
+                self.robot_control.request_stop(StopReason.GEOFENCE_ALARM, now=receive_time)
+                self._control_alarm_id = alarm.alarm_id
+            if not alarm.alarm_active: self._control_alarm_id = None
+            snapshot["robot_control"] = self.robot_control.snapshot().to_dict()
+        else:
+            snapshot["robot_control"] = {"connection":"UNAVAILABLE","state":"DISCONNECTED","can_goto":False,"can_stop":False,"can_enable":False}
         self.store.publish(snapshot)
         return copy.deepcopy(snapshot)
 
