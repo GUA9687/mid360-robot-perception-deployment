@@ -81,6 +81,18 @@ class Mid360RerunViewerCliTests(unittest.TestCase):
                 self.assertIsNone(args.sequence)
                 self.assertEqual(args.mode, mode)
 
+    def test_cli_selects_tracker_backend_explicitly(self):
+        """Catches tracker v2 silently replacing or being replaced by the baseline."""
+        module = self.load_module()
+
+        baseline = module.parse_args(["--mode", "native"])
+        upgraded = module.parse_args(
+            ["--mode", "native", "--tracker", "stonesoup-v2"]
+        )
+
+        self.assertEqual(baseline.tracker, "alpha-beta-v1")
+        self.assertEqual(upgraded.tracker, "stonesoup-v2")
+
     def test_bounded_frames_does_not_pull_one_item_beyond_max_frames(self):
         """Catches a live limit reading and decoding one unnecessary next TCPROS message."""
         module = self.load_module()

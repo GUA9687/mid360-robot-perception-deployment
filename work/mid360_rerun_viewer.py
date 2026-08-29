@@ -36,6 +36,8 @@ from mid360_robot_tracking import (
     TrackState,
     process_robot_frame,
 )
+from mid360_identity_association import IdentityAwareRobotTracker
+from mid360_stonesoup_tracking import StoneSoupTrackingConfig
 from ros1_topic_probe import POINTCLOUD2_MD5, decode_pointcloud_points, recv_exact, ros_header
 
 
@@ -111,6 +113,11 @@ def parse_args(argv=None):
     parser.add_argument("--robot-max-missed", type=_nonnegative_int, default=5)
     parser.add_argument("--robot-grid-m", type=_positive_float, default=0.15)
     parser.add_argument("--disable-robot-tracking", action="store_true")
+    parser.add_argument(
+        "--tracker",
+        choices=("alpha-beta-v1", "stonesoup-v2"),
+        default="alpha-beta-v1",
+    )
     args = parser.parse_args(argv)
     if args.mode == "rrd" and args.output_rrd is None:
         parser.error("--output-rrd is required in rrd mode")
@@ -167,9 +174,22 @@ def tracking_summary(args, metrics, initial_xy):
         }
     return {
         "robot_tracking_enabled": True,
+        "robot_tracker_backend": getattr(args, "tracker", "alpha-beta-v1"),
         "robot_initial_xy_m": np.asarray(initial_xy, dtype=np.float64).tolist(),
         "robot_tracking": metrics.summary(),
     }
+
+
+def build_robot_tracker(args, initial_xy, config):
+    """Create only the explicitly selected tracking backend."""
+    if args.tracker == "alpha-beta-v1":
+        return RobotTracker(initial_xy, config)
+    stone_config = StoneSoupTrackingConfig(
+        initial_gate_m=config.initial_gate_m,
+        max_missed_frames=config.max_missed_frames,
+        extent_alpha=config.extent_alpha,
+    )
+    return IdentityAwareRobotTracker(initial_xy, stone_config)
 
 
 def bounded_frames(source, max_frames):
@@ -537,7 +557,7 @@ def run(args):
             robot_window = None
             robot_metrics = None
         else:
-            robot_tracker = RobotTracker(initial_xy, tracking_config)
+            robot_tracker = build_robot_tracker(args, initial_xy, tracking_config)
             robot_window = RobotPointWindow(tracking_config.window_seconds)
             robot_metrics = RobotTrackingMetrics()
         processed = 0
