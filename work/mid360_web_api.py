@@ -1,0 +1,111 @@
+"""FastAPI and latest-only WebSocket boundary for Mid-360 dashboard state."""
+
+import asyncio
+from contextlib import asynccontextmanager
+import json
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+
+def _read_events(path, limit):
+    path = Path(path)
+    if not path.exists():
+        return {"events": [], "invalid_lines": 0, "healthy": True}
+    events = []
+    invalid = 0
+    try:
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            try:
+                value = json.loads(line)
+            except json.JSONDecodeError:
+                invalid += 1
+                continue
+            if isinstance(value, dict):
+                events.append(value)
+            else:
+                invalid += 1
+    except OSError as error:
+        return {
+            "events": [],
+            "invalid_lines": 0,
+            "healthy": False,
+            "error": str(error),
+        }
+    return {"events": events[-limit:], "invalid_lines": invalid, "healthy": True}
+
+
+def create_app(engine, web_directory, config_manager=None):
+    """Create a same-origin dashboard app without robot-control routes."""
+    web_directory = Path(web_directory)
+    index_path = web_directory / "index.html"
+    if not index_path.is_file():
+        raise ValueError("web directory must contain index.html")
+
+    @asynccontextmanager
+    async def lifespan(_app):
+        engine.start()
+        try:
+            yield
+        finally:
+            engine.stop()
+
+    app = FastAPI(title="Mid-360 Monitoring Dashboard", lifespan=lifespan)
+    app.state.engine = engine
+    app.state.config_manager = config_manager
+    app.mount("/static", StaticFiles(directory=web_directory), name="static")
+
+    @app.get("/", include_in_schema=False)
+    async def index():
+        return FileResponse(index_path, media_type="text/html")
+
+    @app.get("/api/health")
+    async def health():
+        snapshot = engine.store.latest()
+        return {
+            "status": "ok" if snapshot is not None else "starting",
+            "source": getattr(engine, "source", "unknown"),
+            "sequence": None if snapshot is None else snapshot["sequence"],
+            "health": None if snapshot is None else snapshot.get("health"),
+        }
+
+    @app.get("/api/state")
+    async def state():
+        snapshot = engine.store.latest()
+        if snapshot is None:
+            raise HTTPException(status_code=503, detail="monitoring state is not ready")
+        return snapshot
+
+    @app.get("/api/events")
+    async def events(limit: int = Query(default=50, ge=1, le=200)):
+        return _read_events(engine.events_path, limit)
+
+    @app.websocket("/ws/monitor")
+    async def monitor(websocket: WebSocket):
+        await websocket.accept()
+        sequence = -1
+        try:
+            current = engine.store.latest()
+            if current is None:
+                current = await asyncio.to_thread(
+                    engine.store.wait_for_sequence, sequence, 2.0
+                )
+            if current is not None:
+                await websocket.send_json(current)
+                sequence = current["sequence"]
+            while True:
+                newest = await asyncio.to_thread(
+                    engine.store.wait_for_sequence, sequence, 1.0
+                )
+                if newest is None:
+                    continue
+                await websocket.send_json(newest)
+                sequence = newest["sequence"]
+        except WebSocketDisconnect:
+            return
+
+    return app

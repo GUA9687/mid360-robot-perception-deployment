@@ -1,0 +1,124 @@
+"""Integration tests for the dashboard HTTP and WebSocket boundary."""
+
+import json
+from pathlib import Path
+import tempfile
+import unittest
+import warnings
+
+from starlette.exceptions import StarletteDeprecationWarning
+
+warnings.filterwarnings("ignore", category=StarletteDeprecationWarning)
+from fastapi.testclient import TestClient
+
+try:
+    from mid360_monitoring_engine import SnapshotStore
+    from mid360_web_api import create_app
+except (ImportError, ModuleNotFoundError):
+    try:
+        from work.mid360_monitoring_engine import SnapshotStore
+        from work.mid360_web_api import create_app
+    except (ImportError, ModuleNotFoundError):
+        SnapshotStore = None
+        create_app = None
+
+
+def snapshot(sequence, state="INSIDE"):
+    return {
+        "schema": "mid360-monitor-snapshot-v1",
+        "sequence": sequence,
+        "timestamp": float(sequence),
+        "source": "test",
+        "health": {"lidar": "DEMO"},
+        "tracking": {"state": "TRACKING"},
+        "safety": {"state": state, "alarm_active": False, "alarm_id": None},
+        "geofence": {"version": "test-v1", "raw_polygon": [], "effective_polygon": []},
+        "visual": {"points_xy": [], "foreground_xy": [], "trajectory_xy": []},
+    }
+
+
+class StaticEngine:
+    source = "test"
+
+    def __init__(self, events_path):
+        self.events_path = Path(events_path)
+        self.store = SnapshotStore()
+        self.store.publish(snapshot(7))
+        self.started = 0
+        self.stopped = 0
+
+    def start(self):
+        self.started += 1
+        return self
+
+    def stop(self):
+        self.stopped += 1
+
+
+class WebApiTests(unittest.TestCase):
+    def setUp(self):
+        self.assertIsNotNone(create_app, "mid360_web_api is not implemented")
+        self.temp = tempfile.TemporaryDirectory()
+        root = Path(self.temp.name)
+        self.web = root / "web"
+        self.web.mkdir()
+        (self.web / "index.html").write_text("<html>dashboard</html>", encoding="utf-8")
+        (self.web / "app.js").write_text("console.log('dashboard')", encoding="utf-8")
+        (self.web / "styles.css").write_text("body{}", encoding="utf-8")
+        self.events = root / "events.jsonl"
+        self.engine = StaticEngine(self.events)
+        self.app = create_app(self.engine, self.web)
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_state_health_static_assets_and_no_robot_routes(self):
+        """Catches missing core routes or accidental robot-control exposure."""
+        with TestClient(self.app) as client:
+            state = client.get("/api/state")
+            health = client.get("/api/health")
+            index = client.get("/")
+            script = client.get("/static/app.js")
+            stop = client.post("/api/robot/stop")
+            goto = client.post("/api/robot/goto")
+
+        self.assertEqual(state.status_code, 200)
+        self.assertEqual(state.json()["sequence"], 7)
+        self.assertEqual(health.json()["source"], "test")
+        self.assertEqual(index.text, "<html>dashboard</html>")
+        self.assertIn("dashboard", script.text)
+        self.assertEqual(stop.status_code, 404)
+        self.assertEqual(goto.status_code, 404)
+        self.assertEqual((self.engine.started, self.engine.stopped), (1, 1))
+
+    def test_websocket_sends_current_snapshot_then_newest_sequence(self):
+        """Catches clients starting blank or receiving a stale queued snapshot."""
+        with TestClient(self.app) as client:
+            with client.websocket_connect("/ws/monitor") as websocket:
+                first = websocket.receive_json()
+                self.engine.store.publish(snapshot(8, state="NEAR_BOUNDARY"))
+                second = websocket.receive_json()
+
+        self.assertEqual(first["sequence"], 7)
+        self.assertEqual(second["sequence"], 8)
+        self.assertEqual(second["safety"]["state"], "NEAR_BOUNDARY")
+
+    def test_events_returns_bounded_valid_tail_without_crashing_on_bad_line(self):
+        """Catches one partial JSONL line breaking the whole dashboard API."""
+        lines = [
+            json.dumps({"event": "triggered", "alarm_id": "alarm-1"}),
+            "partial-json",
+            json.dumps({"event": "recovered", "alarm_id": "alarm-1"}),
+        ]
+        self.events.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+        with TestClient(self.app) as client:
+            response = client.get("/api/events?limit=1")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["events"], [{"event": "recovered", "alarm_id": "alarm-1"}])
+        self.assertEqual(response.json()["invalid_lines"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
