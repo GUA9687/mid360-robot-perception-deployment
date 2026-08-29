@@ -117,7 +117,7 @@ class SshRobotPriorSource:
         remote = (
             "source /opt/ros/humble/setup.bash && "
             "source /opt/tetraelc/applet/TRobot_BASE/core_ros2/install/setup.bash && "
-            "stdbuf -oL ros2 topic echo /location --csv"
+            "python3 -u /opt/ros/humble/bin/ros2 topic echo /location --csv"
         )
         command = [
             "ssh",

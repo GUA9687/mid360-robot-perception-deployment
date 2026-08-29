@@ -1,14 +1,18 @@
 """Behavior tests for synchronized robot-location weak priors."""
 
 import unittest
+import io
+from pathlib import Path
+import tempfile
+from unittest import mock
 
 import numpy as np
 
 try:
-    from mid360_robot_prior import RobotPriorBuffer, parse_location_csv_line
+    from mid360_robot_prior import RobotPriorBuffer, SshRobotPriorSource, parse_location_csv_line
 except (ImportError, ModuleNotFoundError):
     try:
-        from work.mid360_robot_prior import RobotPriorBuffer, parse_location_csv_line
+        from work.mid360_robot_prior import RobotPriorBuffer, SshRobotPriorSource, parse_location_csv_line
     except (ImportError, ModuleNotFoundError):
         RobotPriorBuffer = None
         parse_location_csv_line = None
@@ -63,6 +67,17 @@ class RobotPriorTests(unittest.TestCase):
 
         self.assertEqual(selected.timestamp, 10.00)
         self.assertEqual(selected.score, 0.95)
+
+    def test_ssh_stream_forces_python_unbuffered_output(self):
+        with tempfile.TemporaryDirectory() as directory:
+            key=Path(directory)/"key"; known=Path(directory)/"known"
+            key.write_text("x"); known.write_text("x")
+            source=SshRobotPriorSource("172.20.0.47",key,known,np.eye(2),np.zeros(2))
+            process=mock.MagicMock(); process.stdout=io.StringIO(""); process.poll.return_value=0
+            with mock.patch("subprocess.Popen",return_value=process) as popen:
+                source.start(); source.close()
+            command=popen.call_args.args[0]
+        self.assertIn("python3 -u /opt/ros/humble/bin/ros2 topic echo /location --csv",command[-1])
 
 
 if __name__ == "__main__":

@@ -159,13 +159,16 @@ class IdentityAwareRobotTracker:
     def step(self, receive_time, candidates, prior=None):
         receive_time = _finite_float(receive_time, "receive_time")
         candidate_list = list(candidates)
+        if prior is not None and not isinstance(prior, RobotLocationPrior):
+            try:
+                prior = RobotLocationPrior(prior.tracking_xy, prior.timestamp, prior.score)
+            except (AttributeError, TypeError, ValueError) as error:
+                raise ValueError("prior must provide valid tracking_xy, timestamp and score") from error
         valid_prior = (
             prior
             if isinstance(prior, RobotLocationPrior) and prior.is_valid_for(receive_time)
             else None
         )
-        if prior is not None and not isinstance(prior, RobotLocationPrior):
-            raise ValueError("prior must be RobotLocationPrior or None")
 
         if self._reassociation_tracker is not None:
             return self._continue_reassociation(receive_time, candidate_list, valid_prior)

@@ -114,6 +114,13 @@ class IdentityAssociationTests(unittest.TestCase):
         self.assertEqual(second.state, TrackState.UNINITIALIZED)
         self.assertIsNone(second.position_xyz)
 
+    def test_structurally_compatible_prior_from_alias_module_is_normalized(self):
+        class AliasPrior:
+            tracking_xy=(0.0,0.0); timestamp=0.0; score=0.99
+            def is_valid_for(self,receive_time): return receive_time==0.0
+        result=self.tracker().step(0.0,[candidate(0.0)],AliasPrior())
+        self.assertEqual(result.state,TrackState.UNINITIALIZED)
+
 
 if __name__ == "__main__":
     unittest.main()

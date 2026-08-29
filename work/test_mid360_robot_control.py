@@ -92,6 +92,21 @@ class RobotRecoveryCoordinatorTests(unittest.TestCase):
         self.assertIn(("stop_external_pose", {}), self.bridge.commands)
         self.assertNotIn(("disable", {}), self.bridge.commands)
 
+    def test_starting_qr_does_not_handoff_before_external_motion(self):
+        self.control.request_goto("00000021",now=10.6)
+        for when in (10.8,11.1):
+            self.bridge.telemetry=replace(self.bridge.telemetry,timestamp=when,detected_qr_id="00000013",detected_qr_xy=(0.0,0.0),qr_detected_at=when,move_state="moving")
+            self.control.observe(observation(when,xy=(0.02,0.52)))
+        self.assertEqual(self.control.snapshot().state,"EXTERNAL_GUIDANCE")
+        self.assertNotIn(("stop_external_pose",{}),self.bridge.commands)
+
+    def test_navigation_failed_during_guidance_stops_immediately(self):
+        self.control.request_goto("00000021",now=10.6); self.bridge.commands.clear()
+        self.bridge.telemetry=replace(self.bridge.telemetry,timestamp=10.8,move_state="failed")
+        self.control.observe(observation(10.8,xy=(0.02,0.06)))
+        self.assertEqual(self.control.snapshot().last_stop_reason,"NAVIGATION_FAILED")
+        self.assertEqual(self.bridge.commands[-2:],[("stop_navigation",{}),("disable",{})])
+
     def test_qr_lidar_conflict_stops_instead_of_guessing(self):
         self.control.request_goto("00000021", now=10.6)
         for when in (10.8, 11.1):

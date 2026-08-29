@@ -91,7 +91,7 @@ class SshRobotBridgeClient:
         if xy and None in xy: xy=None
         qr_xy=None if not qr else (self._finite(qr.get("x")),self._finite(qr.get("y")))
         if qr_xy and None in qr_xy: qr_xy=None
-        timestamp=self._finite(value.get("timestamp"),self.clock())
+        timestamp=self.clock()
         return RobotTelemetry(
             timestamp=timestamp,connected=bool(value.get("connected")),location_xy=xy,theta=self._finite(loc.get("theta")),
             location_score=self._finite(loc.get("score")),qr_initialized=bool(value.get("qr_initialized")),

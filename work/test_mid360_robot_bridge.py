@@ -58,6 +58,17 @@ class SshBridgeTests(unittest.TestCase):
         self.assertEqual(second.location_xy,(1.0,2.0))
         client.stop()
 
+    def test_remote_monotonic_is_replaced_by_local_receipt_time(self):
+        payload={"seq":1,"monotonic":20.0,"connected":True,"timestamp":20.0,"location":{"x":1.0,"y":2.0,"theta":0.1,"score":0.9,"age_s":0.0},"qr_initialized":True,"detected_qr":None,"move_state":"finish","cmd_speed_mps":0.0,"chassis":{"enabled":True,"odom":{"vx":0.0}},"vcu_safety":{}}
+        process=FakeProcess(encode_message("telemetry",payload))
+        client=SshRobotBridgeClient(self.config,popen_factory=lambda *_a,**_k:process,clock=lambda:100.0)
+        client.start()
+        for _ in range(50):
+            if client.latest_telemetry() is not None: break
+            time.sleep(0.01)
+        self.assertEqual(client.latest_telemetry().timestamp,100.0)
+        client.stop()
+
     def test_send_writes_validated_line_and_stop_waits_owned_process(self):
         process=FakeProcess(); client=SshRobotBridgeClient(self.config,popen_factory=lambda *_a,**_k:process)
         client.start(); client.send("disable"); sent=process.stdin.getvalue(); client.stop()
