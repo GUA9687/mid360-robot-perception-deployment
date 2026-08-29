@@ -27,6 +27,8 @@ class RegionParser(HTMLParser):
         super().__init__()
         self.ids = set()
         self.buttons = set()
+        self.headings = []
+        self._heading = False
 
     def handle_starttag(self, tag, attrs):
         attributes = dict(attrs)
@@ -34,6 +36,16 @@ class RegionParser(HTMLParser):
             self.ids.add(attributes["id"])
         if tag == "button" and "id" in attributes:
             self.buttons.add(attributes["id"])
+        if tag in ("h1", "h2", "h3"):
+            self._heading = True
+
+    def handle_endtag(self, tag):
+        if tag in ("h1", "h2", "h3"):
+            self._heading = False
+
+    def handle_data(self, data):
+        if self._heading and data.strip():
+            self.headings.append(data.strip())
 
 
 class WebAssetTests(unittest.TestCase):
@@ -84,6 +96,26 @@ class WebAssetTests(unittest.TestCase):
         self.assertNotIn("/api/alarm/acknowledge", paths)
         self.assertNotIn("/api/alarm/mute", paths)
         self.assertFalse({"emergencyStop", "gotoRobot", "ackAlarm", "muteAlarm"} & parser.buttons)
+
+    def test_served_page_names_robot_in_ui_and_exposes_radar_readout_only(self):
+        """Catches changing the tracking contract instead of only the requested UI labels."""
+        with tempfile.TemporaryDirectory() as directory:
+            engine = DemoMonitoringEngine(
+                WORK / "config" / "mount_v2_geofence.json",
+                Path(directory) / "events.jsonl",
+            )
+            app = create_app(engine, WORK / "web")
+            with TestClient(app) as client:
+                page = client.get("/")
+                with client.websocket_connect("/ws/monitor") as websocket:
+                    snapshot = websocket.receive_json()
+
+        parser = RegionParser()
+        parser.feed(page.text)
+        self.assertIn("机器人", parser.headings)
+        self.assertNotIn("实时读数", parser.headings)
+        self.assertTrue({"radarX", "radarY"} <= parser.ids)
+        self.assertNotIn("display_name", snapshot["tracking"])
 
 
 if __name__ == "__main__":

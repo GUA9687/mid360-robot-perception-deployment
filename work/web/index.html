@@ -32,9 +32,9 @@
         <canvas id="mapCanvas" aria-label="训练场米制俯视图"></canvas>
         <div class="canvas-corner canvas-scale"><span id="scaleValue">1 格 = 0.5 m</span></div>
         <div class="canvas-corner canvas-legend" aria-label="图例">
-          <span><i class="legend-dot scene"></i>场地点</span><span><i class="legend-dot foreground"></i>前景</span>
+          <span><i class="legend-dot site"></i>静态场景</span><span><i class="legend-dot scene"></i>实时点</span><span><i class="legend-dot foreground"></i>前景</span>
           <span><i class="legend-line raw"></i>安全围栏</span><span><i class="legend-line effective"></i>有效区域</span>
-          <span><i class="legend-line trajectory"></i>机器人轨迹</span>
+          <span><i class="legend-dot radar"></i>雷达</span><span><i class="legend-dot robot"></i>机器人</span><span><i class="legend-line trajectory"></i>机器人轨迹</span>
         </div>
         <div id="canvasEmpty" class="canvas-empty">等待监控快照…</div>
       </div>
@@ -46,11 +46,12 @@
 
     <aside class="control-column">
       <section class="readout-panel">
-        <div class="panel-heading compact"><div><span class="section-label">ROBOT / READOUT</span><h2>实时读数</h2></div><span id="sourceBadge" class="source-badge">—</span></div>
+        <div class="panel-heading compact"><div><span class="section-label">ROBOT / READOUT</span><h2>机器人</h2></div><span id="sourceBadge" class="source-badge">—</span></div>
         <dl class="readout-grid">
           <div><dt>X 坐标</dt><dd id="robotX" class="mono">—</dd></div><div><dt>Y 坐标</dt><dd id="robotY" class="mono">—</dd></div>
           <div><dt>速度</dt><dd id="robotSpeed" class="mono">—</dd></div><div><dt>边界余量</dt><dd id="clearanceValue" class="mono">—</dd></div>
           <div><dt>Prior score</dt><dd id="priorScore" class="mono">—</dd></div><div><dt>Prior age</dt><dd id="priorAge" class="mono">—</dd></div>
+          <div><dt>雷达 X</dt><dd id="radarX" class="mono">—</dd></div><div><dt>雷达 Y</dt><dd id="radarY" class="mono">—</dd></div>
         </dl>
         <div class="health-list"><div><span>雷达链路</span><b id="healthLidar">—</b></div><div><span>位置先验</span><b id="healthPrior">—</b></div><div><span>事件记录</span><b id="healthEvents">—</b></div></div>
       </section>
