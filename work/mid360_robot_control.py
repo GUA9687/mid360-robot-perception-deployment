@@ -296,7 +296,9 @@ class RobotRecoveryCoordinator:
                 except (BrokenPipeError,OSError,RuntimeError):pass
                 self._state=RobotControlState.STOP_FAILED;self._error=StopReason.BRIDGE_TIMEOUT.value;self._last_stop_reason=StopReason.BRIDGE_TIMEOUT.value
                 return self.snapshot()
-            if self._state is RobotControlState.STOP_FAILED and self._error==StopReason.BRIDGE_TIMEOUT.value and telemetry_fresh:
+            supervisor=getattr(self.bridge,"supervisor_snapshot",None);supervisor_state=None if supervisor is None else supervisor().state
+            supervisor_online=supervisor_state is None or str(supervisor_state)=="ONLINE"
+            if self._state is RobotControlState.STOP_FAILED and self._error==StopReason.BRIDGE_TIMEOUT.value and telemetry_fresh and supervisor_online:
                 stopped=not telemetry.chassis_enabled and max(abs(telemetry.chassis_speed_mps or 0.0),abs(telemetry.cmd_speed_mps or 0.0),abs(telemetry.chassis_angular_speed_radps or 0.0),abs(telemetry.cmd_angular_speed_radps or 0.0))<=0.01
                 if stopped:
                     self._state=RobotControlState.STOPPED_DISABLED;self._error=None;self._enable_requested_at=None

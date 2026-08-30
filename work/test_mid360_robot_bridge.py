@@ -91,8 +91,8 @@ def eventually(predicate,timeout=2.0):
     return False
 
 
-def telemetry_frame(*,enabled=False,connected=True):
-    payload={"seq":1,"connected":connected,"location":{"x":0.0,"y":1.0,"theta":0.0,"score":.99,"age_s":0.0},"qr_initialized":True,"detected_qr":None,"move_state":"finish","cmd_speed_mps":0.0,"chassis":{"enabled":enabled,"cmd":{"w":0.0},"odom":{"vx":0.0,"w":0.0}},"vcu_safety":{}}
+def telemetry_frame(*,enabled=False,connected=True,cmd=0.0,odom=0.0,cmd_w=0.0,odom_w=0.0,vcu=True,score=.99):
+    payload={"seq":1,"connected":connected,"location":{"x":0.0,"y":1.0,"theta":0.0,"score":score,"age_s":0.0},"qr_initialized":True,"detected_qr":None,"move_state":"finish","cmd_speed_mps":cmd,"chassis":{"enabled":enabled,"cmd":{"w":cmd_w},"odom":{"vx":odom,"w":odom_w}},"vcu_safety":{} if vcu else {"estop":True}}
     return encode_message("telemetry",payload)
 
 
@@ -206,9 +206,29 @@ class SshBridgeSupervisorLifecycleTests(unittest.TestCase):
 
     def test_successful_reconnect_resets_next_failure_backoff_to_half_second(self):
         first=ControllableProcess();second=ControllableProcess();third=ControllableProcess();factory=ScriptedFactory(first,second,third);waiter=ControlledBackoffWaiter();client=SshRobotBridgeClient(self.config,popen_factory=factory,backoff_waiter=waiter).start();first.emit(telemetry_frame())
-        self.assertTrue(eventually(lambda:client.supervisor_snapshot().state=="ONLINE"));first.exit(1);self.assertEqual(waiter.next_delay(),.5);waiter.release();self.assertTrue(eventually(lambda:len(factory.calls)==2));second.emit(telemetry_frame())
+        self.assertTrue(eventually(lambda:client.supervisor_snapshot().state=="ONLINE"));first.exit(1);self.assertEqual(waiter.next_delay(),.5);waiter.release();self.assertTrue(eventually(lambda:len(factory.calls)==2));second.emit(telemetry_frame());second.emit(telemetry_frame());second.emit(telemetry_frame())
         self.assertTrue(eventually(lambda:client.supervisor_snapshot().state=="ONLINE"));second.exit(1)
         self.assertEqual(waiter.next_delay(),.5);client.stop()
+
+    def test_manual_velocity_is_rejected_and_not_cached_when_not_online(self):
+        client=SshRobotBridgeClient(self.config,popen_factory=ScriptedFactory())
+        with self.assertRaisesRegex(RuntimeError,"robot bridge is not safely online"):client.set_manual_velocity(.03,0.0)
+        self.assertIsNone(client._desired_velocity)
+
+    def test_reconnect_waits_for_three_safe_samples_and_disables_enabled_chassis(self):
+        first=ControllableProcess();second=ControllableProcess();factory=ScriptedFactory(first,second);waiter=ControlledBackoffWaiter();client=SshRobotBridgeClient(self.config,popen_factory=factory,backoff_waiter=waiter).start();first.emit(telemetry_frame())
+        self.assertTrue(eventually(lambda:client.supervisor_snapshot().state=="ONLINE"));first.exit(1);self.assertEqual(waiter.next_delay(),.5);waiter.release();self.assertTrue(eventually(lambda:client.supervisor_snapshot().generation==2))
+        second.emit(telemetry_frame(enabled=True));self.assertTrue(eventually(lambda:b'"kind":"disable"' in second.stdin.bytes()))
+        self.assertEqual(client.supervisor_snapshot().state,"WAITING_SAFE_TELEMETRY")
+        second.emit(telemetry_frame());second.emit(telemetry_frame());self.assertFalse(eventually(lambda:client.supervisor_snapshot().state=="ONLINE",timeout=.1))
+        second.emit(telemetry_frame());self.assertTrue(eventually(lambda:client.supervisor_snapshot().state=="ONLINE"));self.assertEqual(client.supervisor_snapshot().consecutive_safe_samples,3);client.stop()
+
+    def test_reconnect_generation_never_replays_previous_desired_velocity(self):
+        first=ControllableProcess();second=ControllableProcess();factory=ScriptedFactory(first,second);waiter=ControlledBackoffWaiter();client=SshRobotBridgeClient(self.config,popen_factory=factory,backoff_waiter=waiter).start();first.emit(telemetry_frame())
+        self.assertTrue(eventually(lambda:client.supervisor_snapshot().state=="ONLINE"));client.set_manual_velocity(.03,0.0);self.assertTrue(eventually(lambda:b'"linear_x_mps":0.03' in first.stdin.bytes()))
+        first.exit(1);self.assertEqual(waiter.next_delay(),.5);self.assertIsNone(client._desired_velocity);waiter.release();self.assertTrue(eventually(lambda:client.supervisor_snapshot().generation==2))
+        second.emit(telemetry_frame());second.emit(telemetry_frame());second.emit(telemetry_frame());self.assertTrue(eventually(lambda:client.supervisor_snapshot().state=="ONLINE"));time.sleep(.3)
+        self.assertNotIn(b'"linear_x_mps":0.03',second.stdin.bytes());client.stop()
 
 
 if __name__ == "__main__": unittest.main()

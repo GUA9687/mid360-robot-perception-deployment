@@ -65,6 +65,7 @@ class SshRobotBridgeClient:
         self._process=None;self._reader=None;self._heartbeat=None;self._supervisor=None
         self._telemetry=None;self._received_at=None;self._desired_velocity=None;self._velocity_sequence=0
         self._state=BridgeSupervisorState.STOPPED;self._generation=0;self._reconnect_count=0;self._ever_online=False
+        self._reconnect_generation=False;self._reconnect_disable_sent=False
         self._safe_gate=ReconnectSafetyGate(config.safe_samples,config.safe_speed_limit);self._retry_at=None
         self._backoff=ReconnectBackoff(config.backoff_s)
         self._last_disconnect_reason=None;self._last_connected_at=None
@@ -109,6 +110,7 @@ class SshRobotBridgeClient:
                 continue
             with self._data_lock:
                 self._generation+=1;generation=self._generation;self._process=process;self._telemetry=None;self._received_at=None
+                self._reconnect_generation=self._ever_online;self._reconnect_disable_sent=False;self._safe_gate.reset()
                 self._state=BridgeSupervisorState.WAITING_TELEMETRY;self._retry_at=None
             failure={};self._wake.clear();started_at=self.clock()
             reader=threading.Thread(target=self._read_loop,args=(generation,process,failure),name=f"mid360-bridge-reader-{generation}",daemon=True)
@@ -170,7 +172,22 @@ class SshRobotBridgeClient:
             with self._data_lock:
                 self._telemetry,self._received_at=telemetry,now
                 if self._state is BridgeSupervisorState.WAITING_TELEMETRY:
-                    self._state=BridgeSupervisorState.ONLINE;self._ever_online=True;self._last_connected_at=now;self._backoff.reset()
+                    if self._reconnect_generation:self._state=BridgeSupervisorState.WAITING_SAFE_TELEMETRY
+                    elif telemetry.connected:
+                        self._state=BridgeSupervisorState.ONLINE;self._ever_online=True;self._last_connected_at=now;self._backoff.reset()
+                if self._state is BridgeSupervisorState.WAITING_SAFE_TELEMETRY:
+                    safe=self._safe_gate.observe(telemetry)
+                    if not safe:
+                        speeds=(telemetry.cmd_speed_mps,telemetry.chassis_speed_mps,telemetry.cmd_angular_speed_radps,telemetry.chassis_angular_speed_radps)
+                        moving=any(value is None or abs(value)>self.config.safe_speed_limit for value in speeds)
+                        if (telemetry.chassis_enabled or moving) and not self._reconnect_disable_sent:
+                            try:self._send_generation(generation,process,"manual_velocity_stop")
+                            except (BrokenPipeError,OSError,RuntimeError):pass
+                            try:self._send_generation(generation,process,"disable")
+                            except (BrokenPipeError,OSError,RuntimeError):pass
+                            self._reconnect_disable_sent=True
+                    if safe:
+                        self._state=BridgeSupervisorState.ONLINE;self._last_connected_at=now;self._backoff.reset()
             self._wake.set()
 
     def _heartbeat_loop(self,generation,process,failure):
@@ -206,14 +223,18 @@ class SshRobotBridgeClient:
         with self._write_lock:process.stdin.write(data);process.stdin.flush()
 
     def send(self,kind,**payload):
-        with self._data_lock:generation,process=self._generation,self._process
+        with self._data_lock:generation,process,state=self._generation,self._process,self._state
         if process is None:raise RuntimeError("robot bridge is not running")
+        if state is not BridgeSupervisorState.ONLINE and kind not in {"manual_velocity_stop","disable","shutdown"}:raise RuntimeError("robot bridge is not safely online")
         self._send_generation(generation,process,kind,**payload)
 
     def set_manual_velocity(self,linear_x_mps,angular_z_radps):
         linear=float(linear_x_mps);angular=float(angular_z_radps)
         if not math.isfinite(linear) or not math.isfinite(angular) or abs(linear)>.08 or abs(angular)>.12:raise ValueError("manual velocity exceeds limits")
-        with self._data_lock:self._desired_velocity=(linear,angular)
+        with self._data_lock:
+            fresh=self._received_at is not None and self.clock()-self._received_at<=self.config.telemetry_timeout_s
+            if self._state is not BridgeSupervisorState.ONLINE or not fresh:raise RuntimeError("robot bridge is not safely online")
+            self._desired_velocity=(linear,angular)
 
     def clear_manual_velocity(self):
         with self._data_lock:self._desired_velocity=None

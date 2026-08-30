@@ -15,6 +15,8 @@
 - Task2 RED：3项新测试因`run_bridge` 缺少clock/select注入而报TypeError，同时覆盖空闲超时、活动手动速度超时和heartbeat刷新。GREEN后空闲bridge也在0.75 s heartbeat超时退出，不误disable；活动手动速度仍零速+disable。12项bridge/protocol和py_compile通过。
 - Task3 RED：3项lifecycle测试先因client不接受backoff_waiter而TypeError。实现单supervisor所有者、generation-bound reader/heartbeat、精确退避、有界process清理和stop取消后定向GREEN。自审新增“成功ONLINE后退避必须重置”RED，当前实现错误返回1.0 s而非0.5 s；将backoff变为client共享状态并在ONLINE处reset后GREEN。连续10轮17项线程测试和完整262项回归通过。
 - Task3兼容性测试首轮有1项失败：旧FakeProcess的空stdout在supervisor中正确触发EOF和stdin关闭，但旧测试仍假设单次连接永远存活。将该测试升级为ControllableProcess并先注入真实telemetry后，连续heartbeat速度刷新行为通过；未放宽生产EOF处理。
+- Task4 RED：非ONLINE速度命令当前被静默缓存，未抛RuntimeError；reconnect首条enabled遥测当前直接ONLINE且未发disable，两项按预期失败。旧速度不重放测试已因Task3清理顺序直接通过。GREEN后非ONLINE不缓存速度，reconnect先WAITING_SAFE_TELEMETRY，enabled/motion只zero+disable，三帧disabled/zero/VCU-safe后ONLINE，新generation旧速度重放0。
+- 协调器新增安全收敛RED：当bridge仅WAITING_SAFE_TELEMETRY时，现有STOP_FAILED在首条fresh disabled遥测上过早恢复。改为必须supervisor ONLINE后才恢复STOPPED_DISABLED，49项定向和完整266项回归通过。
 
 ## 2026-08-30：启动Phase 14身份拒绝与二维码局部精定位诊断
 

@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 import math
+from types import SimpleNamespace
 import unittest
 from pathlib import Path
 from work.mid360_external_guidance import GuidanceConfig,ExternalGuidanceController
@@ -24,6 +25,7 @@ except (ImportError, ModuleNotFoundError):
 class FakeBridge:
     def __init__(self):
         self.commands = []
+        self.supervisor_state = "ONLINE"
         self.telemetry = RobotTelemetry.ready(
             timestamp=10.0, xy=(0.0, 0.5), theta=0.0,
             location_score=0.7, chassis_enabled=True,
@@ -34,6 +36,9 @@ class FakeBridge:
 
     def latest_telemetry(self):
         return self.telemetry
+
+    def supervisor_snapshot(self):
+        return SimpleNamespace(state=self.supervisor_state)
 
 
 def observation(timestamp=10.0, xy=(0.0, 0.5), tracking="TRACKING", safety="INSIDE", speed=0.0, alarm=False):
@@ -224,6 +229,16 @@ class RobotRecoveryCoordinatorTests(unittest.TestCase):
         bridge.telemetry=replace(bridge.telemetry,timestamp=11.6,chassis_enabled=False,chassis_speed_mps=0.0,cmd_speed_mps=0.0,chassis_angular_speed_radps=0.0,cmd_angular_speed_radps=0.0)
         snapshot=control.observe(observation(11.6))
         self.assertEqual((snapshot.connection,snapshot.state,snapshot.error),("ONLINE","STOPPED_DISABLED",None))
+
+    def test_bridge_timeout_does_not_recover_before_supervisor_is_safely_online(self):
+        controller=ExternalGuidanceController(GuidanceConfig.from_json(Path(__file__).parent/"config"/"mount_v2_external_guidance.json"))
+        bridge=FakeBridge();control=RobotRecoveryCoordinator(bridge,effective_contains=lambda _xy:True,guidance_controller=controller)
+        control.observe(observation(10.0));control.observe(observation(10.6));control.request_goto("00000021",now=10.6);control.observe(observation(11.5))
+        bridge.telemetry=replace(bridge.telemetry,timestamp=11.6,chassis_enabled=False,chassis_speed_mps=0.0,cmd_speed_mps=0.0,chassis_angular_speed_radps=0.0,cmd_angular_speed_radps=0.0)
+        bridge.supervisor_state="WAITING_SAFE_TELEMETRY";waiting=control.observe(observation(11.6))
+        self.assertEqual((waiting.state,waiting.error),("STOP_FAILED","BRIDGE_TIMEOUT"))
+        bridge.supervisor_state="ONLINE";recovered=control.observe(observation(11.7))
+        self.assertEqual((recovered.state,recovered.error),("STOPPED_DISABLED",None))
 
     def test_latched_alarm_blocks_enable_during_outside_pending(self):
         bridge=FakeBridge();bridge.telemetry=replace(bridge.telemetry,timestamp=10.0,chassis_enabled=False)

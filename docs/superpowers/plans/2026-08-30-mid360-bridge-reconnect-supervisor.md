@@ -267,15 +267,15 @@ git commit -m "feat: supervise robot bridge generations"
 - Three safe samples transition bridge to ONLINE.
 - Coordinator already uses `STOP_FAILED/BRIDGE_TIMEOUT`; safe fresh reconnect converges to `STOPPED_DISABLED`.
 
-- [ ] **Step 1: Write RED no-replay and stale-generation tests**
+- [x] **Step 1: Write RED no-replay and stale-generation tests**
 
 Start generation 1 ONLINE, call `set_manual_velocity(.03,0)`, then break the process. Assert `_desired_velocity is None` before factory returns generation 2. Emit telemetry on the old process after generation 2 exists and prove it does not replace new telemetry or alter state. Inspect generation 2 stdin and require zero occurrences of non-zero `manual_velocity`.
 
-- [ ] **Step 2: Write RED non-ONLINE command rejection tests**
+- [x] **Step 2: Write RED non-ONLINE command rejection tests**
 
 For `CONNECTING`, `WAITING_TELEMETRY`, `WAITING_SAFE_TELEMETRY`, `BACKOFF`, and `STOPPED`, require `set_manual_velocity()` to raise `RuntimeError("robot bridge is not safely online")`, leave desired velocity `None`, and write no frame.
 
-- [ ] **Step 3: Write RED reconnect safe-gate tests**
+- [x] **Step 3: Write RED reconnect safe-gate tests**
 
 After a prior ONLINE generation fails, emit generation-2 samples:
 
@@ -286,19 +286,19 @@ After a prior ONLINE generation fails, emit generation-2 samples:
 
 Require supervisor itself never emits enable, goto, external_pose, or non-zero velocity.
 
-- [ ] **Step 4: Write RED coordinator convergence test**
+- [x] **Step 4: Write RED coordinator convergence test**
 
 Drive active direct control into bridge timeout and confirm `STOP_FAILED/BRIDGE_TIMEOUT`. Then supply two safe fresh samples and require no recovery; on the third safe sample require `STOPPED_DISABLED`, `error=None`, `can_enable=True`, `can_goto=False`.
 
-- [ ] **Step 5: Implement fail-closed gate and coordinator integration**
+- [x] **Step 5: Implement fail-closed gate and coordinator integration**
 
 Use `ReconnectSafetyGate` from Task 1. Do not duplicate speed predicates. Initial generation may be ONLINE on its first valid telemetry; only `ever_online=True` replacement generations use the gate. Expose only safe telemetry to command eligibility while retaining diagnostic telemetry internally.
 
-- [ ] **Step 6: Verify focused/full GREEN**
+- [x] **Step 6: Verify focused/full GREEN**
 
 Run bridge/control tests, then complete discovery. Require zero failures.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```powershell
 git add work/mid360_robot_bridge.py work/mid360_robot_control.py work/test_mid360_robot_bridge.py work/test_mid360_robot_control.py
