@@ -389,3 +389,9 @@
 - 写入规格 `docs/superpowers/specs/2026-08-30-mid360-multiview-robot-cluster-recognition-design.md`，完成占位符、合同、验收阈值和范围自审。
 - 规格作为独立提交 `e63564d docs: design multiview robot cluster recognition` 进入main；既有围栏配置、审计和Phase14–17现场数据未被夹带。
 - 用户书面批准规格并授权自行实施、测试；当前开始编写TDD实施计划，尚未控制机器人执行新的多角度采样。
+# 2026-08-30 Public Deployment Step 1
+
+- 规格和TDD计划提交于main `11dfb37`，隔离分支`codex/public-deployment-preflight`基线299项通过。
+- RED后提取`probe_pointcloud()`，旧探针CLI保持兼容；定向4项通过，提交`14745cb`。
+- RED后实现`mid360_deploy.py preflight`、ROS Master自动发现、验证、场地目录和原子JSON输出；定向11项通过，提交`718e398`。
+- 真实命令对`/livox/lidar`读取30/30帧，频率10.0056 Hz，点数中位19968；site/report JSON可解析，244096字节快照可用`allow_pickle=False`加载。

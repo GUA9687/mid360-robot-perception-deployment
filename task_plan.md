@@ -6,13 +6,24 @@
 
 ## Next Step
 
-Phase 18书面规格已批准并提交。下一步编写可执行TDD计划，在隔离worktree跑基线后先实现只读多视角特征与采样合同，不先控制机器人。
+公开部署步骤1已实现并通过真实点云验收。下一步设计并实现 `capture-background --site <site>`，直接复用步骤1生成的 `site.json`。
 
 ## Current Phase
 
-Phase 18：多角度机器人聚类识别与完整采样。
+公开部署指导：逐步把现有研究工具收敛为陌生用户可直接运行的命令。
 
 ## Phases
+
+### Public Deployment Step 1：实时点云预检
+
+- [x] 定义陌生用户命令、输出和错误合同。
+- [x] 保留旧 `ros1_topic_probe.py` CLI并提取可调用探针。
+- [x] 新增 `mid360_deploy.py preflight`，自动发现publisher URI。
+- [x] 生成 `site.json`、快照和预检报告。
+- [x] 定向测试、完整基线和真实30帧点云验收。
+- [x] README加入可直接执行的第一步。
+
+**Status:** complete — 真实30/30帧、10.006 Hz、点数中位19968，三份输出均验证可读
 
 ### Phase 18：多角度机器人聚类识别与完整采样
 
@@ -265,6 +276,7 @@ Phase 18：多角度机器人聚类识别与完整采样。
 
 | Error | Attempt | Resolution |
 |---|---:|---|
+| 对旧 `ros1_topic_probe.py --help` 调用触发 `IndexError` | 1 | 确认旧脚本只有位置参数且要求动态publisher URI；保留兼容入口，新增带argparse和自动发现的 `mid360_deploy.py preflight` |
 | Phase 18规格首次提交前 `git diff --check` 报日期行尾空格，但PowerShell组合命令仍继续提交 | 1 | 用精确补丁删除尾空格，重新执行diff check并amend；随后计划自审把检查改为失败即退出 |
 | Phase 18实施计划初稿示例引用不存在的 `IdentityAnchor.none()` 和未定义 `invalid_enabled` | 1 | 对照当前数据类改为显式构造 `IdentityAnchor`，并直接断言 `evaluate_capture_gate` 的失败结果 |
 | 新目录最初为空且不是 Git 仓库 | 1 | 作为正式迁移目标，不在盘点前写入旧项目文件 |

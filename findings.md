@@ -340,3 +340,9 @@
 - 为了能离线重算GRID/DBSCAN/MERGED/SPLIT，采样必须保存锚点ROI前景点和frame offsets，不能只保存最终候选中心或摘要。
 - 现场旋转/采样应复用当前持久控制桥和速度租约；不能为每个角度反复启动新的ROS CLI publisher/subscriber，避免复现此前DDS/桥负载和断连问题。
 - 设计验收门包括：留出方向召回≥95%、QR17至少50/100 TRACKING（仅QR_STRONG）、930个无锚帧错误恢复0、校正base中心P95≤8 cm、评分P95<90 ms。
+# Public Deployment Guide（2026-08-30）
+
+- 旧 `ros1_topic_probe.py` 的点云解码和TCPROS订阅可复用，但要求用户提供动态publisher node URI，不能直接作为陌生用户入口。
+- 新入口 `mid360_deploy.py preflight` 通过ROS Master的`getPublishedTopics/lookupNode`自动发现并验证PointCloud2发布者。
+- 步骤1输出固定为每场地目录下的`site.json`、`preflight_snapshot.npz`和`preflight_report.json`；后续命令只读取site ID，不重复输入ROS参数。
+- 当前真实验收为30/30帧、10.0056 Hz、点数中位19968；字段含x/y/z/intensity/tag/line/timestamp，快照可用`allow_pickle=False`加载。

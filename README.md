@@ -15,6 +15,28 @@ C:\CODE\mid360雷达
 3. 技术结论和注意点写入 [findings.md](findings.md)。
 4. 每次实验和验证追加到 [progress.md](progress.md)。
 
+## 新场地部署：步骤 1，确认实时点云
+
+在建立空场背景之前，先运行统一预检：
+
+```powershell
+work\.venv-rerun\Scripts\python.exe work\mid360_deploy.py preflight `
+  --site my_site `
+  --master-uri http://192.168.61.20:11311/ `
+  --publisher-node /livox_lidar_publisher2 `
+  --topic /livox/lidar
+```
+
+该命令自动从 ROS Master 查找 publisher，读取 30 帧 PointCloud2，检查 `x/y/z`、点数和频率，并生成：
+
+```text
+outputs/sites/my_site/site.json
+outputs/sites/my_site/preflight_snapshot.npz
+outputs/sites/my_site/preflight_report.json
+```
+
+终端显示 `[PASS] Mid-360 point cloud is ready` 后，才进入空场背景采集。
+
 ## 目录
 
 ```text
