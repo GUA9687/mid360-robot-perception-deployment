@@ -12,6 +12,7 @@ try:
         PreflightError,
         discover_pointcloud_source,
         run_background_capture,
+        run_ground_calibration,
         run_preflight,
     )
 except (ImportError, ModuleNotFoundError):
@@ -20,12 +21,14 @@ except (ImportError, ModuleNotFoundError):
             PreflightError,
             discover_pointcloud_source,
             run_background_capture,
+            run_ground_calibration,
             run_preflight,
         )
     except (ImportError, ModuleNotFoundError):
         PreflightError = None
         discover_pointcloud_source = None
         run_background_capture = None
+        run_ground_calibration = None
         run_preflight = None
 
 
@@ -277,6 +280,59 @@ class Mid360DeployTests(unittest.TestCase):
 
         self.assertEqual(raised.exception.code, "TIMESTAMP_ORDER_INVALID")
         self.assertEqual(current, b"accepted-background")
+
+    @staticmethod
+    def _ground_site(root, site_id="ground_lab"):
+        from work.mid360_background import build_voxel_background, save_background_npz
+        from work.ros1_background_capture import save_raw_sequence_npz
+
+        site_dir = Mid360DeployTests._background_site(root, site_id)
+        xs = np.linspace(-2.0, 2.0, 12)
+        ys = np.linspace(-1.5, 1.5, 10)
+        floor = np.array([(x, y, 1.5) for x in xs for y in ys], dtype=[("x", "<f4"), ("y", "<f4"), ("z", "<f4")])
+        frames = [floor.copy() for _ in range(300)]
+        metadata = [{"receive_monotonic_s": index * 0.1} for index in range(300)]
+        save_raw_sequence_npz(site_dir / "empty_sequence.npz", frames, metadata)
+        model = build_voxel_background(frames, voxel_size=.10, min_presence_ratio=.50, min_range=.05)
+        save_background_npz(site_dir / "background.npz", model)
+        (site_dir / "background_report.json").write_text(
+            json.dumps({"result": "PASS"}), encoding="utf-8"
+        )
+        return site_dir
+
+    def test_ground_command_writes_transform_report_preview_and_site_index(self):
+        """Catches a fitted plane that cannot be consumed by the live runtime."""
+        self.assertIsNotNone(run_ground_calibration)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory); site_dir = self._ground_site(root)
+            report = run_ground_calibration("ground_lab", root)
+            from work.mid360_rerun_pipeline import load_ground_transform
+            loaded = load_ground_transform(site_dir / "ground_transform.json")
+            site = json.loads((site_dir / "site.json").read_text(encoding="utf-8"))
+            preview_size = (site_dir / "ground_preview.png").stat().st_size
+
+        self.assertEqual(report["result"], "PASS")
+        self.assertAlmostEqual(report["radar_height_m"], 1.5, delta=.02)
+        self.assertEqual(loaded["R"].shape, (3, 3))
+        self.assertGreater(preview_size, 1000)
+        self.assertEqual(site["artifacts"]["ground_transform"], "ground_transform.json")
+
+    def test_ground_failure_does_not_replace_existing_transform(self):
+        """Catches a poor refit destroying the last accepted ground frame."""
+        self.assertIsNotNone(run_ground_calibration)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory); site_dir = self._ground_site(root)
+            target = site_dir / "ground_transform.json"
+            target.write_bytes(b"accepted-transform")
+            with self.assertRaises(PreflightError) as raised:
+                run_ground_calibration(
+                    "ground_lab", root,
+                    calibrate=lambda *_args, **_kwargs: (_ for _ in ()).throw(ValueError("poor plane")),
+                )
+            current = target.read_bytes()
+
+        self.assertEqual(raised.exception.code, "GROUND_PLANE_NOT_FOUND")
+        self.assertEqual(current, b"accepted-transform")
 
 
 if __name__ == "__main__":

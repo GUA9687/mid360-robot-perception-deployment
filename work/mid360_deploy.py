@@ -12,6 +12,8 @@ import sys
 import uuid
 import xmlrpc.client
 
+import numpy as np
+
 try:
     from ros1_topic_probe import probe_pointcloud
     from ros1_background_capture import (
@@ -25,6 +27,7 @@ try:
         save_background_npz,
         valid_xyz_mask,
     )
+    from mid360_ground_calibration import calibrate_ground, transform_points
 except ModuleNotFoundError:
     from work.ros1_topic_probe import probe_pointcloud
     from work.ros1_background_capture import (
@@ -38,6 +41,7 @@ except ModuleNotFoundError:
         save_background_npz,
         valid_xyz_mask,
     )
+    from work.mid360_ground_calibration import calibrate_ground, transform_points
 
 
 POINTCLOUD2_TYPE = "sensor_msgs/PointCloud2"
@@ -367,6 +371,116 @@ def run_background_capture(
         shutil.rmtree(stage, ignore_errors=True)
 
 
+def _save_ground_preview(path, raw_xyz, calibration):
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    stride = max(1, len(raw_xyz) // 80_000)
+    ground = transform_points(raw_xyz[::stride], calibration)
+    figure, axes = plt.subplots(1, 2, figsize=(11, 5), constrained_layout=True)
+    scatter = axes[0].scatter(
+        ground[:, 0], ground[:, 1], c=np.clip(ground[:, 2], -0.1, 2.0),
+        s=1, cmap="viridis", rasterized=True,
+    )
+    axes[0].set_title("Ground-frame scene")
+    axes[0].set_xlabel("X (m)"); axes[0].set_ylabel("Y (m)")
+    axes[0].axis("equal"); figure.colorbar(scatter, ax=axes[0], label="Z (m)")
+    axes[1].hist(ground[:, 2], bins=120, range=(-0.2, 2.5), color="#167d8d")
+    axes[1].axvline(0.0, color="red", linewidth=1)
+    axes[1].set_title("Ground-frame height")
+    axes[1].set_xlabel("Z (m)"); axes[1].set_ylabel("Points")
+    figure.savefig(path, dpi=140)
+    plt.close(figure)
+
+
+def run_ground_calibration(
+    site,
+    output_root,
+    *,
+    calibrate=calibrate_ground,
+):
+    """Fit and publish the ground transform from accepted Step 2 artifacts."""
+    site = str(site)
+    if SITE_ID_PATTERN.fullmatch(site) is None:
+        raise PreflightError("INVALID_SITE_ID", "Invalid site ID")
+    site_dir = Path(output_root) / site
+    site_path = site_dir / "site.json"
+    sequence_path = site_dir / "empty_sequence.npz"
+    background_path = site_dir / "background.npz"
+    background_report_path = site_dir / "background_report.json"
+    if not all(path.is_file() for path in (site_path, sequence_path, background_path, background_report_path)):
+        raise PreflightError("BACKGROUND_NOT_FOUND", f"Step 2 outputs are missing for {site}")
+    site_config = _read_json(site_path, "BACKGROUND_NOT_FOUND")
+    if _read_json(background_report_path, "BACKGROUND_NOT_FOUND").get("result") != "PASS":
+        raise PreflightError("BACKGROUND_NOT_FOUND", "Step 2 result is not PASS")
+
+    sequence = load_raw_sequence_npz(sequence_path)
+    model = load_background_npz(background_path)
+    background_xyz = (
+        model["voxel_keys"].astype(np.float64) + 0.5
+    ) * model["voxel_size"]
+    raw_parts = []
+    for frame in sequence["frames"]:
+        mask = valid_xyz_mask(frame, 0.05)
+        raw_parts.append(
+            np.column_stack((frame["x"][mask], frame["y"][mask], frame["z"][mask]))
+        )
+    raw_xyz = np.concatenate(raw_parts, axis=0).astype(np.float64, copy=False)
+    try:
+        calibration = calibrate(background_xyz, raw_xyz)
+    except ValueError as error:
+        message = str(error)
+        if "residual" in message:
+            code = "GROUND_FIT_POOR"
+        elif "height" in message:
+            code = "GROUND_HEIGHT_INVALID"
+        elif "rotation" in message:
+            code = "GROUND_TRANSFORM_INVALID"
+        else:
+            code = "GROUND_PLANE_NOT_FOUND"
+        raise PreflightError(code, message) from error
+
+    stage = Path(output_root) / f".{site}.ground-{uuid.uuid4().hex}"
+    stage.mkdir(parents=True)
+    try:
+        transform_stage = stage / "ground_transform.json"
+        report_stage = stage / "ground_report.json"
+        preview_stage = stage / "ground_preview.png"
+        transform_payload = calibration.to_transform_dict()
+        atomic_write_json(transform_stage, transform_payload)
+        _save_ground_preview(preview_stage, raw_xyz, calibration)
+        if not preview_stage.is_file() or preview_stage.stat().st_size <= 1000:
+            raise PreflightError("GROUND_WRITE_FAILED", "Ground preview was not written")
+        report = {
+            "schema": "mid360-ground-report-v1",
+            "result": "PASS",
+            "site_id": site,
+            "frames_used": len(sequence["frames"]),
+            "radar_height_m": calibration.radar_height_m,
+            **calibration.metrics,
+            "transform": "ground_transform.json",
+            "preview": "ground_preview.png",
+            "empty_sequence_sha256": _sha256(sequence_path),
+            "background_sha256": _sha256(background_path),
+        }
+        atomic_write_json(report_stage, report)
+        for name in ("ground_transform.json", "ground_report.json", "ground_preview.png"):
+            os.replace(stage / name, site_dir / name)
+        updated_site = dict(site_config)
+        updated_site["artifacts"] = {
+            **updated_site.get("artifacts", {}),
+            "ground_transform": "ground_transform.json",
+            "ground_report": "ground_report.json",
+            "ground_preview": "ground_preview.png",
+        }
+        atomic_write_json(site_path, updated_site)
+        return report
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)
+
+
 def build_parser():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -384,6 +498,11 @@ def build_parser():
     )
     background.add_argument("--site", required=True)
     background.add_argument("--output-root", type=Path, default=Path("outputs/sites"))
+    ground = commands.add_parser(
+        "calibrate-ground", help="fit the floor and create the Mid-360 ground frame"
+    )
+    ground.add_argument("--site", required=True)
+    ground.add_argument("--output-root", type=Path, default=Path("outputs/sites"))
     return parser
 
 
@@ -399,8 +518,10 @@ def main(argv=None):
                 args.samples,
                 args.output_root,
             )
-        else:
+        elif args.command == "capture-background":
             report = run_background_capture(args.site, args.output_root)
+        else:
+            report = run_ground_calibration(args.site, args.output_root)
     except PreflightError as error:
         print(f"[FAIL] {error.code}\n{error}", file=sys.stderr)
         return 2
@@ -416,7 +537,7 @@ def main(argv=None):
             "Next:             python work/mid360_deploy.py "
             f"capture-background --site {report['site_id']}"
         )
-    else:
+    elif args.command == "capture-background":
         print("[PASS] Empty-scene background created")
         print(f"Site:               {report['site_id']}")
         print(f"Frames captured:    {report['frames_captured']}/{report['frames_requested']}")
@@ -428,6 +549,19 @@ def main(argv=None):
         print(
             "Next:               python work/mid360_deploy.py "
             f"calibrate-ground --site {report['site_id']}"
+        )
+    else:
+        print("[PASS] Ground coordinate frame calibrated")
+        print(f"Site:              {report['site_id']}")
+        print(f"Frames used:       {report['frames_used']}")
+        print(f"Ground height:     {report['radar_height_m']:.3f} m")
+        print(f"Ground inliers:    {report['raw_inliers_within_5cm']}")
+        print(f"Median error:      {report['median_abs_error_m']:.4f} m")
+        print(f"P95 error:         {report['p95_abs_error_m']:.4f} m")
+        print(f"Transform:         outputs/sites/{report['site_id']}/ground_transform.json")
+        print(
+            "Next:              python work/mid360_deploy.py "
+            f"calibrate-map --site {report['site_id']}"
         )
     return 0
 
