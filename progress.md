@@ -19,6 +19,9 @@
 - 正式规格完成自审；修正旧“禁止横向”表述，并按0.05 rad/s的90°实际用时将单次转向/横向总超时设为40/240秒。等待用户复核书面设计。
 - 用户授权自行完成升级并明确差速底盘无横向速度；规格补充linear.y/vy恒0，开始编写TDD实施计划。
 - 完成11任务TDD实施计划自审：身份锚点、保守LOST、soft compatibility、定位显示、score窗口、差速搜索、协调器、网页、离线/无运动/分级运动、最后人员样本。选择当前会话Inline Execution，不派发子代理。
+- 创建 `codex/identity-qr-score-search` 隔离工作树。首次201项基线有6个错误，全部是ignored `work/tools/rerun-0.36.3/rerun.exe`缺失；未改测试绕过，准备建立与main同SHA硬链接后重跑。
+- 从main工具目录建立Rerun EXE硬链接，源/目标SHA-256均为 `5AC9FA...812E2`；隔离工作树201项基线和JS语法通过，开始Task1 RED。
+- Task1按TDD完成：5项RED均因策略缺失失败；实现QR_STRONG/PRIOR_STRONG/PRIOR_WEAK/NONE及严格score/age/输入边界后5/5 GREEN。
 
 ## 2026-08-29：启动底盘停止与二维码归位引导
 

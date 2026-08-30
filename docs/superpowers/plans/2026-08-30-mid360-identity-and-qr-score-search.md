@@ -39,7 +39,7 @@
 - Consumes: `RobotLocationPrior(tracking_xy, timestamp, score)` from `work/mid360_identity_association.py`.
 - Produces: `IdentityAnchorLevel`, `IdentityAnchor`, and `classify_identity_anchor(prior, receive_time, qr_fresh)`.
 
-- [ ] **Step 1: Write failing behavior tests**
+- [x] **Step 1: Write failing behavior tests**
 
 ```python
 def prior(score, timestamp=10.0):
@@ -55,7 +55,7 @@ def test_anchor_levels_are_derived_from_freshness_score_and_qr():
 
 Also test booleans, NaN, score boundaries `.40/.80/.90`, future timestamps, and `qr_fresh=True` without a fresh prior. The break caught is a low/stale score being upgraded into a positive identity anchor.
 
-- [ ] **Step 2: Verify RED**
+- [x] **Step 2: Verify RED**
 
 Run:
 
@@ -65,7 +65,7 @@ Run:
 
 Expected: FAIL because `mid360_identity_policy` does not exist.
 
-- [ ] **Step 3: Implement the pure policy**
+- [x] **Step 3: Implement the pure policy**
 
 ```python
 class IdentityAnchorLevel(StrEnum):
@@ -85,11 +85,11 @@ class IdentityAnchor:
 
 Use exact score ranges and0.50 s age from the specification. QR upgrades only a score≥0.90 fresh prior to `QR_STRONG`.
 
-- [ ] **Step 4: Verify GREEN and full regression**
+- [x] **Step 4: Verify GREEN and full regression**
 
 Run the focused test and complete discovery suite. Require0 failures.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```powershell
 git add work/mid360_identity_policy.py work/test_mid360_identity_policy.py
