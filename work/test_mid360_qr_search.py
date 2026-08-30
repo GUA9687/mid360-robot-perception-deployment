@@ -29,6 +29,11 @@ class QrSearchTests(unittest.TestCase):
         self.assertEqual(self.config.longitudinal_offsets_m,(0.0,.03,-.03,.06,-.06,.09,-.09))
         self.assertEqual((self.config.max_linear_mps,self.config.max_angular_radps,self.config.max_radius_m),(.03,.05,.09))
 
+    def test_point_timeout_has_margin_for_largest_longitudinal_transition(self):
+        usable_distance=max(self.config.longitudinal_offsets_m)-min(self.config.longitudinal_offsets_m)-2*self.config.xy_tolerance_m
+        theoretical_s=usable_distance/self.config.max_linear_mps
+        self.assertGreaterEqual(self.config.point_timeout_s,theoretical_s+1.0)
+
     def test_qualified_entry_arrives_without_motion(self):
         decision=self.controller.step(inp(.1,quality="QUALIFIED",score=.9996))
         self.assertEqual((decision.state,decision.arrived),("ARRIVED",True))
@@ -68,7 +73,7 @@ class QrSearchTests(unittest.TestCase):
 
     def test_point_and_longitudinal_timeouts_stop(self):
         self.controller.step(inp(.1,quality="FAILED_WINDOW"))
-        point_timeout=self.controller.step(inp(5.11,xy=(0.0,0.0)))
+        point_timeout=self.controller.step(inp(self.config.point_timeout_s+.11,xy=(0.0,0.0)))
         self.assertEqual(point_timeout.stop_reason,"QR_SEARCH_POINT_TIMEOUT")
         controller=QrSearchController("00000021",self.config);controller.start(0.0,(0,0),0.0,(0,0));controller.step(inp(.1,quality="FAILED_WINDOW"));long_timeout=controller.step(inp(35.01,xy=(.01,0)))
         self.assertEqual(long_timeout.stop_reason,"QR_LONGITUDINAL_TIMEOUT")

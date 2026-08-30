@@ -1,8 +1,21 @@
 # Mid-360 项目状态
 
-更新时间：2026-08-29
+更新时间：2026-08-30
 
 ## 已完成
+
+### Phase 14 身份拒绝与二维码局部精定位（待合并部署）
+
+- 新增 `QR_STRONG / PRIOR_STRONG / PRIOR_WEAK / NONE` 身份锚点；无锚和弱锚在 LOST 后不得重建机器人 ID，人形外形候选只作软相容性成本。
+- 930 帧无锚动态回放为 0 TRACKING；QR 强锚正样本在 QR21/13/12/18 为 99% TRACKING，碎裂点保守拒识而不接管其他候选。
+- 网页已显示内部 x/y/yaw/score、定位年龄、QR fresh、身份锚点/原因和搜索阶段。
+- QR score 合格线为 `>=0.90`，用固定入口0.50 s验收窗口；真实 QR21 用6个约10 Hz样本进入 ARRIVED，没有非零速度命令。
+- 差速纵向 `+3/-3/+6/-6/+9/-9 cm` 实机验收全部通过；最大目标误差约6.84 mm，最大回原点误差约9.91 mm，全程 `linear.y=0` 且 `angular.z=0`。
+- 横向残差证据中位数约1.15 cm，低于3 cm门限，所以实机横向旋转正确标记为 `NOT_APPLICABLE`，未发送旋转命令。
+- 现场发现并修复了3个时序/失效问题：10 Hz窗口边界丢入口样本、使能回执前旧遥测竞态、SSH桥超时后网页继续显示旧在线状态。桥超时现在锁存 `BRIDGE_TIMEOUT / STOP_FAILED`，恢复后只有确认失能零速才转回 `STOPPED_DISABLED`。
+- 纵向单点超时由5 s调整为7 s：±9 cm两端扣除1.5 cm容差后仍需15 cm运动，在3 cm/s下理论最短即5 s，新配置强制额外至少1 s加速/调度余量。
+- 完整验证为249项测试、Python编译、JS语法、desktop/390x844真实浏览器和WebSocket重连全通过；控制台无 warning/error。
+- 人员负样本按用户指令延后到最后单独采集，不阻塞本次合并；当前不宣称已完成人员分类数据集验收。
 
 ### Phase 13 底盘停止与二维码归位（已合并运行）
 
@@ -50,7 +63,8 @@
 | 世界坐标 | 右手系、Z 轴向上、单位米 |
 | Rerun | CLI/SDK 0.36.3，绑定 `127.0.0.1` |
 | 当前模式 | 外部监控与报警；报警不会自动控制机器人 |
-| 当前分支 | `main`，tracker/geofence/alarm 已本地合并 |
+| 当前分支 | `codex/identity-qr-score-search`，Phase 14待本地fast-forward到`main` |
+| 完整测试 | 249/249，加Python/JS/diff/browser验证 |
 | 正式项目根 | `C:\CODE\mid360雷达` |
 | 跟踪状态码 | `0 UNINITIALIZED / 1 TRACKING / 2 COASTING / 3 LOST / 4 IDENTITY_UNCERTAIN` |
 | 跟踪 v2 验收 | QR18→QR21 为 499/500 TRACKING，跨度 2.761 m，最大跳变 9.71 cm |
@@ -60,7 +74,7 @@
 
 ## 当前唯一下一步
 
-跟踪、围栏、页面报警、局域网网页和固定背景真实场景底图已完成。合并后正式 live 服务的机器人定位 score 已恢复到约 0.999，页面在 QR13 附近显示 TRACKING/NEAR_BOUNDARY；后续由现场需求决定继续调整底图、报警形式或控制适配器。
+保留用户运行时 `mount-v2-web-0002` 围栏和审计文件，将 Phase 14 功能分支本地fast-forward到 `main`，在合并结果上重跑249项完整测试，然后重启正式8766并确认机器人最终失能零速。
 
 完成标准：
 

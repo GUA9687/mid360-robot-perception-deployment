@@ -24,6 +24,8 @@ class QrSearchConfig:
         if self.longitudinal_offsets_m!=(0.0,.03,-.03,.06,-.06,.09,-.09) or self.lateral_offsets_m!=(.03,.06,.09):raise ValueError("unsupported QR search offsets")
         for name in ("max_linear_mps","max_angular_radps","max_radius_m","xy_tolerance_m","yaw_tolerance_deg","point_timeout_s","longitudinal_timeout_s","turn_timeout_s","lateral_timeout_s","max_input_age_s","lateral_min_error_m","lateral_dominance_m","lateral_sign_ratio","evidence_window_s"):_finite(getattr(self,name),name)
         if not (0<self.max_linear_mps<=.03 and 0<self.max_angular_radps<=.05 and self.max_radius_m==.09 and 0<self.xy_tolerance_m<.03 and 0<self.yaw_tolerance_deg<=3 and 0<self.max_input_age_s<=.5 and 0<self.lateral_sign_ratio<=1):raise ValueError("invalid QR search limits")
+        usable=max(self.longitudinal_offsets_m)-min(self.longitudinal_offsets_m)-2*self.xy_tolerance_m
+        if self.point_timeout_s<usable/self.max_linear_mps+1.0:raise ValueError("point timeout lacks longitudinal transition margin")
         if isinstance(self.evidence_min_samples,bool) or not isinstance(self.evidence_min_samples,int) or self.evidence_min_samples<1:raise ValueError("evidence_min_samples must be positive")
 
 

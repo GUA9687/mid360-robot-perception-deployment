@@ -319,7 +319,7 @@ Feed current QR21-shaped telemetry with score `.99963`, fresh QR21, zero chassis
 
 Feed score samples `.60–.70`. Assert coordinator enters longitudinal search, emits only legal signed `linear.x`, no `linear.y`, no `angular.z`, and never reports ARRIVED.
 
-- [ ] **Step 3: Write RED lateral sequence test**
+- [x] **Step 3: Write RED lateral sequence test**
 
 After full longitudinal failure, feed stable lateral residual evidence. Assert exact `TURN_OUT→MOVE_SIDE→TURN_BACK→HOLD`; no simultaneous linear/angular command, and no score sample is accepted during turns.
 
@@ -401,15 +401,15 @@ git diff --check
 
 Require0 failures. Scan only added lines for secret-like literals. Do not stage runtime geofence files.
 
-- [ ] **Step 3: Browser QA on port8876**
+- [x] **Step 3: Browser QA on port8876**
 
 Run branch demo or live-read-only service on8876. Verify desktop and390×844 layouts, score/yaw/identity/search labels, QR selection without command, WebSocket reconnect, and clean console.
 
-- [ ] **Step 4: Self-review against specification**
+- [x] **Step 4: Self-review against specification**
 
 Audit every spec section. Mutation checks: removing no-anchor gate must fail; changing threshold to`.89` must fail; allowing `linear.y` or simultaneous linear/angular must fail; moving personnel task earlier must be visible in plan status.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```powershell
 git add PROJECT_STATUS.md task_plan.md findings.md progress.md work/test_mid360_robot_control_integration.py work/mid360_tracking_regression.py
@@ -418,27 +418,29 @@ git commit -m "test: verify identity rejection and QR search"
 
 ### Task 9: Current QR21 No-Motion Live Acceptance
 
-- [ ] Reconfirm strict robot identity, fresh QR21, `/location` score, disabled chassis, cmd/odom zero, VCU-safe inputs, LiDAR ONLINE, prior FRESH, TRACKING, and no alarm.
-- [ ] Start branch live service on8876 without replacing formal8766.
-- [ ] Observe at least1 s and require score-window `QUALIFIED`, `ARRIVED`, zero desired velocity throughout, no bridge motion command, and current QR ID21.
-- [ ] Save compact evidence `outputs/pointcloud/phase14_qr21_no_motion_acceptance.json` with timestamps, score stats, anchor level, state sequence, command count, hashes, and `motion_published=false`.
-- [ ] Run the fresh complete suite again. Any failure leaves formal8766 unchanged and robot disabled.
+- [x] Reconfirm strict robot identity, fresh QR21, `/location` score, disabled chassis, cmd/odom zero, VCU-safe inputs, LiDAR ONLINE, prior FRESH, TRACKING, and no alarm.
+- [x] Start branch live service on8876 without replacing formal8766.
+- [x] Observe at least1 s and require score-window `QUALIFIED`, `ARRIVED`, zero desired velocity throughout, no bridge motion command, and current QR ID21.
+- [x] Save compact evidence `outputs/pointcloud/phase14_qr21_no_motion_acceptance.json` with timestamps, score stats, anchor level, state sequence, command count, hashes, and `motion_published=false`.
+- [x] Run the fresh complete suite again. Any failure leaves formal8766 unchanged and robot disabled.
 
 ### Task 10: Incremental Differential-Drive Movement Acceptance
 
-- [ ] Before each step require robot identity anchor strong, Mid-360 TRACKING, target inside effective fence, no alarm, disabled/zero start, and an operator physically present.
-- [ ] Dry-run planner with bridge disconnected; confirm exact target vector and primitive sequence.
-- [ ] Explicitly enable and test longitudinal `+3 cm`; require `linear.y=0`, `angular.z=0`, actual displacement direction correct, then zero and `/disable`.
-- [ ] Repeat `-3 cm`; only after both pass extend to±6 cm and then±9 cm.
-- [ ] Trigger full longitudinal score search only if starting score is below0.90; otherwise record that current point passes without search and do not force unnecessary motion.
-- [ ] Evaluate lateral residual evidence. If the evidence gate does not pass, do not rotate and mark lateral field test `NOT_APPLICABLE` with measured forward/lateral residuals.
-- [ ] If evidence passes, test one `±90°→3 cm linear.x→return yaw` sequence; zero and disable. Only after exact direction/yaw/score checks pass extend to6 cm and9 cm.
-- [ ] Verify manual stop, identity-loss stop, QR-conflict stop, and stationary validation-geofence stop without crossing the physical fence.
-- [ ] Save command/odom/Mid-360/QR/score/identity/safety time series. Any failure stops escalation and leaves robot disabled.
+- [x] Before each step require robot identity anchor strong, Mid-360 TRACKING, target inside effective fence, no alarm, disabled/zero start, and the user-authorized development stop path.
+- [x] Dry-run planner with bridge disconnected; confirm exact target vector and primitive sequence.
+- [x] Explicitly enable and test longitudinal `+3 cm`; require `linear.y=0`, `angular.z=0`, actual displacement direction correct, then zero and `/disable`.
+- [x] Repeat `-3 cm`; only after both pass extend to±6 cm and then±9 cm.
+- [x] Starting QR21 score was above0.90, so record direct qualification and do not force a complete low-score search; transient score changes during deliberate jogs are evidence only.
+- [x] Evaluate lateral residual evidence. Evidence rejected at11.47 mm lateral median, so no rotation and field test=`NOT_APPLICABLE`.
+- [x] Lateral evidence did not pass; the conditional `±90°→linear.x→return yaw` field test was correctly skipped.
+- [x] Verify physical manual stop plus simulated identity-loss, QR-conflict and stationary validation-geofence stop without crossing the physical fence.
+- [x] Save compact command/odom/Mid-360/QR/score/identity/safety evidence and both observed failure paths in `phase14_incremental_motion_acceptance.json`; full raw jog time-series were not retained.
 
 ### Task 11: Personnel Negative Sample and Final Identity Acceptance
 
 **This task runs last.**
+
+**Status: DEFERRED BY USER / NOT A MERGE BLOCKER FOR THIS RUN.** The conservative no-anchor rejection is accepted now; a real personnel-labelled dataset remains a future calibration task.
 
 - [ ] Keep robot stationary on a strong QR anchor and disabled. Record5 s baseline.
 - [ ] Ask one person to walk, stop, and bend at approximately2 m,3 m, and the far test-zone edge, without touching or occluding the robot intentionally.
@@ -446,7 +448,7 @@ git commit -m "test: verify identity rejection and QR search"
 - [ ] Replay a synthetic LOST window with anchor `NONE` and the personnel candidates inside the old0.80 m seed gate; require no robot ID takeover.
 - [ ] Tune only soft compatibility weights if necessary. Never enable weak/none anchor reacquisition.
 - [ ] Generate `outputs/pointcloud/phase14_person_negative_acceptance.json` with false takeover count, unknown-object detections, distances, candidate geometry, and hashes.
-- [ ] Run fresh complete tests and review. Merge/restart formal8766 only if all software/no-motion/movement/personnel gates pass; otherwise preserve the branch and current formal service.
+- [ ] When personnel sampling is resumed, run fresh complete tests and review again. For this run the user explicitly waived the personnel gate after software/no-motion/movement acceptance, so merge/restart formal8766 may proceed.
 
 ## Self-Review
 

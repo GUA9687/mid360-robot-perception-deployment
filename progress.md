@@ -36,6 +36,14 @@
 - Task7 RED复现监控identity字段和网页内部定位读数缺失；贯通anchor/candidate到监控与控制快照，HTML/JS增加内部x/y/yaw/score/age、QR fresh、身份锚点/原因和搜索阶段；239项全套与node check通过。
 - Task7初次组合补丁因 `process_robot_frame` 参数名/换行上下文不同整体未应用；拆成Python、HTML、JS精确补丁后完成，无部分写入。
 - Task8新增搜索中identity LOST统一零速失能测试；完整241项通过。8876首轮live发现QR遥测常比雷达帧晚数毫秒，导致页面qr fresh但identity仅PRIOR_STRONG；TDD允许最多50 ms采集异步，超过仍拒绝，回归和全套GREEN。
+- 8876真实QR21首两轮无运动验收保持PENDING：第一次证明协调器只有10 Hz而quality要求10样本/0.50 s；改为5样本后第二次证明滑动窗口在0.512 s删掉入口样本。TDD改为有界固定入口窗口后，6个样本/0.657 s进入ARRIVED，score约99.9896%，非零速度命令0。
+- 真实使能首轮触发旧disabled遥测竞态：底盘已enabled但状态机回退STOPPED_DISABLED。新增1.0 s有界使能回执宽限后，实机0.666 s确认enabled，手动Stop在1.505 s内进入STOPPED_DISABLED。
+- 完成QR21分级差速实机验收：+3/-3/+6/-6/+9/-9 cm目标误差绝对值最夦6.84 mm，回原点最夦9.91 mm；全程只用`linear.x=±0.03 m/s`，`linear.y=0`、`angular.z=0`，每段后零速失能。
+- 首轮6 cm工具错用融合`/location`作短位移尺，QR重定位跳变导致返回超时；异常finally已零速失能。改用与生产搜索器一致的Mid-360 `training_xy`中位数闭环后6/9 cm均通过。
+- 首轮9 cm期间TCP/22短时超时，远端0.75 s心跳失效保护将底盘零速失能。TDD新增桥遥测stale显示OFFLINE、运动中锁存`BRIDGE_TIMEOUT/STOP_FAILED`、只在fresh+disabled+zero后恢复，并允许最多50 ms异步未来遥测。
+- 横向证据13样本/0.605 s：forward中位数-2.21 mm、lateral中位数11.47 mm，因`LATERAL_ERROR_TOO_SMALL`标记NOT_APPLICABLE，未发旋转。
+- 8876浏览器desktop和390x844通过；选择QR21不发命令，WebSocket重载后序列继续增长，console无warning/error。完整验证升至249项GREEN，compileall/node/diff全通过。
+- 用户明确允许自动优化、迭代和本地合并；人员负样本保留为最后的未来任务，本次不采集且不阻塞main/8766部署。
 
 ## 2026-08-29：启动底盘停止与二维码归位引导
 
