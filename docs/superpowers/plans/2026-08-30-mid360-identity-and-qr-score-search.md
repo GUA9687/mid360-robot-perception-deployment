@@ -207,7 +207,7 @@ git commit -m "feat: expose robot localization quality"
 **Interfaces:**
 - Produces `QrQualityConfig`, `QrQualitySample`, `QrQualityDecision`, and `QrQualityEvaluator.add(sample)`.
 
-- [ ] **Step 1: Write RED tests**
+- [x] **Step 1: Write RED tests**
 
 ```python
 samples=[sample(t=i*.05,score=.96,qr=True,code="00000021") for i in range(11)]
@@ -218,15 +218,15 @@ self.assertAlmostEqual(decision.score_median,.96)
 
 Add literal cases: score `.60–.70` fails, nine samples remain pending,79% pass ratio fails, wrong QR fails, stale QR fails, nonzero linear/angular chassis speed fails, timestamp regression raises, and `.90` boundary passes.
 
-- [ ] **Step 2: Verify RED**
+- [x] **Step 2: Verify RED**
 
 Run focused test and confirm missing module failure.
 
-- [ ] **Step 3: Implement bounded evaluator**
+- [x] **Step 3: Implement bounded evaluator**
 
 Keep only0.50 s of samples. Require at least10, score median≥.90, qualifying ratio≥.80, QR fresh ratio≥.80, one target code, and four chassis speed components≤.01. Return `PENDING`, `QUALIFIED`, or `FAILED_WINDOW` with JSON-safe diagnostics.
 
-- [ ] **Step 4: Verify GREEN and commit**
+- [x] **Step 4: Verify GREEN and commit**
 
 ```powershell
 git add work/mid360_qr_quality.py work/test_mid360_qr_quality.py

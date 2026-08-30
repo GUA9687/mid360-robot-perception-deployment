@@ -28,6 +28,7 @@
 - Task2最终组合验证首次因PowerShell foreach后直接管道语法在测试前退出；无副作用，改用 `$rows` 收集后重新执行。
 - Task3 RED复现location receipt/QR yaw/控制快照字段缺失；保持既有 `qr_detected_at` 命名后实现本机时钟转换、x/y/yaw/score/age/fresh/qualified快照。bridge/control27项和机器人端telemetry字符化测试GREEN。
 - 机器人端字符化测试初次大补丁因单/双引号上下文不匹配整体未应用；拆为精确导入和测试插入补丁后通过，无生产文件部分写入。
+- Task4七项RED因QR质量模块缺失失败；实现0.50秒/10样本/score与QR比例/四速度静止窗口后7/7 GREEN。score=.90边界通过，.60–.70、错误QR、0.011线/角速度均失败。
 
 ## 2026-08-29：启动底盘停止与二维码归位引导
 
