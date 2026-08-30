@@ -19,6 +19,7 @@
 - `/location.theta`在长时间原地旋转时可与底盘odom yaw相差约79°，不适合作为连续转向反馈；它仍适合任务开始的map方向锚。控制方向应使用`map_yaw_at_start + wrap(odom_yaw-current - odom_yaw_start)`，二维码/高质量定位可在下一任务重新锚定。
 - adapter订阅的顶层`/cmd_vel`在发布停止后可能保留旧值；`/t4b/state.cmd.vx/w`才是底盘实际命令状态。停止确认和快照速度应优先使用bottom cmd字段。
 - 已配置base校正时，prior yaw与LiDAR帧可能短暂错相而产生`training_xy=None/reference_mode=YAW_UNAVAILABLE`；active control必须把它作为可恢复的不确定帧：立即清零，持续0.5 s才停止，绝不能继续旧速度或对None做坐标运算。`/api/health.last_error`用于让后台线程异常不再静默。
+- 参考点校正不应只依赖`latest_at(lidar_time)`返回的prior yaw；同一owned control bridge还保留fresh location yaw，可作为相位错开时的等价回退，避免正常ROS异步被误判为连续位置缺失。
 
 ## 2026-08-30 Phase 16 Go to与使能保持发现
 

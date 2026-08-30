@@ -278,6 +278,21 @@ class LiveMonitoringEngineTests(unittest.TestCase):
         self.assertEqual(snapshot["tracking"]["reference_mode"], "YAW_UNAVAILABLE")
         self.assertEqual(snapshot["safety"]["state"], "TRACK_UNCERTAIN")
 
+    def test_calibration_falls_back_to_fresh_owned_bridge_yaw(self):
+        class Bridge:
+            def latest_telemetry(self):return SimpleNamespace(detected_qr_id=None,qr_detected_at=None,theta=0.0,location_received_at=10.1)
+        class Control:
+            bridge=Bridge()
+            def observe(self,_value):pass
+            def snapshot(self):return SimpleNamespace(to_dict=lambda:{})
+        with tempfile.TemporaryDirectory() as directory:
+            engine=LiveMonitoringEngine.for_observation_tests(TEST_CONFIG,Path(directory)/"events.jsonl",np.eye(2),np.zeros(2),robot_reference_calibration=self.reference_calibration(),robot_control=Control())
+            points=self.robot_points();engine.process_observation(10.0,points,points,RobotLocationPrior((0,0),10.0,.99))
+            snapshot=engine.process_observation(10.1,points,points,RobotLocationPrior((0,0),10.1,.99))
+
+        self.assertEqual(snapshot["tracking"]["reference_mode"],"CALIBRATED_BASE")
+        self.assertTrue(np.allclose(snapshot["tracking"]["training_xy"],[-.10,0.0],atol=.02))
+
     def test_qr_five_milliseconds_after_lidar_frame_still_forms_strong_anchor(self):
         class Bridge:
             def latest_telemetry(self):return type("T",(),{"detected_qr_id":"00000021","qr_detected_at":10.005})()

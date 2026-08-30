@@ -490,14 +490,23 @@ class LiveMonitoringEngine:
                 ).astype(float)
                 training_xy = raw_centroid_training_xy.copy()
                 if self.robot_reference_calibration is not None:
-                    yaw_fresh = bool(
+                    reference_yaw = None
+                    if bool(
                         prior is not None
                         and prior.theta is not None
                         and -0.05 <= receive_time - prior.timestamp <= 0.5
-                    )
-                    if yaw_fresh:
+                    ):
+                        reference_yaw=prior.theta
+                    elif bool(
+                        telemetry is not None
+                        and telemetry.theta is not None
+                        and telemetry.location_received_at is not None
+                        and -0.05<=receive_time-telemetry.location_received_at<=0.5
+                    ):
+                        reference_yaw=telemetry.theta
+                    if reference_yaw is not None:
                         training_xy = self.robot_reference_calibration.apply(
-                            raw_centroid_training_xy, prior.theta
+                            raw_centroid_training_xy, reference_yaw
                         )
                         reference_mode = "CALIBRATED_BASE"
                     else:
