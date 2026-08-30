@@ -14,6 +14,10 @@
 - Task2 RED分别为构造器不接受theta和buffer prior无theta属性；增加可选有限theta并转发CSV字段后14项identity/prior测试GREEN。RED本身已证明删除字段或转发会被两项测试捕获。
 - Task3两项RED因observation-test构造器不接受calibration而报错。实现可选参考标定、raw centroid诊断、CALIBRATED_BASE和YAW_UNAVAILABLE；修正位置进入轨迹、围栏和control observation。2项定向、60项monitoring/geofence/control/API回归GREEN。
 - Task4三项RED分别暴露CLI字段缺失、`none`未识别和factory未转发。增加默认production路径、候选显式none、live文件门和from_paths loader；22项server/engine/model回归GREEN。
+- Task5 QR12完成两个yaw窗口：约-95.50°时centroid`(0.01249,-0.85737)`，约-10.30°时`(0.00916,-0.81067)`；同一QR中心仅换朝向，centroid Y变化约4.67 cm，直接支持yaw旋转offset模型。
+- 首条QR12→QR13采样路线在转向后刚进入EXTERNAL_APPROACH时再次CHASSIS_DISABLED；桥始终ONLINE/generation1/reconnect0，机器人仍在QR12附近且最终disabled。暂停后续运动，转入systematic-debugging测量manual velocity发布间隔/TTL边界。
+- 第二次QR12→QR13复现期间`ros2 topic hz`为约9 Hz、最大间隔0.395 s且未触发watchdog；机器人实际走到QR13附近后按TARGET_QR_NOT_DETECTED停止。停止后底层enabled=false/odom zero，但`t4b/state.cmd`仍残留`vx=0.03,w=-0.06`。
+- 根因定位到`_observe_direct()`的decision.stop_reason分支：只发送一次`manual_velocity_stop`，没有调用真实SSH bridge的`clear_manual_velocity()`，所以heartbeat线程继续重发缓存非零速度。新增RED证明desired_velocity未清，最小修复后37项control测试GREEN。该问题解释了上一轮结束后下一次enable的异常行为。
 
 ## 2026-08-30：启动 Phase 16 Go to 不动诊断
 

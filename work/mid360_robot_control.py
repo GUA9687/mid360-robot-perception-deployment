@@ -374,7 +374,9 @@ class RobotRecoveryCoordinator:
         chassis_angular_speed=math.inf if telemetry.chassis_angular_speed_radps is None or telemetry.cmd_angular_speed_radps is None else max(abs(telemetry.chassis_angular_speed_radps),abs(telemetry.cmd_angular_speed_radps))
         decision=self.guidance_controller.step(GuidanceInput(observation.timestamp,tuple(observation.training_xy),telemetry.theta,(target.x_m,target.y_m),target.yaw_rad,qr_fresh,qr_confirmed,chassis_speed,chassis_angular_speed,0.0,self.effective_contains(tuple(observation.training_xy))))
         if decision.stop_reason:
-            self.bridge.send("manual_velocity_stop");self.bridge.send("disable");self._state=RobotControlState.STOPPING;self._error=decision.stop_reason;self._last_stop_reason=decision.stop_reason;return
+            if hasattr(self.bridge,"clear_manual_velocity"):self.bridge.clear_manual_velocity()
+            else:self.bridge.send("manual_velocity_stop")
+            self.bridge.send("disable");self._state=RobotControlState.STOPPING;self._error=decision.stop_reason;self._last_stop_reason=decision.stop_reason;return
         self._state=RobotControlState(decision.state)
         if decision.arrived:
             for _ in range(5):

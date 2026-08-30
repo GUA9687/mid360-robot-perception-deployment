@@ -361,6 +361,27 @@ class RobotRecoveryCoordinatorTests(unittest.TestCase):
         self.assertEqual((control.snapshot().state,control.snapshot().error),("STOPPING","QR_LIDAR_CONFLICT"))
         self.assertEqual(bridge.commands[-2:],[('manual_velocity_stop',{}),('disable',{})])
 
+    def test_direct_stop_reason_clears_cached_velocity_before_disable(self):
+        class CachedVelocityBridge(FakeBridge):
+            def __init__(self):
+                super().__init__();self.desired_velocity=(0.03,0.0)
+            def set_manual_velocity(self,linear_x_mps,angular_z_radps):
+                self.desired_velocity=(linear_x_mps,angular_z_radps)
+            def clear_manual_velocity(self):
+                self.desired_velocity=None;self.commands.append(("manual_velocity_stop",{}))
+
+        controller=ExternalGuidanceController(GuidanceConfig.from_json(Path(__file__).parent/"config"/"mount_v2_external_guidance.json"))
+        bridge=CachedVelocityBridge();bridge.telemetry=replace(bridge.telemetry,theta=math.pi/2,chassis_speed_mps=0.0,cmd_speed_mps=0.0)
+        control=RobotRecoveryCoordinator(bridge,effective_contains=lambda _xy:True,guidance_controller=controller)
+        control.observe(observation(10,xy=(0,.5)));control.observe(observation(10.6,xy=(0,.5)));control.request_goto("00000021",now=10.6)
+        bridge.desired_velocity=(0.03,0.0);bridge.commands.clear()
+
+        control.observe(observation(10.7,xy=(0.0,0.99),speed=0.0))
+
+        self.assertEqual(control.snapshot().error,"TARGET_QR_NOT_DETECTED")
+        self.assertIsNone(bridge.desired_velocity)
+        self.assertEqual(bridge.commands[-2:],[("manual_velocity_stop",{}),("disable",{})])
+
     def search_control(self,score):
         guidance=ExternalGuidanceController(GuidanceConfig.from_json(Path(__file__).parent/"config"/"mount_v2_external_guidance.json"));bridge=FakeBridge();bridge.telemetry=replace(bridge.telemetry,theta=0.0,location_score=score,location_received_at=10.6,chassis_speed_mps=0.0,cmd_speed_mps=0.0,chassis_angular_speed_radps=0.0,cmd_angular_speed_radps=0.0)
         control=RobotRecoveryCoordinator(bridge,effective_contains=lambda _xy:True,guidance_controller=guidance,qr_quality_config=QrQualityConfig(),qr_search_config=QrSearchConfig.from_json(Path(__file__).parent/"config"/"mount_v2_qr_search.json"));control.observe(observation(10,xy=(0,.5)));control.observe(observation(10.6,xy=(0,.5)));control.request_goto("00000021",now=10.6);return control,bridge

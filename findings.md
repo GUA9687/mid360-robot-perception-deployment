@@ -8,6 +8,9 @@
 - 单独修改二维码注册表坐标会把外部雷达引导坐标和机器人内部`/location`/`/agv/result`坐标混在一起，破坏QR确认、冲突检查和局部搜索，因此不应按每个QR硬改坐标。
 - 推荐模型是在全局刚体变换之外联合估计机器人机体系`centroid→base`二维偏置；用QR13/QR21/QR17等非共线点和多个yaw采样，保留一个统一training_map合同。
 - QR12正式只读60样本复测：雷达中位`(0.01094,-0.85851)`、X跨度约3.89 cm、Y跨度约1.13 cm；内部位置中位`(-0.00870,-0.98282)`、yaw中位`-95.50°`、score中位0.999689，60/60均QR12/QR_STRONG/bridge ONLINE。相对合同中心残差稳定为14.19 cm，证明不是单帧噪声。
+- QR12原地旋转到约-10.30°后，内部中心仍约`(-0.00910,-0.98094)`且score0.99837，但雷达centroid变为`(0.00916,-0.81067)`；与-95.50°窗口相比Y改变约4.67 cm，证实可见中心具有朝向依赖。
+- Phase17首条运动在bridge全程ONLINE且无generation/reconnect变化时出现CHASSIS_DISABLED，位置几乎未平移、yaw已从约-10°转到90°。故障边界位于EXTERNAL_TURN→EXTERNAL_APPROACH/速度刷新链，不是SSH断线或目标坐标误差。
+- 复现测得manual topic最大间隔0.395 s，小于0.50 s TTL；第二轮没有watchdog失能，却在正常TARGET_QR_NOT_DETECTED停止后留下非零`t4b.state.cmd`。代码证据显示direct stop_reason路径未清`SshRobotBridgeClient._desired_velocity`，heartbeat会在stop帧后继续重发旧速度。真正修复点是clear cached velocity，不是继续放宽TTL。
 
 ## 2026-08-30 Phase 16 Go to与使能保持发现
 
