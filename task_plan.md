@@ -6,13 +6,24 @@
 
 ## Next Step
 
-Phase 15已合并main并部署正式8766：supervisor ONLINE，50/50 connection样本ONLINE，无按钮闪烁；不带Go to的解除停止/立即停止在1.107 s内回到STOPPED_DISABLED。完整272项通过，机器人最终失能零速。下一步为非阻塞运行观测或人员负样本采集。
+Phase 16已完成Go to不动根因诊断：0.25 s刷新与0.25 s TTL无余量，触发watchdog disable；正式bridge generation9/reconnect8。下一步按TDD改为0.10 s刷新，然后8876实际Go to验收。
 
 ## Current Phase
 
-Phase 15：机器人控制桥自动重连 supervisor。
+Phase 16：Go to速度刷新与任务后保持使能。
 
 ## Phases
+
+### Phase 16：Go to 速度刷新与任务后保持使能
+
+- [x] 诊断Go to已接受但立即CHASSIS_DISABLED。
+- [x] 确认原厂auto_enable是启动期有限使能，任务后不自动disable。
+- [x] 确认正常ARRIVED本应保持enabled+zero，当前disable是watchdog/桥重连失效保护。
+- [ ] TDD修复0.10 s刷新和closed-stdin异常。
+- [ ] 8876真实Go to及任务后enabled+zero验收。
+- [ ] 合并main、部署正式8766并复测。
+
+**Status:** in_progress
 
 ### Phase 15：机器人控制桥自动重连 Supervisor
 

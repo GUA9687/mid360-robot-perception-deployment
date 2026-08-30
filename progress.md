@@ -1,5 +1,13 @@
 # Mid-360 项目进度日志
 
+## 2026-08-30：启动 Phase 16 Go to 不动诊断
+
+- 用户点击QR12并Go to。API证据为selected/active target=00000012，随后STOPPED_DISABLED/error=CHASSIS_DISABLED，说明网页已发令而底盘在引导初期失能。
+- 正式supervisor达generation9/reconnect8，且heartbeat线程在closed stdin上有未捕获ValueError。
+- 根因假设：supervisor重构将heartbeat/manual velocity刷新改为0.25 s，与remote velocity TTL同为0.25 s，抖动导致过期零速+disable；缩短刷0.10 s而不改TTL/掉线安全门。
+- 原厂auto_enable参数代码显示只在启动后有限重试；我们的ARRIVED也只清零不disable。当前任务后失能是异常路径，不是预期设计。
+- 创建`codex/bridge-motion-refresh`隔离worktree，同SHA Rerun硬链接下基线272/272通过，正式8766保持运行。
+
 ## 2026-08-30：启动 Phase 15 控制桥自动重连 Supervisor
 
 - 用户报告 Go to 不可用。只读现场核验确认：LiDAR ONLINE、prior FRESH、TRACKING、INSIDE、alarm=false；但robot control connection=OFFLINE，桥遥测已过期约7512 s。
