@@ -441,3 +441,8 @@
 - 首次真实三点replay在QR13失败：单序列背景差分返回`persistent foreground is ambiguous`。对照旧工程方法确认应使用多位置体素出现次数差，下一轮先增加跨位置目标提取核心。
 - 新增跨位置目标提取2项RED后GREEN，并让Step 4默认先采全参考点、统一提取；map/coverage定向12项通过。
 - 同一组三点真实replay随后PASS：RMSE 0.026692 m、最大0.033711 m、det 1、预览42480字节；QR21/QR13/REF-A分别提取8231/16503/21662点，规范化序列哈希与原始文件一致。
+- Step 6规格固定：live选择4个coverage点并逐窗口录入实测yaw；replay读取manifest且不连接ROS；复用GRID候选，完成32窗口后生成只读多视角/距离软模板。
+- Step 6核心4项RED后GREEN；部署命令2项RED后首轮运行在目标yaw计算处发现缺少`math`导入，按堆栈做单点修正。
+- Step 6命令层修正后GREEN：完整32窗口合成现场采集经真实background/ground/GRID候选生成模型，再从生成manifest完全离线重放；replay未调用ROS，模型保留6训练方向/2留出方向合同。
+- 自审补充“采集不合格仍保留证据”RED：56/60稀疏窗口原实现会随stage清理丢失全部数据；修正后32份NPZ、manifest、INCOMPLETE报告和预览保留，但不写生产模型。
+- Step 6最终软件验证：完整340项测试通过，Python compileall、网页JS、Step4/Step6帮助和git diff检查均退出0；实际32窗口因历史无逐帧多视角NPZ而未伪造，现场可直接运行README命令。

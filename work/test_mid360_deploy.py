@@ -4,6 +4,7 @@ import json
 import contextlib
 import importlib
 import io
+import math
 from pathlib import Path
 import tempfile
 import unittest
@@ -40,6 +41,11 @@ except (ImportError, ModuleNotFoundError):
         run_map_calibration = None
         run_coverage_verification = None
         run_preflight = None
+
+_deploy_module = importlib.import_module(run_preflight.__module__) if run_preflight else None
+run_robot_sample_capture = (
+    getattr(_deploy_module, "run_robot_sample_capture", None) if _deploy_module else None
+)
 
 
 class FakeMaster:
@@ -651,6 +657,122 @@ class Mid360DeployTests(unittest.TestCase):
             str(Path("custom-root") / "demo" / "coverage_report.json"),
             output.getvalue(),
         )
+
+    @staticmethod
+    def _robot_sample_site(root, site_id="sample_lab"):
+        site_dir = Mid360DeployTests._coverage_site(root, site_id)
+        points = {
+            "p0": {"expected_training_xy_m": [1.0, 0.0]},
+            "p1": {"expected_training_xy_m": [2.5, 0.0]},
+            "p2": {"expected_training_xy_m": [3.5, 0.0]},
+            "p3": {"expected_training_xy_m": [0.0, 3.5]},
+        }
+        (site_dir / "coverage_report.json").write_text(
+            json.dumps({"result": "PASS", "points": points}), encoding="utf-8"
+        )
+        return site_dir
+
+    def test_robot_samples_live_then_manifest_replay_share_one_model_path(self):
+        """Catches replay reconnecting to ROS or building a different template contract."""
+        self.assertIsNotNone(run_robot_sample_capture)
+        dtype = np.dtype([("x", "<f4"), ("y", "<f4"), ("z", "<f4")])
+        points = (("p0", (1.0, 0.0)), ("p1", (2.5, 0.0)), ("p2", (3.5, 0.0)), ("p3", (0.0, 3.5)))
+        yaws = []
+        capture_centers = []
+        for _point_id, xy in points:
+            bearing = math.atan2(xy[1], xy[0])
+            yaws.extend(math.degrees(bearing + math.radians(index * 45)) for index in range(8))
+            capture_centers.extend([xy] * 8)
+        yaw_values = iter(yaws)
+        center_values = iter(capture_centers)
+        capture_calls = []
+        rng = np.random.default_rng(419)
+
+        def capture(_node_uri, _topic, count):
+            capture_calls.append(count)
+            center = next(center_values)
+            frames = []
+            for _ in range(count):
+                xyz = rng.normal((center[0], center[1], .75), (.10, .08, .25), size=(120, 3)).astype(np.float32)
+                frame = np.empty(len(xyz), dtype=dtype)
+                frame["x"], frame["y"], frame["z"] = xyz.T
+                frames.append(frame)
+            return {"frames": frames, "metadata": [{"seq": index} for index in range(count)]}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory); site_dir = self._robot_sample_site(root)
+            live = run_robot_sample_capture(
+                "sample_lab", root, ("p0", "p1", "p2", "p3"),
+                input_fn=lambda _prompt: str(next(yaw_values)),
+                discover=lambda *_args, **_kwargs: {
+                    "node_uri": "http://publisher:34567/",
+                    "message_type": "sensor_msgs/PointCloud2",
+                },
+                capture=capture,
+            )
+            manifest = site_dir / "robot_samples_manifest.json"
+            replay = run_robot_sample_capture(
+                "sample_lab", root, (), replay_manifest=manifest,
+                discover=lambda *_args, **_kwargs: self.fail("replay must not discover ROS"),
+                capture=lambda *_args, **_kwargs: self.fail("replay must not capture ROS"),
+            )
+            model = json.loads((site_dir / "robot_identity_model.json").read_text(encoding="utf-8"))
+
+        self.assertEqual(capture_calls, [60] * 32)
+        self.assertTrue(live["production_ready"])
+        self.assertEqual(live["mode"], "live")
+        self.assertTrue(replay["production_ready"])
+        self.assertEqual(replay["mode"], "replay")
+        self.assertEqual(model["holdout_view_bins"], [2, 6])
+
+    def test_robot_samples_rejects_wrong_point_count_before_ros(self):
+        """Catches a partial location matrix starting a long live capture."""
+        self.assertIsNotNone(run_robot_sample_capture)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory); self._robot_sample_site(root)
+            with self.assertRaises(PreflightError) as raised:
+                run_robot_sample_capture(
+                    "sample_lab", root, ("p0", "p1", "p2"),
+                    discover=lambda *_args, **_kwargs: self.fail("invalid plan must stop before ROS"),
+                )
+        self.assertEqual(raised.exception.code, "ROBOT_SAMPLE_POINT_COUNT")
+
+    def test_incomplete_robot_samples_preserve_raw_evidence_without_model(self):
+        """Catches one sparse window deleting the expensive 32-window capture evidence."""
+        dtype = np.dtype([("x", "<f4"), ("y", "<f4"), ("z", "<f4")])
+        frames = [np.array([(1.0, 0.0, .7)], dtype=dtype) for _ in range(60)]
+        feature = {
+            "extent_x_m": .4, "extent_y_m": .5, "extent_z_m": 1.2,
+            "center_z_m": .7, "point_count": 100.0, "log_point_count": 4.615,
+            "xy_eigen_major": .04, "xy_eigen_minor": .02, "xy_axis_ratio": 2.0,
+            "voxel_count_10cm": 45.0, "point_density": 900.0,
+            "center_x_m": 0.0, "center_y_m": 0.0,
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory); site_dir = self._robot_sample_site(root)
+            with self.assertRaises(PreflightError) as raised:
+                run_robot_sample_capture(
+                    "sample_lab", root, ("p0", "p1", "p2", "p3"),
+                    input_fn=lambda _prompt: "0",
+                    discover=lambda *_args, **_kwargs: {
+                        "node_uri": "http://publisher:34567/",
+                        "message_type": "sensor_msgs/PointCloud2",
+                    },
+                    capture=lambda *_args, **_kwargs: {
+                        "frames": frames,
+                        "metadata": [{"seq": index} for index in range(60)],
+                    },
+                    feature_selector=lambda *_args, **_kwargs: tuple(dict(feature) for _ in range(56)),
+                )
+            report_exists = (site_dir / "robot_samples_report.json").is_file()
+            manifest_exists = (site_dir / "robot_samples_manifest.json").is_file()
+            raw_count = len(list((site_dir / "robot_samples").glob("*.npz")))
+            model_exists = (site_dir / "robot_identity_model.json").exists()
+
+        self.assertEqual(raised.exception.code, "ROBOT_SAMPLES_INCOMPLETE")
+        self.assertTrue(report_exists)
+        self.assertTrue(manifest_exists)
+        self.assertEqual(raw_count, 32)
+        self.assertFalse(model_exists)
 
 
 if __name__ == "__main__":

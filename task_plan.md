@@ -6,7 +6,7 @@
 
 ## Next Step
 
-正在补齐步骤4的严格历史重放入口；完成后实现步骤6 `capture-robot-samples --site <site>`。
+步骤4严格历史重放和步骤6采样工具已经实现。下一步在真实场地完成4点×8视角采集，然后实现`validate-tracking --site <site>`。
 
 ## Current Phase
 
@@ -71,19 +71,19 @@
 
 ### Public Deployment Step 6：机器人多位置多视角样本
 
-- [ ] 固化现场与历史重放命令、样本和模型合同。
-- [ ] 先写样本窗口、相对视角、距离分桶和部署命令失败测试。
-- [ ] 复用现有候选生成/身份特征，生成多视角软模板。
-- [ ] 实现`capture-robot-samples` live/replay及原始样本manifest。
-- [ ] 使用现有历史数据完成可重放部分验收，明确缺失视角。
-- [ ] 完整回归、文档和独立提交。
+- [x] 固化现场与历史重放命令、样本和模型合同。
+- [x] 先写样本窗口、相对视角、距离分桶和部署命令失败测试。
+- [x] 复用现有候选生成/身份特征，生成多视角软模板。
+- [x] 实现`capture-robot-samples` live/replay及原始样本manifest。
+- [x] 使用现有历史数据完成可重放部分验收，明确缺失视角。
+- [x] 完整回归、文档和独立提交。
 
-**Status:** in_progress — Step 4严格replay已通过，开始样本与模型合同TDD
+**Status:** complete — 软件与完整32窗口合成live/replay通过；真实场地只需按命令采集实际32窗口
 
 ### Public Deployment Tool：统一执行与重放
 
 - [x] 步骤1至步骤4统一收敛到`mid360_deploy.py`。
-- [ ] 每一步保留原始输入或确定性中间工件，使结果可离线复算。
+- [x] 每一步保留原始输入或确定性中间工件，使结果可离线复算。
 - [ ] 补齐统一的历史数据重放验收和场地状态检查。
 - [ ] 全部部署步骤稳定后再封装PowerShell入口或独立EXE，避免过早固化CLI。
 
@@ -359,6 +359,7 @@
 | 读取Step 4规格时误写了不存在的文件名 | 1 | 先用`rg --files`列出实际名称，再读取`2026-08-30-public-deployment-map-design.md` |
 | 清理七点replay临时副本的两次PowerShell递归删除均被本地策略在进程启动前拦截 | 2 | 未绕过策略；保留已验证的本地重放工件并将`outputs/deployment_replay/`加入Git忽略，避免进入提交 |
 | Step 4首次三点真实replay在QR13报`persistent foreground is ambiguous` | 1 | 根因为逐位置减空场保留了多个持续场景组件；改为先采全参考点，再用跨位置体素出现差提取移动标定目标 |
+| Step 6命令首轮GREEN生成目标yaw时`NameError: math` | 1 | 堆栈定位为部署模块缺少标准库导入；补`import math`后重跑同一live/replay测试 |
 | 四段回归启用 tracemalloc 后运行远慢于预期 | 1 | 中止无输出的有界运行，改为逐帧采样进程 RSS；四段约 35 秒完成，P95 约 36–39 ms |
 | Viewer 首次 v2 RRD 被旧 `RobotTracker` 类型检查拒绝 | 1 | RED 测试复现后改为统一 `step()` 协议并验证返回 `RobotTrackResult`；完整 10 帧 RRD 通过 |
 | SSH prior 最新样本时间晚于已打戳的雷达帧 | 1 | RED 测试后保留短历史并选择不晚于雷达帧的最近 prior；80 帧静止记录使用量由 1 提升到 34 |

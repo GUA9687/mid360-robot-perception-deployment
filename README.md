@@ -132,6 +132,40 @@ outputs/sites/my_site/coverage_preview.png
 
 终端显示 `[PASS] Robot coverage verified` 后，进入机器人多角度样本采集和跟踪配置生成。
 
+## 新场地部署：步骤 6，采集机器人多视角样本
+
+从步骤5已经通过的点中选择近、中、远和侧向四个位置：
+
+```powershell
+work\.venv-rerun\Scripts\python.exe work\mid360_deploy.py capture-robot-samples `
+  --site my_site `
+  --point center `
+  --point left_front `
+  --point right_front `
+  --point right_rear
+```
+
+程序在每个位置依次要求8个相对雷达视角。按提示对准机器人后，输入机器人显示的实际yaw；程序每个视角采集60帧。总计4个位置、32个窗口，生成：
+
+```text
+outputs/sites/my_site/robot_samples/<window_id>.npz
+outputs/sites/my_site/robot_samples_manifest.json
+outputs/sites/my_site/robot_identity_model.json
+outputs/sites/my_site/tracking_config.json
+outputs/sites/my_site/robot_samples_report.json
+outputs/sites/my_site/robot_samples_preview.png
+```
+
+重新计算已有样本时执行：
+
+```powershell
+work\.venv-rerun\Scripts\python.exe work\mid360_deploy.py capture-robot-samples `
+  --site my_site `
+  --replay-manifest outputs\sites\my_site\robot_samples_manifest.json
+```
+
+重放读取manifest中的实测yaw和NPZ，不连接ROS。只有32个窗口全部存在、每个窗口至少57/60帧提取到机器人候选时，`production_ready`才为`true`。
+
 ## 目录
 
 ```text

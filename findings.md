@@ -360,3 +360,5 @@
 - 公开`verify-coverage`对七段历史NPZ实际重放PASS；七点检测帧数、点数中位和最小值与旧报告逐项完全一致，位置误差0.010至0.094 m，所有规范化序列SHA-256与新报告匹配。
 - Step 4存在可用于严格历史重放的旧安装位三点原始序列：QR21、QR13、REF-A各100帧；原工程Kabsch报告RMSE 1.765 cm、最大1.956 cm，低于公开5/8 cm门。它们必须配套旧安装位background与ground transform，不能和mount-v2工件混用。
 - Step 4首次逐位置背景差分在QR13出现多个持续前景；改为跨参考位置体素出现差后，QR21/QR13/REF-A真实replay得到RMSE 2.669 cm、最大3.371 cm、det=1，严格5/8 cm门PASS。三份规范化NPZ的SHA-256与原始文件完全一致。
+- Step 6不能只保存“计划yaw”：模板索引必须使用实际机器人yaw。现场命令因此打印目标yaw并要求录入机器人显示的实测yaw；重放从manifest读取实测yaw与NPZ路径。相对视角按`yaw-bearing(lidar->robot)`计算。
+- 现有Phase17只有7个窗口摘要，没有对应逐帧原始NPZ，不能伪装成完整32窗口训练集；它只能用于角度/坐标合同参考，Step 6生产模型仍要求4点×8视角×60帧。

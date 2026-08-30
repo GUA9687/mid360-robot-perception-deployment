@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -34,7 +35,14 @@ try:
         fit_map_calibration,
     )
     from mid360_coverage import CoverageCapture, analyze_robot_coverage
-    from mid360_rerun_pipeline import load_ground_transform
+    from mid360_foreground import foreground_mask
+    from mid360_robot_samples import (
+        RobotSampleWindow,
+        build_robot_identity_model,
+        select_candidate_features,
+        wrap_angle,
+    )
+    from mid360_rerun_pipeline import load_ground_transform, transform_xyz
 except ModuleNotFoundError:
     from work.ros1_topic_probe import probe_pointcloud
     from work.ros1_background_capture import (
@@ -55,7 +63,14 @@ except ModuleNotFoundError:
         fit_map_calibration,
     )
     from work.mid360_coverage import CoverageCapture, analyze_robot_coverage
-    from work.mid360_rerun_pipeline import load_ground_transform
+    from work.mid360_foreground import foreground_mask
+    from work.mid360_robot_samples import (
+        RobotSampleWindow,
+        build_robot_identity_model,
+        select_candidate_features,
+        wrap_angle,
+    )
+    from work.mid360_rerun_pipeline import load_ground_transform, transform_xyz
 
 
 POINTCLOUD2_TYPE = "sensor_msgs/PointCloud2"
@@ -980,6 +995,262 @@ def run_coverage_verification(
         shutil.rmtree(stage, ignore_errors=True)
 
 
+def _robot_sample_preview(path, report):
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    figure, axis = plt.subplots(figsize=(8, 5), constrained_layout=True)
+    for window in report["windows"]:
+        color = "#14866d" if window["verdict"] == "PASS" else "#d1495b"
+        axis.scatter(
+            window["view_angle_deg"],
+            window["distance_m"],
+            c=color,
+            s=max(15, window["valid_candidate_frames"]),
+        )
+    axis.set_title("Robot sample windows")
+    axis.set_xlabel("Relative view angle (deg)")
+    axis.set_ylabel("Lidar distance (m)")
+    axis.set_xticks(range(-180, 181, 45))
+    axis.grid(True, linewidth=.4, alpha=.4)
+    figure.savefig(path, dpi=140)
+    plt.close(figure)
+
+
+def _sample_foreground_frames(frames, background_model, ground_transform):
+    ground_frames = []
+    for frame in frames:
+        mask = foreground_mask(frame, background_model, margin_voxels=1, min_range=.05)
+        lidar = np.column_stack((frame["x"][mask], frame["y"][mask], frame["z"][mask]))
+        ground_frames.append(
+            transform_xyz(lidar, ground_transform)
+            if len(lidar)
+            else np.empty((0, 3), dtype=np.float64)
+        )
+    return ground_frames
+
+
+def run_robot_sample_capture(
+    site,
+    output_root,
+    point_ids,
+    *,
+    replay_manifest=None,
+    input_fn=input,
+    discover=discover_pointcloud_source,
+    capture=capture_pointcloud_frames,
+    feature_selector=select_candidate_features,
+    model_builder=build_robot_identity_model,
+):
+    """Capture or replay four-by-eight stationary robot sample windows."""
+    site = str(site)
+    if SITE_ID_PATTERN.fullmatch(site) is None:
+        raise PreflightError("INVALID_SITE_ID", "Invalid site ID")
+    selected_ids = tuple(str(value).strip() for value in point_ids)
+    if replay_manifest is None:
+        if len(selected_ids) != 4 or len(set(selected_ids)) != 4:
+            raise PreflightError(
+                "ROBOT_SAMPLE_POINT_COUNT", "Exactly four unique coverage points are required"
+            )
+        mode = "live"
+    else:
+        if selected_ids:
+            raise PreflightError(
+                "ROBOT_SAMPLE_INPUT_MIXED", "Replay manifest cannot be combined with --point"
+            )
+        mode = "replay"
+
+    site_dir = Path(output_root) / site
+    required = {
+        "site": site_dir / "site.json",
+        "background": site_dir / "background.npz",
+        "ground_transform": site_dir / "ground_transform.json",
+        "ground_report": site_dir / "ground_report.json",
+        "map_transform": site_dir / "map_transform.json",
+        "map_report": site_dir / "map_report.json",
+        "coverage_report": site_dir / "coverage_report.json",
+    }
+    if not all(path.is_file() for path in required.values()):
+        raise PreflightError("ROBOT_SAMPLE_SITE_INCOMPLETE", f"Step 5 outputs missing for {site}")
+    if _read_json(required["coverage_report"], "COVERAGE_FAILED").get("result") != "PASS":
+        raise PreflightError("COVERAGE_FAILED", "Step 5 result is not PASS")
+    site_config = _read_json(required["site"], "ROBOT_SAMPLE_SITE_INCOMPLETE")
+    coverage = _read_json(required["coverage_report"], "COVERAGE_FAILED")
+    background = load_background_npz(required["background"])
+    ground_transform = load_ground_transform(required["ground_transform"])
+    map_transform = _load_map_transform_payload(required["map_transform"])
+    lidar_training_xy = tuple(map(float, map_transform["translation_training_from_ground_m"]))
+
+    windows = []
+    if mode == "live":
+        for point_id in selected_ids:
+            if point_id not in coverage.get("points", {}):
+                raise PreflightError("ROBOT_SAMPLE_POINT_UNKNOWN", point_id)
+        pointcloud = site_config.get("pointcloud", {})
+        try:
+            source = discover(
+                pointcloud["master_uri"], pointcloud["publisher_node"], pointcloud["topic"]
+            )
+        except KeyError as error:
+            raise PreflightError("SITE_NOT_FOUND", f"Missing pointcloud field {error}") from error
+        for point_id in selected_ids:
+            robot_xy = np.asarray(
+                coverage["points"][point_id]["expected_training_xy_m"], dtype=float
+            )
+            bearing = math.atan2(
+                robot_xy[1] - lidar_training_xy[1], robot_xy[0] - lidar_training_xy[0]
+            )
+            for bin_index in range(8):
+                window_id = f"{point_id}_view{bin_index:03d}"
+                desired_yaw = wrap_angle(bearing + math.radians(bin_index * 45))
+                raw_yaw = input_fn(
+                    f"Place robot at {point_id}; target yaw {math.degrees(desired_yaw):.1f} deg. "
+                    "Enter measured yaw in degrees"
+                )
+                try:
+                    measured_yaw = math.radians(float(raw_yaw))
+                except (TypeError, ValueError) as error:
+                    raise PreflightError("ROBOT_SAMPLE_YAW_INVALID", window_id) from error
+                if not math.isfinite(measured_yaw):
+                    raise PreflightError("ROBOT_SAMPLE_YAW_INVALID", window_id)
+                try:
+                    captured = capture(source["node_uri"], pointcloud["topic"], 60)
+                except Exception as error:
+                    raise PreflightError("POINTCLOUD_TIMEOUT", str(error)) from error
+                frames = list(captured.get("frames", ()))
+                metadata = list(captured.get("metadata", ()))
+                windows.append((window_id, point_id, measured_yaw, frames, metadata, None))
+    else:
+        manifest_path = Path(replay_manifest)
+        manifest = _read_json(manifest_path, "ROBOT_SAMPLE_MANIFEST_INVALID")
+        manifest_windows = manifest.get("windows")
+        if not isinstance(manifest_windows, list):
+            raise PreflightError("ROBOT_SAMPLE_MANIFEST_INVALID", "windows must be a list")
+        for entry in manifest_windows:
+            try:
+                window_id = str(entry["window_id"])
+                point_id = str(entry["point_id"])
+                measured_yaw = math.radians(float(entry["robot_yaw_deg"]))
+                source_path = manifest_path.parent / entry["raw_sequence"]
+            except (KeyError, TypeError, ValueError) as error:
+                raise PreflightError("ROBOT_SAMPLE_MANIFEST_INVALID", str(error)) from error
+            try:
+                restored = load_raw_sequence_npz(source_path)
+            except (OSError, ValueError) as error:
+                raise PreflightError("ROBOT_SAMPLE_SEQUENCE_MISSING", str(source_path)) from error
+            robot_entry = coverage.get("points", {}).get(point_id)
+            if robot_entry is None:
+                raise PreflightError("ROBOT_SAMPLE_POINT_UNKNOWN", point_id)
+            windows.append(
+                (window_id, point_id, measured_yaw, list(restored["frames"]), list(restored["metadata"]), source_path)
+            )
+
+    if len(windows) != 32:
+        raise PreflightError("ROBOT_SAMPLE_WINDOW_COUNT", f"Expected 32 windows, received {len(windows)}")
+    stage = Path(output_root) / f".{site}.robot-samples-{uuid.uuid4().hex}"
+    sample_stage = stage / "robot_samples"
+    sample_stage.mkdir(parents=True)
+    try:
+        sample_windows = []
+        manifest_entries = []
+        for window_id, point_id, measured_yaw, frames, metadata, _source_path in windows:
+            if len(frames) < 60 or len(metadata) < 60:
+                raise PreflightError("ROBOT_SAMPLE_FRAME_COUNT", window_id)
+            frames = frames[:60]
+            metadata = metadata[:60]
+            raw_relative = Path("robot_samples") / f"{window_id}.npz"
+            raw_stage = stage / raw_relative
+            save_raw_sequence_npz(raw_stage, frames, metadata)
+            expected_xy = coverage["points"][point_id]["expected_training_xy_m"]
+            foreground = _sample_foreground_frames(frames, background, ground_transform)
+            features = feature_selector(foreground, expected_xy, map_transform)
+            sample_windows.append(
+                RobotSampleWindow(
+                    window_id,
+                    point_id,
+                    expected_xy,
+                    lidar_training_xy,
+                    measured_yaw,
+                    features,
+                )
+            )
+            manifest_entries.append(
+                {
+                    "window_id": window_id,
+                    "point_id": point_id,
+                    "robot_yaw_deg": math.degrees(measured_yaw),
+                    "raw_sequence": raw_relative.as_posix(),
+                    "raw_sequence_sha256": _sha256(raw_stage),
+                    "frame_count": 60,
+                    "valid_candidate_frames": len(features),
+                }
+            )
+        built = model_builder(sample_windows)
+        report = {
+            **built["report"],
+            "result": "PASS" if built["report"]["production_ready"] else "INCOMPLETE",
+            "site_id": site,
+            "mode": mode,
+            "preview": "robot_samples_preview.png",
+        }
+        manifest_payload = {
+            "schema": "mid360-robot-samples-manifest-v1",
+            "site_id": site,
+            "windows": manifest_entries,
+        }
+        atomic_write_json(stage / "robot_samples_manifest.json", manifest_payload)
+        atomic_write_json(stage / "robot_samples_report.json", report)
+        _robot_sample_preview(stage / "robot_samples_preview.png", report)
+        if report["production_ready"]:
+            atomic_write_json(stage / "robot_identity_model.json", built["model"])
+            atomic_write_json(
+                stage / "tracking_config.json",
+                {
+                    "schema": "mid360-tracking-config-v1",
+                    "candidate_provider": "grid",
+                    "robot_identity_model": "robot_identity_model.json",
+                    "online_template_update": False,
+                },
+            )
+        final_samples = site_dir / "robot_samples"
+        final_samples.mkdir(parents=True, exist_ok=True)
+        for path in sample_stage.iterdir():
+            os.replace(path, final_samples / path.name)
+        final_names = [
+            "robot_samples_manifest.json",
+            "robot_samples_report.json",
+            "robot_samples_preview.png",
+        ]
+        if report["production_ready"]:
+            final_names.extend(("robot_identity_model.json", "tracking_config.json"))
+        for name in final_names:
+            os.replace(stage / name, site_dir / name)
+        updated_site = dict(site_config)
+        updated_site["artifacts"] = {
+            **updated_site.get("artifacts", {}),
+            "robot_samples_manifest": "robot_samples_manifest.json",
+            "robot_samples_report": "robot_samples_report.json",
+        }
+        if report["production_ready"]:
+            updated_site["artifacts"].update(
+                {
+                    "robot_identity_model": "robot_identity_model.json",
+                    "tracking_config": "tracking_config.json",
+                }
+            )
+        atomic_write_json(required["site"], updated_site)
+        if not report["production_ready"]:
+            raise PreflightError(
+                "ROBOT_SAMPLES_INCOMPLETE",
+                f"missing={report['missing_windows']}, sparse={report['sparse_windows']}",
+            )
+        return report
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)
+
+
 def build_parser():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -1024,6 +1295,13 @@ def build_parser():
         "--sequence", action="append", nargs=2, metavar=("ID", "NPZ")
     )
     coverage.add_argument("--output-root", type=Path, default=Path("outputs/sites"))
+    samples = commands.add_parser(
+        "capture-robot-samples", help="capture or replay a four-by-eight robot view matrix"
+    )
+    samples.add_argument("--site", required=True)
+    samples.add_argument("--point", action="append", default=[])
+    samples.add_argument("--replay-manifest", type=Path)
+    samples.add_argument("--output-root", type=Path, default=Path("outputs/sites"))
     return parser
 
 
@@ -1047,12 +1325,19 @@ def main(argv=None):
             report = run_map_calibration(
                 args.site, args.output_root, args.reference, sequences=args.sequence
             )
-        else:
+        elif args.command == "verify-coverage":
             report = run_coverage_verification(
                 args.site,
                 args.output_root,
                 args.point,
                 sequences=args.sequence,
+            )
+        else:
+            report = run_robot_sample_capture(
+                args.site,
+                args.output_root,
+                args.point,
+                replay_manifest=args.replay_manifest,
             )
     except PreflightError as error:
         print(f"[FAIL] {error.code}\n{error}", file=sys.stderr)
@@ -1108,7 +1393,7 @@ def main(argv=None):
             "Next:               python work/mid360_deploy.py "
             f"verify-coverage --site {report['site_id']}"
         )
-    else:
+    elif args.command == "verify-coverage":
         print("[PASS] Robot coverage verified")
         print(f"Site:               {report['site_id']}")
         print(f"Mode:               {report['mode']}")
@@ -1123,6 +1408,19 @@ def main(argv=None):
         print(
             "Next:               python work/mid360_deploy.py "
             f"capture-robot-samples --site {report['site_id']}"
+        )
+    else:
+        print("[PASS] Multi-view robot samples completed")
+        print(f"Site:               {report['site_id']}")
+        print(f"Mode:               {report['mode']}")
+        print(f"Sample windows:     {report['window_count']}/32")
+        print(f"Training windows:   {report['training_window_count']}")
+        print(f"Holdout windows:    {report['holdout_window_count']}")
+        print(f"Production ready:   {report['production_ready']}")
+        print(f"Model:              {site_output / 'robot_identity_model.json'}")
+        print(
+            "Next:               python work/mid360_deploy.py "
+            f"validate-tracking --site {report['site_id']}"
         )
     return 0
 
