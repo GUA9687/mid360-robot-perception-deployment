@@ -187,6 +187,19 @@ class RobotRecoveryCoordinatorTests(unittest.TestCase):
         commands=[payload for kind,payload in bridge.commands if kind=="manual_velocity"]
         self.assertTrue(commands);self.assertEqual(commands[-1]["linear_x_mps"],0.0);self.assertLessEqual(abs(commands[-1]["angular_z_radps"]),.12);self.assertEqual(commands[-1]["valid_for_s"],.25)
 
+    def test_direct_heading_uses_bottom_odom_delta_after_map_yaw_anchor(self):
+        controller=ExternalGuidanceController(GuidanceConfig.from_json(Path(__file__).parent/"config"/"mount_v2_external_guidance.json"))
+        bridge=FakeBridge();bridge.telemetry=replace(bridge.telemetry,theta=0.0,chassis_odom_yaw_rad=0.0)
+        control=RobotRecoveryCoordinator(bridge,effective_contains=lambda _xy:True,guidance_controller=controller)
+        control.observe(observation(10,xy=(0,.5)));control.observe(observation(10.6,xy=(0,.5)));control.request_goto("00000021",now=10.6);bridge.commands.clear()
+        bridge.telemetry=replace(bridge.telemetry,timestamp=10.7,theta=0.0,chassis_odom_yaw_rad=math.pi/2)
+
+        control.observe(observation(10.7,xy=(0,.55)))
+
+        velocity=[payload for kind,payload in bridge.commands if kind=="manual_velocity"][-1]
+        self.assertGreater(velocity["linear_x_mps"],0.0)
+        self.assertAlmostEqual(velocity["angular_z_radps"],0.0,places=6)
+
     def test_direct_control_detects_bridge_disabled_chassis(self):
         controller=ExternalGuidanceController(GuidanceConfig.from_json(Path(__file__).parent/"config"/"mount_v2_external_guidance.json"));bridge=FakeBridge();bridge.telemetry=replace(bridge.telemetry,theta=0.0)
         control=RobotRecoveryCoordinator(bridge,effective_contains=lambda _xy:True,guidance_controller=controller);control.observe(observation(10));control.observe(observation(10.6));control.request_goto("00000021",now=10.6)

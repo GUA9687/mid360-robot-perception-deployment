@@ -25,6 +25,8 @@
 - 联合拟合7窗口/4 QR/yaw跨度178.4°：raw RMSE12.33 cm→fit RMSE2.37 cm，逐窗口留出RMSE3.54 cm/max5.45 cm，通过部署门。QR18 live raw约`(-1.97,-0.92)`校正到约`(-1.99,-1.00)`，与内部底盘厘米级一致。
 - 随机Leg1 QR18→QR12校正位置到目标2.6 cm却因旧3 cm阈值在QR未检测时立即TARGET_QR_NOT_DETECTED；现场再前移约5 cm即fresh QR12/score0.997。新增4 s有界QR_ACQUIRE纵向穿越，9项guidance和37项control GREEN，超时仍clear cache+disable。
 - 随机Leg2首次观察60 s仍处EXTERNAL_TURN，机器人只旋转约76°，说明实际底盘角速度远低于0.12 rad/s命令，观察窗不足而非错误平移；人工Stop后底盘已disabled/zero，但LiDAR速度抖动使状态卡STOPPING。新增RED并改为只用底盘cmd/odom线角速度确认停止，38项control GREEN。
+- Leg2延长到90 s仍持续转向。现场同时读取`/location yaw≈122.5°`与底盘`odom yaw≈-158.5°`，相差约79°；控制器使用漂移的map yaw而反复认为未对准。新增底盘odom yaw遥测，并在每次Go to以map yaw定锚、用odom增量更新控制yaw；2项RED后57项bridge/control GREEN。
+- 停止状态仍曾被adapter订阅的旧`/cmd_vel`线速卡住；底层`t4b/state.cmd`已经zero。TDD改为bottom chassis cmd.vx权威覆盖旧顶层cmd_speed，停止合同与真实底盘一致。
 
 ## 2026-08-30：启动 Phase 16 Go to 不动诊断
 
