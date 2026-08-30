@@ -4,7 +4,7 @@
 
 ## 已完成
 
-### Phase 15 控制桥自动重连 Supervisor（8876现场验收通过，待main部署）
+### Phase 15 控制桥自动重连 Supervisor（已合并运行）
 
 - `SshRobotBridgeClient` 已改为单supervisor所有的generation-safe SSH生命周期，采用0.5/1/2/5 s退避。
 - 断线先原子清除期望速度，新generation不继承旧速度、sequence、goto、QR搜索或enable。
@@ -15,7 +15,11 @@
 - 8876已完成3次真实control SSH中断：generation1→4、reconnect0→3，每轮经BACKOFF/WAITING_TELEMETRY/WAITING_SAFE_TELEMETRY回到ONLINE，底盘始终失能零速。
 - 远端bridge每轮收敛为1，8876关闭后自动收敛为0；无孤儿、无旧速度重放、无自动enable。
 - desktop/390x844/WebSocket/console验收通过，ignored证据为`phase15_bridge_reconnect_acceptance.json`。
-- 正式8766仍运行未修改的main PID42136；下一步是合并后正式部署和显式解除停止/立即停止验收。
+- main已fast-forward到`a3b7f1a`，正式8766 PID40788运行supervisor ONLINE/generation1/reconnect0。
+- 首轮正式Stop从READY经无必要的`stop_navigation`串行等待者超过3 s，虽最终安全失能但不满2 s门。TDD修复READY/ARRIVED直接底层disable后，复验1.107 s回到STOPPED_DISABLED。
+- 正式页面曾因LiDAR与bridge异步相位出现50样本中26次误报OFFLINE；改用supervisor ONLINE+bridge.healthy权威新鲜度后，50/50 connection ONLINE、can_enable 50/50可用。
+- 正式不带Go to的Enable/Stop验收通过，全程cmd/odom线角速度0，最终enabled=false、VCU safe、远端bridge数为1。
+- 合并后完整272项、compileall、JS、diff、evidence和生产代码敏感信息扫描通过。
 
 ### Phase 14 身份拒绝与二维码局部精定位（已合并运行）
 

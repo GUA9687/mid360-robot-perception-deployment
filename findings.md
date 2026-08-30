@@ -13,6 +13,8 @@
 - 真实Windows `Stop-Process` 终止属于8876的ssh.exe后，supervisor首先观测到`PROTOCOL_EOF`，约0.2 s内进入BACKOFF，约0.5 s后spawn新generation；ROS 2连接/discovery约3.5–4.0 s，然后三帧安全遥测收敛ONLINE。
 - 三次实机中断均未影响LiDAR、prior、TRACKING、围栏或WebSocket；证明重连循环没有运行在LiDAR帧线程中。
 - 空闲远端bridge在候选服务关闭后自动退出，进程数由1收敛为0，无需`pkill`；这是空闲heartbeat修正的真实验收。
+- READY/ARRIVED本身没有活动导航，手动停止不应被`stop_navigation` ROS service串行阻塔；直接底层disable可将正式停止确认从>3 s降到1.107 s。活动导航/外部引导的取消路径未放宽。
+- 当一个组件已拥有自己的本机时钟存活性判断（`SshRobotBridgeClient.healthy`）时，不应再用另一个10 Hz LiDAR帧时间与桥遥测时间做严格相位比较。两个正常异步源可导致连接按钤约50%时间假OFFLINE。
 
 ## 2026-08-30 Phase 14 初始问题（待现场验证）
 

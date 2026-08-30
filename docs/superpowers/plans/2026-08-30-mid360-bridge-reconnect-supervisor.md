@@ -441,27 +441,27 @@ Do not commit ignored evidence or runtime geofence files.
 
 ### Task 8: Merge Main and Formal 8766 Deployment
 
-- [ ] **Step 1: Verify feature branch clean and protected paths absent**
+- [x] **Step 1: Verify feature branch clean and protected paths absent**
 
 Require `main` is an ancestor, runtime geofence/audit/backups absent from branch diff, and candidate worktree clean except ignored Rerun hardlink.
 
-- [ ] **Step 2: Fast-forward main locally**
+- [x] **Step 2: Fast-forward main locally**
 
 Preserve main runtime files and merge with `--ff-only`. Do not push a remote.
 
-- [ ] **Step 3: Re-run merged-result verification**
+- [x] **Step 3: Re-run merged-result verification**
 
 Run complete tests, compileall, JS check, diff check, evidence JSON parsing, and secret scan from main.
 
-- [ ] **Step 4: Replace formal 8766 only after bottom zero confirmation**
+- [x] **Step 4: Replace formal 8766 only after bottom zero confirmation**
 
 Verify current listener owner command, stop it, start main live 8766, and wait for supervisor `ONLINE` plus robot `STOPPED_DISABLED`. Require LiDAR ONLINE, prior FRESH, TRACKING, strong identity anchor, INSIDE, alarm=false, and user geofence version/hash unchanged.
 
-- [ ] **Step 5: Formal explicit enable/stop acceptance without Go to**
+- [x] **Step 5: Formal explicit enable/stop acceptance without Go to**
 
 POST enable only after fresh disabled/zero/VCU-safe telemetry. Require READY, enabled=true, cmd/odom zero. Immediately POST stop with `MANUAL`; require STOPPED_DISABLED and enabled=false within 2 seconds. Never call Go to in this task.
 
-- [ ] **Step 6: Final cleanup and documentation**
+- [x] **Step 6: Final cleanup and documentation**
 
 Update status with final main HEAD/PID/supervisor snapshot, delete the merged feature worktree/branch, preserve runtime/evidence files, and leave the robot disabled/zero.
 

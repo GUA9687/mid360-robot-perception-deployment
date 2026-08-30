@@ -6,7 +6,7 @@
 
 ## Next Step
 
-Phase 15 离线269项和8876实机三次断线重连已通过：generation 1→2→3→4，reconnect 0→1→2→3，底盘始终失能零速，远端bridge每次收敛为1，候选关闭后为0。下一步本地fast-forward合并main，在合并结果重跑完整验证后替换正式8766，再执行一次不带Go to的解除停止/立即停止。
+Phase 15已合并main并部署正式8766：supervisor ONLINE，50/50 connection样本ONLINE，无按钮闪烁；不带Go to的解除停止/立即停止在1.107 s内回到STOPPED_DISABLED。完整272项通过，机器人最终失能零速。下一步为非阻塞运行观测或人员负样本采集。
 
 ## Current Phase
 
@@ -24,9 +24,9 @@ Phase 15：机器人控制桥自动重连 supervisor。
 - [x] 编写并自审 TDD 实施计划。
 - [x] 在隔离 worktree 实现 supervisor、远端 heartbeat 收敛和页面诊断。
 - [x] 完成全套回归、8876三次断线重连、浏览器和底盘零速验收。
-- [ ] 本地合并main，重启正式8766并验证一次解除停止/立即停止。
+- [x] 本地合并main，重启正式8766并验证一次解除停止/立即停止。
 
-**Status:** in_progress — 8876三次实机重连和浏览器通过，进入main/正式8766部署
+**Status:** complete — main a3b7f1a，正式8766 PID40788，272项通过，机器人失能零速
 
 ### Phase 14：远距离人体误关联与二维码局部精定位
 
