@@ -124,31 +124,37 @@ def load_raw_sequence_npz(path):
     return unpack_raw_sequence(packed)
 
 
-def main(argv=None):
-    """Capture exactly the requested messages through the existing read-only topic path."""
-    args = sys.argv[1:] if argv is None else argv
-    if len(args) != 5:
-        raise SystemExit("usage: NODE_URI TOPIC SAMPLE_COUNT RAW_SEQUENCE_NPZ BACKGROUND_NPZ")
-    node_uri, topic, sample_count_text, raw_path, background_path = args
-    sample_count = int(sample_count_text)
+def capture_pointcloud_frames(
+    node_uri,
+    topic,
+    sample_count,
+    *,
+    server_proxy_factory=xmlrpc.client.ServerProxy,
+    connect=socket.create_connection,
+    clock=time.monotonic,
+    decode=decode_pointcloud_points,
+):
+    """Capture one memory-bounded batch from an existing ROS1 publisher."""
+    if isinstance(sample_count, bool) or not isinstance(sample_count, (int, np.integer)):
+        raise ValueError("sample_count must be a positive integer")
+    sample_count = int(sample_count)
     if sample_count <= 0:
-        raise ValueError("SAMPLE_COUNT must be positive")
+        raise ValueError("sample_count must be a positive integer")
     preflight_capture_memory(sample_count, DEFAULT_EXPECTED_POINTS_PER_FRAME)
-
     sock = None
     try:
-        response = xmlrpc.client.ServerProxy(node_uri).requestTopic(
-            "/codex_readonly_background_capture", topic, [["TCPROS"]]
+        response = server_proxy_factory(str(node_uri)).requestTopic(
+            "/codex_readonly_background_capture", str(topic), [["TCPROS"]]
         )
         if response[0] != 1 or response[2][0] != "TCPROS":
             raise RuntimeError(f"requestTopic failed: {response!r}")
         _, host, port = response[2]
-        sock = socket.create_connection((host, int(port)), timeout=5)
+        sock = connect((host, int(port)), timeout=5)
         sock.settimeout(5)
         sock.sendall(ros_header({
             "callerid": "/codex_readonly_background_capture",
             "md5sum": POINTCLOUD2_MD5,
-            "topic": topic,
+            "topic": str(topic),
             "type": "sensor_msgs/PointCloud2",
             "tcp_nodelay": "1",
         }))
@@ -159,20 +165,57 @@ def main(argv=None):
         for _ in range(sample_count):
             payload_size = struct.unpack("<I", recv_exact(sock, 4))[0]
             payload = recv_exact(sock, payload_size)
-            frame_metadata, points = decode_pointcloud_points(payload)
-            observed_max_points_per_frame = max(observed_max_points_per_frame, len(points))
-            preflight_capture_memory(sample_count, observed_max_points_per_frame, points.dtype.itemsize)
+            frame_metadata, points = decode(payload)
+            received_at = float(clock())
+            observed_max_points_per_frame = max(
+                observed_max_points_per_frame, len(points)
+            )
+            preflight_capture_memory(
+                sample_count, observed_max_points_per_frame, points.dtype.itemsize
+            )
             frames.append(points)
-            metadata.append(frame_metadata)
-            times.append(time.monotonic())
+            metadata.append({**frame_metadata, "receive_monotonic_s": received_at})
+            times.append(received_at)
+        intervals = [later - earlier for earlier, later in zip(times, times[1:])]
+        rate = (
+            len(intervals) / sum(intervals)
+            if intervals and sum(intervals) > 0
+            else None
+        )
+        return {
+            "frames": frames,
+            "metadata": metadata,
+            "receive_times": times,
+            "capture_rate_hz": rate,
+            "min_interval_s": min(intervals) if intervals else None,
+            "max_interval_s": max(intervals) if intervals else None,
+            "transport": {"host": host, "port": int(port)},
+        }
+    finally:
+        if sock is not None:
+            sock.close()
+
+
+def main(argv=None):
+    """Capture exactly the requested messages through the existing read-only topic path."""
+    args = sys.argv[1:] if argv is None else argv
+    if len(args) != 5:
+        raise SystemExit("usage: NODE_URI TOPIC SAMPLE_COUNT RAW_SEQUENCE_NPZ BACKGROUND_NPZ")
+    node_uri, topic, sample_count_text, raw_path, background_path = args
+    sample_count = int(sample_count_text)
+    if sample_count <= 0:
+        raise ValueError("SAMPLE_COUNT must be positive")
+    result = capture_pointcloud_frames(node_uri, topic, sample_count)
+    frames = result["frames"]
+    metadata = result["metadata"]
+    try:
         save_raw_sequence_npz(raw_path, frames, metadata)
         model = build_voxel_background(frames)
         save_background_npz(background_path, model)
-        intervals = [later - earlier for earlier, later in zip(times, times[1:])]
         valid_points = sum(int(valid_xyz_mask(frame, 0.05).sum()) for frame in frames)
         actual_budget = preflight_capture_memory(1, sum(len(frame) for frame in frames), frames[0].dtype.itemsize)
         print(json.dumps({
-            "capture_rate_hz": len(intervals) / sum(intervals) if intervals and sum(intervals) else None,
+            "capture_rate_hz": result["capture_rate_hz"],
             "frame_count": len(frames),
             "total_points": sum(len(frame) for frame in frames),
             "raw_valid_points": valid_points,
@@ -184,8 +227,7 @@ def main(argv=None):
             "background_npz": str(background_path),
         }, ensure_ascii=False))
     finally:
-        if sock is not None:
-            sock.close()
+        frames.clear()
 
 
 if __name__ == "__main__":
