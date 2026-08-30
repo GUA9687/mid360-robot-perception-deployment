@@ -36,6 +36,8 @@
 - 分支fast-forward合并main，部署远端最终bridge/protocol并启动正式8766 PID19040。浏览器WebSocket下持续ONLINE/generation1/reconnect0、无后台last_error。
 - 随机失败后机器人在QR21前约14 cm、score0.625；关闭服务后有界前移约14 cm并自动zero+disable，正式重启恢复QR21 fresh、score约0.999、QR_STRONG/TRACKING/INSIDE。
 - 正式QR21原地Go to进入QR_SCORE_VERIFY→ARRIVED；首次enable回执迟到复现需第二次点击。新增RED并保留5 s同请求late-ack token，迟到enabled可自动恢复READY、无来源外部使能仍不采纳；41项control GREEN，完整测试升至299项。
+- 最终正式重启前机器人端因累计DDS/ROS负载连续PROCESS_EXITED；停止本机重连循环后受控重启机器人，TCP/22约7 s恢复。底盘`auto_enable`启动后为enabled=true但cmd/odom零，立即调用底层disable并确认false/zero。
+- 最新main正式8766 PID5536：bridge ONLINE/generation1/reconnect0，QR21 fresh、score约0.9987、QR_STRONG/TRACKING/CALIBRATED_BASE/INSIDE、alarm=false、后台last_error空，机器人STOPPED_DISABLED。
 
 ## 2026-08-30：启动 Phase 16 Go to 不动诊断
 
