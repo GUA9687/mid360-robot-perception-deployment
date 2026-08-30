@@ -3,6 +3,8 @@ import threading
 import unittest
 from unittest import mock
 
+from work.mid360_robot_bridge_protocol import encode_message
+
 try:
     from robot_motion.mid360_ros2_bridge import RclpyRosAdapter,dispatch, enforce_velocity_expiry, run_bridge
 except (ImportError, ModuleNotFoundError):
@@ -25,6 +27,14 @@ class FakeAdapter:
     def stop_manual_velocity(self):self.active=False;self.calls.append(("velocity",0.0,0.0))
 
 
+class ScriptedClock:
+    def __init__(self,values):self.values=iter(values);self.last=0.0
+    def __call__(self):
+        try:self.last=float(next(self.values))
+        except StopIteration:self.last+=1.0
+        return self.last
+
+
 class RobotBridgeTests(unittest.TestCase):
     def setUp(self): self.assertIsNotNone(run_bridge, "ROS bridge is not implemented")
 
@@ -43,6 +53,22 @@ class RobotBridgeTests(unittest.TestCase):
         adapter=FakeAdapter(active=False)
         run_bridge(io.BytesIO(b""),io.BytesIO(),adapter)
         self.assertEqual(adapter.calls,[])
+
+    def test_idle_bridge_exits_after_heartbeat_timeout_without_disabling(self):
+        adapter=FakeAdapter(active=False);clock=ScriptedClock([0.0,.4,.8])
+        run_bridge(io.BytesIO(b"unused"),io.BytesIO(),adapter,heartbeat_timeout=.75,clock=clock,select_fn=lambda *_:([],[],[]))
+        self.assertEqual(adapter.calls,[])
+
+    def test_active_manual_bridge_timeout_zeroes_then_disables(self):
+        adapter=FakeAdapter(active=True);adapter.velocity_deadline=10.0;clock=ScriptedClock([0.0,.4,.8])
+        run_bridge(io.BytesIO(b"unused"),io.BytesIO(),adapter,heartbeat_timeout=.75,clock=clock,select_fn=lambda *_:([],[],[]))
+        self.assertEqual(adapter.calls[-2:],[("velocity",0.0,0.0),("disable",)])
+
+    def test_heartbeat_refreshes_deadline_before_later_timeout(self):
+        stream=io.BytesIO(encode_message("heartbeat"));ready=iter([True,False,False]);clock=ScriptedClock([0.0,.4,.4,.8,1.2])
+        def select_fn(*_):return ([stream],[],[]) if next(ready,False) else ([],[],[])
+        output=io.BytesIO();run_bridge(stream,output,FakeAdapter(),heartbeat_timeout=.75,clock=clock,select_fn=select_fn)
+        self.assertIn(b'"command":"heartbeat"',output.getvalue())
 
     def test_velocity_expiry_publishes_zero_then_disables(self):
         adapter=FakeAdapter();dispatch({"kind":"manual_velocity","sequence":1,"linear_x_mps":.05,"angular_z_radps":.03,"valid_for_s":.2},adapter)

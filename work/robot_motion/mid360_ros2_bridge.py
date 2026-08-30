@@ -50,14 +50,14 @@ def _write(stream, message):
     stream.flush()
 
 
-def run_bridge(input_stream, output_stream, adapter, *, heartbeat_timeout=0.75):
-    last_heartbeat = time.monotonic()
+def run_bridge(input_stream, output_stream, adapter, *, heartbeat_timeout=0.75, clock=time.monotonic, select_fn=select.select):
+    last_heartbeat = clock()
     try:
         while True:
             try:
-                ready, _, _ = select.select([input_stream], [], [], 0.1)
+                ready, _, _ = select_fn([input_stream], [], [], 0.1)
                 if not ready:
-                    if adapter.active and time.monotonic() - last_heartbeat > heartbeat_timeout:
+                    if clock() - last_heartbeat > heartbeat_timeout:
                         break
                     continue
             except (AttributeError, OSError, TypeError, ValueError):
@@ -66,7 +66,7 @@ def run_bridge(input_stream, output_stream, adapter, *, heartbeat_timeout=0.75):
             if not line: break
             try:
                 message = decode_message(line)
-                if message["kind"] == "heartbeat": last_heartbeat = time.monotonic()
+                if message["kind"] == "heartbeat": last_heartbeat = clock()
                 keep_running = dispatch(message, adapter)
                 _write(output_stream, {"kind":"result","ok":True,"command":message["kind"]})
                 if keep_running is False: break

@@ -126,7 +126,7 @@ git commit -m "feat: define bridge reconnect policy"
 - Heartbeat timeout exits the bridge regardless of `adapter.active`.
 - Existing active-manual-velocity cleanup remains zero then disable.
 
-- [ ] **Step 1: Write RED inactive-timeout and shutdown-cleanup tests**
+- [x] **Step 1: Write RED inactive-timeout and shutdown-cleanup tests**
 
 Use an injected fake clock/select function so the test has no real 0.75-second wait:
 
@@ -145,15 +145,15 @@ def test_active_bridge_timeout_still_zeroes_and_disables():
 
 Add a heartbeat-within-deadline case proving one heartbeat refreshes the deadline and application `shutdown` remains a normal exit.
 
-- [ ] **Step 2: Verify RED**
+- [x] **Step 2: Verify RED**
 
 Run the two new tests. Expected: inactive bridge never exits because current code guards timeout with `adapter.active` and lacks the injected seams.
 
-- [ ] **Step 3: Implement unconditional heartbeat timeout**
+- [x] **Step 3: Implement unconditional heartbeat timeout**
 
 Change only the timeout condition and deterministic seams. The loop must break when `clock()-last_heartbeat > heartbeat_timeout` even if idle. Preserve the existing `finally` rule: zero/disable only when manual velocity was active; idle exit closes ROS resources without altering the chassis.
 
-- [ ] **Step 4: Verify GREEN, protocol, and compile**
+- [x] **Step 4: Verify GREEN, protocol, and compile**
 
 Run:
 
@@ -162,7 +162,7 @@ Run:
 & 'C:\CODE\mid360雷达\work\.venv-rerun\Scripts\python.exe' -m py_compile work/robot_motion/mid360_ros2_bridge.py
 ```
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```powershell
 git add work/robot_motion/mid360_ros2_bridge.py work/test_mid360_ros2_bridge.py
