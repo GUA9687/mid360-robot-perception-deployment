@@ -58,4 +58,3 @@ robot_samples_preview.png
 - a complete synthetic 32-window matrix produces `production_ready=true`;
 - missing windows, sparse candidate frames and invalid yaw do not produce a production-ready model;
 - full project tests and syntax checks pass.
-

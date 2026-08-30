@@ -78,4 +78,3 @@ A failed run must preserve the last accepted `coverage_report.json` and preview.
 - deployment tests cover live, replay, invalid/mixed input and no-overwrite behavior;
 - the seven existing mount-v2 QR sequences pass through the public replay command;
 - full project tests and syntax checks pass.
-
