@@ -65,3 +65,7 @@ outputs/    本地采集数据、报告、图像和审计结果
 ```
 
 大型 NPZ、RRD、PNG、Rerun 可执行文件和 Python 虚拟环境不进入普通 Git。代码通过 manifest、相对路径、文件大小和 SHA-256 管理这些本地工件。
+
+## 许可证
+
+本项目依据 [GNU General Public License v3.0 或更高版本](LICENSE) 发布，SPDX 标识为 `GPL-3.0-or-later`。
