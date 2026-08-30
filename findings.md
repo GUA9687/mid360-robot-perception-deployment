@@ -40,6 +40,8 @@
 - QR18约3.46 m时仍100/100有候选，点数中位76、最低33；“远距离无点”不是必然，主要问题是候选碎裂、背景粘连和身份重建策略。
 - 结论：LOST后没有fresh QR或可信prior时必须保持LOST/IDENTITY_UNCERTAIN，不允许仅凭0.80 m种子门自动接管候选；连续TRACKING阶段可将extent/Z/点数的变化作为软关联成本，但阈值必须用动态正样本和人员负样本联合标定。
 - 用户已明确接受保守身份原则：没有fresh QR或score≥0.80可信prior时宁可报告LOST/IDENTITY_UNCERTAIN并阻止相关控制，也不自动把普通前景候选认作机器人。
+- Phase14实现回归：四段lidar-only动态NPZ共930帧在anchor NONE下全部保持UNINITIALIZED、0帧TRACKING，Leg4静态假锁未复活；报告为 `phase14_identity_unanchored_regression.json`。
+- 七点QR_STRONG回归：QR21/13/12/18均99% TRACKING，QR11为62% TRACKING+37% COASTING，QR14为5%，QR17保持100% UNINITIALIZED；没有跳到其他候选。候选碎裂点宁可不认，符合保守身份原则。
 - 用户调整实施顺序：人员负样本采集放在最后；二维码局部搜索不做任何旋转，只直接执行受限前后位移测试。当前阶段不得隐式加入二维横向或yaw搜索。
 - 用户随后补充：如果数据证明偏移主要在横向，可以加入旋转和平移。修订边界为“纵向优先；横向残差有稳定证据才启用转向搬移；不把旋转本身当作score搜索点”。
 - 用户进一步明确机器人没有横向运动能力。横向搬移不是 `linear.y/vy`，只能由“原地转向→linear.x前进/后退→原地转回”组合实现；协议和测试必须拒绝任何非零横向速度概念。

@@ -7,12 +7,14 @@ import numpy as np
 
 try:
     from mid360_robot_tracking import TrackState, _contains_boolean, _finite_float
+    from mid360_identity_policy import IdentityAnchor,IdentityAnchorLevel,classify_identity_anchor
     from mid360_stonesoup_tracking import (
         StoneSoupRobotTracker,
         StoneSoupTrackingConfig,
     )
 except ModuleNotFoundError:
     from work.mid360_robot_tracking import TrackState, _contains_boolean, _finite_float
+    from work.mid360_identity_policy import IdentityAnchor,IdentityAnchorLevel,classify_identity_anchor
     from work.mid360_stonesoup_tracking import (
         StoneSoupRobotTracker,
         StoneSoupTrackingConfig,
@@ -90,6 +92,8 @@ class IdentityAwareRobotTracker:
         self.config = config
         self._tracker = StoneSoupRobotTracker(initial_xy, config)
         self._reassociation_tracker = None
+        self._reassociation_anchor_level = None
+        self._reassociation_gate_m = None
         self._track_history = deque()
         self._prior_history = deque()
         self._last_result = None
@@ -128,6 +132,16 @@ class IdentityAwareRobotTracker:
             ),
         )
 
+    @staticmethod
+    def _nearest_anchor_candidate(candidates,anchor,gate_m):
+        if anchor.tracking_xy is None or not candidates:return None
+        target=np.asarray(anchor.tracking_xy,dtype=np.float64)
+        eligible=[]
+        for candidate in candidates:
+            distance=float(np.linalg.norm(candidate.center_xyz[:2]-target))
+            if distance<=gate_m:eligible.append((distance,-candidate.point_count,candidate))
+        return None if not eligible else min(eligible,key=lambda value:value[:2])[2]
+
     def _uncertain(self, result):
         return replace(
             result,
@@ -137,13 +151,15 @@ class IdentityAwareRobotTracker:
             identity_conflict_reason=self._conflict_reason,
         )
 
-    def _continue_reassociation(self, receive_time, candidates, prior):
-        candidate = self._nearest_prior_candidate(candidates, prior)
+    def _continue_reassociation(self, receive_time, candidates, anchor):
+        candidate = self._nearest_anchor_candidate(candidates,anchor,self._reassociation_gate_m)
         selected = [] if candidate is None else [candidate]
         result = self._reassociation_tracker.step(receive_time, selected)
         if result.state is TrackState.TRACKING:
             self._tracker = self._reassociation_tracker
             self._reassociation_tracker = None
+            self._reassociation_anchor_level = None
+            self._reassociation_gate_m = None
             self._track_history.clear()
             self._prior_history.clear()
             accepted = replace(
@@ -156,7 +172,21 @@ class IdentityAwareRobotTracker:
         self._last_result = self._uncertain(uncertain_source)
         return self._last_result
 
-    def step(self, receive_time, candidates, prior=None):
+    def _begin_reassociation(self,receive_time,candidates,anchor,reason):
+        candidate=self._nearest_anchor_candidate(candidates,anchor,.35 if anchor.level is IdentityAnchorLevel.QR_STRONG else .45)
+        if candidate is None:
+            base=self._tracker.step(receive_time,[])
+            self._conflict_reason=reason
+            self._last_result=self._uncertain(base)
+            return self._last_result
+        hits=3 if anchor.level is IdentityAnchorLevel.QR_STRONG else 5
+        self._conflict_reason=reason
+        self._reassociation_anchor_level=anchor.level
+        self._reassociation_gate_m=.35 if anchor.level is IdentityAnchorLevel.QR_STRONG else .45
+        self._reassociation_tracker=StoneSoupRobotTracker(candidate.center_xyz[:2],replace(self.config,confirm_hits=hits))
+        return self._continue_reassociation(receive_time,candidates,anchor)
+
+    def step(self, receive_time, candidates, prior=None, anchor=None):
         receive_time = _finite_float(receive_time, "receive_time")
         candidate_list = list(candidates)
         if prior is not None and not isinstance(prior, RobotLocationPrior):
@@ -170,8 +200,42 @@ class IdentityAwareRobotTracker:
             else None
         )
 
+        if anchor is None:
+            anchor=classify_identity_anchor(valid_prior,receive_time,False)
+        elif not isinstance(anchor,IdentityAnchor):
+            raise ValueError("anchor must be an IdentityAnchor")
+
         if self._reassociation_tracker is not None:
-            return self._continue_reassociation(receive_time, candidate_list, valid_prior)
+            if anchor.level not in (IdentityAnchorLevel.QR_STRONG,IdentityAnchorLevel.PRIOR_STRONG):
+                self._reassociation_tracker=None;self._reassociation_anchor_level=None;self._reassociation_gate_m=None
+            elif anchor.level is self._reassociation_anchor_level:
+                return self._continue_reassociation(receive_time,candidate_list,anchor)
+            else:
+                self._reassociation_tracker=None;self._reassociation_anchor_level=None;self._reassociation_gate_m=None
+
+        if self._tracker.state is TrackState.UNINITIALIZED:
+            if anchor.level in (IdentityAnchorLevel.QR_STRONG,IdentityAnchorLevel.PRIOR_STRONG):
+                result=self._tracker.step(receive_time,candidate_list)
+            else:
+                result=self._tracker.step(receive_time,[])
+                if anchor.level is IdentityAnchorLevel.PRIOR_WEAK:
+                    self._conflict_reason="WEAK_PRIOR_CANNOT_INITIALIZE"
+                    result=self._uncertain(result)
+            self._last_result=result
+            return result
+
+        if self._tracker.state is TrackState.LOST:
+            if anchor.level is IdentityAnchorLevel.QR_STRONG:
+                return self._begin_reassociation(receive_time,candidate_list,anchor,"LOST_REASSOCIATION_QR")
+            if anchor.level is IdentityAnchorLevel.PRIOR_STRONG:
+                return self._begin_reassociation(receive_time,candidate_list,anchor,"LOST_REASSOCIATION_PRIOR")
+            result=self._tracker.step(receive_time,[])
+            if anchor.level is IdentityAnchorLevel.PRIOR_WEAK:
+                self._conflict_reason="WEAK_PRIOR_CANNOT_REASSOCIATE"
+                self._last_result=self._uncertain(result)
+                return self._last_result
+            self._last_result=result
+            return result
 
         result = self._tracker.step(receive_time, candidate_list)
         if result.position_xyz is not None and result.state is TrackState.TRACKING:
@@ -206,16 +270,9 @@ class IdentityAwareRobotTracker:
             candidate = self._nearest_prior_candidate(candidate_list, valid_prior)
             if candidate is not None:
                 self._conflict_reason = "STATIC_TRACK_CONFLICTS_WITH_PRIOR"
-                reassociation_config = replace(
-                    self.config, confirm_hits=self.reassociation_hits
-                )
-                self._reassociation_tracker = StoneSoupRobotTracker(
-                    candidate.center_xyz[:2], reassociation_config
-                )
-                self._last_result = result
-                return self._continue_reassociation(
-                    receive_time, candidate_list, valid_prior
-                )
+                conflict_anchor=classify_identity_anchor(valid_prior,receive_time,False)
+                self._last_result=result
+                return self._begin_reassociation(receive_time,candidate_list,conflict_anchor,self._conflict_reason)
 
         if self._conflict_reason:
             result = replace(result, identity_conflict_reason=self._conflict_reason)

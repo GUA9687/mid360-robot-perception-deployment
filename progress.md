@@ -22,6 +22,10 @@
 - 创建 `codex/identity-qr-score-search` 隔离工作树。首次201项基线有6个错误，全部是ignored `work/tools/rerun-0.36.3/rerun.exe`缺失；未改测试绕过，准备建立与main同SHA硬链接后重跑。
 - 从main工具目录建立Rerun EXE硬链接，源/目标SHA-256均为 `5AC9FA...812E2`；隔离工作树201项基线和JS语法通过，开始Task1 RED。
 - Task1按TDD完成：5项RED均因策略缺失失败；实现QR_STRONG/PRIOR_STRONG/PRIOR_WEAK/NONE及严格score/age/输入边界后5/5 GREEN。
+- Task2 LOST门控RED复现NONE/WEAK两帧接管和强锚无3/5帧差异；实现后8项身份测试GREEN。soft compatibility两项RED复现XY匹配的人员式外形接管，实现归一化二次成本后15项定向和212项全套GREEN。
+- 新增soft测试时补丁一度把旧candidate helper return放到新函数后，导致5个旧测试fixture返回None；定位为测试文件结构错误并只修测试helper，未改生产逻辑，15项随后全绿。
+- Task2离线证据完成：930帧无锚动态回放0 TRACKING；七点QR强锚核心点QR21/13/12/18均99%，QR14/17保留碎裂限制。保存两个ignored JSON报告，未提交大工件。
+- Task2最终组合验证首次因PowerShell foreach后直接管道语法在测试前退出；无副作用，改用 `$rows` 收集后重新执行。
 
 ## 2026-08-29：启动底盘停止与二维码归位引导
 

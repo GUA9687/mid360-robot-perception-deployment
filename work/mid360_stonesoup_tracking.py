@@ -1,6 +1,6 @@
 """Stone Soup Kalman and Mahalanobis adapter for one Mid-360 robot track."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass,replace
 from datetime import datetime, timedelta, timezone
 import math
 
@@ -48,6 +48,7 @@ class StoneSoupTrackingConfig:
     process_noise: float = 0.25
     measurement_noise_m: float = 0.05
     extent_alpha: float = 0.40
+    identity_cost_gate: float = 3.0
 
     def __post_init__(self):
         for name in (
@@ -56,6 +57,7 @@ class StoneSoupTrackingConfig:
             "process_noise",
             "measurement_noise_m",
             "extent_alpha",
+            "identity_cost_gate",
         ):
             value = _finite_float(getattr(self, name), name)
             object.__setattr__(self, name, value)
@@ -74,10 +76,39 @@ class StoneSoupTrackingConfig:
             or self.mahalanobis_gate <= 0
             or self.process_noise <= 0
             or self.measurement_noise_m <= 0
+            or self.identity_cost_gate <= 0
         ):
             raise ValueError("gates and noise values must be positive")
         if not 0 < self.extent_alpha <= 1:
             raise ValueError("extent_alpha must be in (0, 1]")
+
+
+@dataclass(frozen=True,slots=True)
+class CandidateIdentityReference:
+    extent_xyz: tuple[float,float,float]
+    center_z: float
+    point_count: float
+
+    @classmethod
+    def from_candidate(cls,candidate):
+        value=_validated_candidate(candidate)
+        return cls(tuple(map(float,value.extent_xyz)),float(value.center_xyz[2]),float(value.point_count))
+
+    def updated(self,candidate,alpha):
+        value=_validated_candidate(candidate);old=np.asarray(self.extent_xyz,dtype=np.float64)
+        extent=(1.0-alpha)*old+alpha*value.extent_xyz
+        return CandidateIdentityReference(tuple(map(float,extent)),(1.0-alpha)*self.center_z+alpha*float(value.center_xyz[2]),(1.0-alpha)*self.point_count+alpha*float(value.point_count))
+
+
+def candidate_compatibility_cost(candidate,reference):
+    if not isinstance(reference,CandidateIdentityReference):raise ValueError("reference must be CandidateIdentityReference")
+    value=_validated_candidate(candidate);base=np.asarray(reference.extent_xyz,dtype=np.float64)
+    scale=np.maximum(base,np.array([.15,.15,.30],dtype=np.float64))
+    extent_norm=float(np.linalg.norm((value.extent_xyz-base)/scale))
+    z_norm=abs(float(value.center_xyz[2])-reference.center_z)/.30
+    height_norm=abs(float(value.extent_xyz[2])-base[2])/.30
+    count_norm=abs(math.log((float(value.point_count)+1.0)/(reference.point_count+1.0)))
+    return .45*extent_norm**2+.20*z_norm**2+.15*height_norm**2+.10*count_norm**2
 
 
 def _timestamp(seconds):
@@ -105,6 +136,7 @@ class StoneSoupRobotTracker:
         self.missed_frames = 0
         self.position_z = None
         self.extent_xyz = None
+        self.identity_reference = None
         self._track = None
         self._last_time = None
         self._pending_candidate = None
@@ -224,6 +256,7 @@ class StoneSoupRobotTracker:
         self._track = Track([state])
         self.position_z = float(candidate.center_xyz[2])
         self.extent_xyz = candidate.extent_xyz.astype(np.float64).copy()
+        self.identity_reference=CandidateIdentityReference.from_candidate(candidate)
         self.state = TrackState.TRACKING
         self.hit_count = self._pending_hits
         self.missed_frames = 0
@@ -260,6 +293,7 @@ class StoneSoupRobotTracker:
         if self.state in (TrackState.UNINITIALIZED, TrackState.LOST):
             return self._attempt_initialization(seconds, timestamp, candidate_list)
 
+        compatible=[candidate for candidate in candidate_list if self.identity_reference is None or candidate_compatibility_cost(candidate,self.identity_reference)<=self.config.identity_cost_gate]
         detections = {
             Detection(
                 [candidate.center_xyz[0], candidate.center_xyz[1]],
@@ -267,13 +301,17 @@ class StoneSoupRobotTracker:
                 measurement_model=self._measurement_model,
                 metadata={"candidate": candidate},
             )
-            for candidate in candidate_list
+            for candidate in compatible
         }
         hypothesis = self._associator.associate(
             {self._track}, detections, timestamp
         )[self._track]
         if not hypothesis:
-            return self._mark_missed(hypothesis.prediction, len(candidate_list))
+            missed=self._mark_missed(hypothesis.prediction,len(candidate_list))
+            if candidate_list and not compatible and missed.state is not TrackState.LOST:
+                self.state=TrackState.IDENTITY_UNCERTAIN
+                return replace(missed,state=TrackState.IDENTITY_UNCERTAIN,identity_conflict_reason="SHAPE_INCOMPATIBLE")
+            return missed
 
         candidate = hypothesis.measurement.metadata["candidate"]
         previous_position, _ = self._kinematics()
@@ -287,6 +325,7 @@ class StoneSoupRobotTracker:
             (1.0 - self.config.extent_alpha) * self.extent_xyz
             + self.config.extent_alpha * candidate.extent_xyz
         )
+        self.identity_reference=self.identity_reference.updated(candidate,self.config.extent_alpha)
         self.state = TrackState.TRACKING
         self.hit_count += 1
         self.missed_frames = 0

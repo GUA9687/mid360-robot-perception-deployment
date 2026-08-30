@@ -11,6 +11,7 @@ except ModuleNotFoundError:
 
 try:
     from mid360_stonesoup_tracking import StoneSoupTrackingConfig
+    from mid360_identity_policy import IdentityAnchor,IdentityAnchorLevel
     from mid360_identity_association import (
         IdentityAwareRobotTracker,
         RobotLocationPrior,
@@ -18,6 +19,7 @@ try:
 except (ImportError, ModuleNotFoundError):
     try:
         from work.mid360_stonesoup_tracking import StoneSoupTrackingConfig
+        from work.mid360_identity_policy import IdentityAnchor,IdentityAnchorLevel
         from work.mid360_identity_association import (
             IdentityAwareRobotTracker,
             RobotLocationPrior,
@@ -26,6 +28,10 @@ except (ImportError, ModuleNotFoundError):
         StoneSoupTrackingConfig = None
         IdentityAwareRobotTracker = None
         RobotLocationPrior = None
+
+
+def anchor(level,x=0.0,score=.99):
+    return IdentityAnchor(level,(x,0.0),score,0.0,"TEST")
 
 
 def candidate(x, y=0.0, count=40):
@@ -120,6 +126,48 @@ class IdentityAssociationTests(unittest.TestCase):
             def is_valid_for(self,receive_time): return receive_time==0.0
         result=self.tracker().step(0.0,[candidate(0.0)],AliasPrior())
         self.assertEqual(result.state,TrackState.UNINITIALIZED)
+
+    def initialized_then_lost(self):
+        tracker=self.tracker();strong=anchor(IdentityAnchorLevel.QR_STRONG)
+        result=None
+        for index in range(3):
+            result=tracker.step(index*.1,[candidate(index*.01)],anchor=strong)
+        self.assertEqual(result.state,TrackState.TRACKING)
+        for timestamp in (.3,.4,.5,.6):
+            result=tracker.step(timestamp,[],anchor=strong)
+        self.assertEqual(result.state,TrackState.LOST)
+        return tracker
+
+    def test_lost_with_no_anchor_never_assigns_person_candidate(self):
+        tracker=self.initialized_then_lost();none=anchor(IdentityAnchorLevel.NONE)
+        for timestamp in (.7,.8,.9,1.0,1.1):
+            result=tracker.step(timestamp,[candidate(.20,count=120)],anchor=none)
+        self.assertEqual(result.state,TrackState.LOST)
+        self.assertEqual(result.current_points_xyz.shape,(0,3))
+        self.assertIsNone(result.position_xyz)
+
+    def test_lost_with_weak_prior_stays_identity_uncertain(self):
+        tracker=self.initialized_then_lost();weak=anchor(IdentityAnchorLevel.PRIOR_WEAK,.20,.65)
+        for timestamp in (.7,.8,.9,1.0,1.1):
+            result=tracker.step(timestamp,[candidate(.20,count=120)],anchor=weak)
+        self.assertEqual(result.state,TrackState.IDENTITY_UNCERTAIN)
+        self.assertEqual(result.current_points_xyz.shape,(0,3))
+
+    def test_prior_strong_requires_five_hits_to_reassociate(self):
+        tracker=self.initialized_then_lost();strong=anchor(IdentityAnchorLevel.PRIOR_STRONG,.20,.85)
+        states=[]
+        for timestamp in (.7,.8,.9,1.0,1.1):
+            states.append(tracker.step(timestamp,[candidate(.20)],anchor=strong).state)
+        self.assertEqual(states[:4],[TrackState.IDENTITY_UNCERTAIN]*4)
+        self.assertEqual(states[4],TrackState.TRACKING)
+
+    def test_qr_strong_requires_three_hits_to_reassociate(self):
+        tracker=self.initialized_then_lost();strong=anchor(IdentityAnchorLevel.QR_STRONG,.20,.95)
+        states=[]
+        for timestamp in (.7,.8,.9):
+            states.append(tracker.step(timestamp,[candidate(.20)],anchor=strong).state)
+        self.assertEqual(states[:2],[TrackState.IDENTITY_UNCERTAIN]*2)
+        self.assertEqual(states[2],TrackState.TRACKING)
 
 
 if __name__ == "__main__":

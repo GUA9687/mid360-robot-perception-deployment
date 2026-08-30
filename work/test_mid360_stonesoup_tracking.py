@@ -36,6 +36,14 @@ except (ImportError, ModuleNotFoundError):
         StoneSoupTrackingConfig = None
         RobotLocationPrior = None
 
+try:
+    from mid360_stonesoup_tracking import CandidateIdentityReference,candidate_compatibility_cost
+except (ImportError,ModuleNotFoundError):
+    try:
+        from work.mid360_stonesoup_tracking import CandidateIdentityReference,candidate_compatibility_cost
+    except (ImportError,ModuleNotFoundError):
+        CandidateIdentityReference=candidate_compatibility_cost=None
+
 
 def candidate(x, y=0.0):
     center = np.array([x, y, 0.8], dtype=np.float64)
@@ -57,6 +65,12 @@ def candidate(x, y=0.0):
         extent_xyz=points.max(axis=0) - points.min(axis=0),
         point_count=len(points),
     )
+
+
+def shaped_candidate(x,extent=(.30,.30,1.10),count=80,z=.80):
+    center=np.array([x,0.0,z],dtype=np.float64);extent=np.asarray(extent,dtype=np.float64)
+    points=np.repeat(center.reshape(1,3),count,axis=0)
+    return RobotCandidate(points,center,center-extent/2,center+extent/2,extent,count)
 
 
 class StoneSoupTrackerTests(unittest.TestCase):
@@ -172,6 +186,23 @@ class StoneSoupTrackerTests(unittest.TestCase):
         )
 
         self.assertIs(tracker.prior, prior)
+
+    def test_identity_compatibility_cost_rejects_shape_jump_not_normal_view_change(self):
+        self.assertIsNotNone(candidate_compatibility_cost,"identity compatibility is not implemented")
+        reference=CandidateIdentityReference.from_candidate(shaped_candidate(0.0))
+        normal=shaped_candidate(.02,extent=(.42,.20,.90),count=55,z=.92)
+        person_like=shaped_candidate(.02,extent=(1.10,.90,1.75),count=800,z=1.35)
+        self.assertLess(candidate_compatibility_cost(normal,reference),3.0)
+        self.assertGreater(candidate_compatibility_cost(person_like,reference),3.0)
+
+    def test_xy_compatible_but_identity_incompatible_candidate_is_not_tracked(self):
+        tracker=StoneSoupRobotTracker((0.0,0.0),self.config(confirm_hits=1))
+        first=tracker.step(0.0,[shaped_candidate(0.0)])
+        incompatible=tracker.step(.1,[shaped_candidate(.01,extent=(1.10,.90,1.75),count=800,z=1.35)])
+        self.assertEqual(first.state,TrackState.TRACKING)
+        self.assertEqual(incompatible.state,TrackState.IDENTITY_UNCERTAIN)
+        self.assertEqual(incompatible.current_points_xyz.shape,(0,3))
+        self.assertEqual(incompatible.identity_conflict_reason,"SHAPE_INCOMPATIBLE")
 
 
 if __name__ == "__main__":

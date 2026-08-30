@@ -23,7 +23,7 @@ Phase 14：身份拒绝与二维码局部精定位。
 - [x] 比较2–3种感知拒绝和局部搜索方案，确认保守身份门＋软模板；局部搜索只做前后直线位移，人员负样本放最后。
 - [ ] 用户确认后按TDD实现、离线回归、无运动验证和分级现场验证。
 
-**Status:** in_progress — Task1身份锚点分类GREEN，完整回归后提交并进入Task2
+**Status:** in_progress — Task2保守LOST与soft compatibility完成，提交后进入Task3遥测质量合同
 
 ### Phase 13：底盘停止与二维码归位引导
 
@@ -243,3 +243,4 @@ Phase 14：身份拒绝与二维码局部精定位。
 | 直接 MoveCtrl 接受但 70 秒无物理运动 | 1 | 超时后统一 stop/disable；确认其未进入机器人原生导航仲裁，新增 5 秒无活动状态自动停止 |
 | `/pose_nav` CLI 12 秒不返回，桥内 rclpy 5 秒无活动状态 | 2 | 两次均停止并底盘失能；撤回未验证 PoseNav桥改动，停止继续现场运动，等待架构选择 |
 | Phase14新worktree基线6项Rerun CLI测试缺可执行文件 | 1 | 代码无失败；`.gitignore`未携带203 MB Rerun，按既有做法从main工具目录建立同文件硬链接、校验SHA后从头重跑 |
+| Task2最终验证foreach后直接管道被PowerShell拒绝 | 1 | 命令在测试前停止；改为先收集 `$rows` 再ConvertTo-Json，并从头重跑完整验证 |

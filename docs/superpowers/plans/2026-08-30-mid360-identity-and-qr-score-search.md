@@ -110,7 +110,7 @@ git commit -m "feat: classify robot identity anchors"
 - Consumes: `IdentityAnchor` from Task1 and existing `RobotCandidate` values.
 - Produces: `candidate_compatibility_cost(candidate, reference)` and `IdentityAwareRobotTracker.step(receive_time, candidates, prior=None, anchor=None)`.
 
-- [ ] **Step 1: Write RED tests for no-anchor LOST behavior**
+- [x] **Step 1: Write RED tests for no-anchor LOST behavior**
 
 ```python
 tracker.step(0.0,[robot],anchor=strong)
@@ -124,24 +124,24 @@ self.assertEqual(result.current_points_xyz.shape,(0,3))
 
 Add separate tests that `PRIOR_WEAK` remains `IDENTITY_UNCERTAIN`, `PRIOR_STRONG` requires5 hits, and `QR_STRONG` requires3 hits. The break caught is the current0.80 m/two-hit automatic takeover.
 
-- [ ] **Step 2: Verify RED**
+- [x] **Step 2: Verify RED**
 
 Run the two focused modules. Confirm failure shows a normal candidate returning to `TRACKING` under `NONE/PRIOR_WEAK`.
 
-- [ ] **Step 3: Implement conservative gating**
+- [x] **Step 3: Implement conservative gating**
 
 Intercept base tracker `LOST/UNINITIALIZED` before `_attempt_initialization`. Feed candidates only when anchor is `QR_STRONG` or `PRIOR_STRONG`; select nearest anchor candidate within0.35 m for QR and0.45 m for strong prior. Weak/none produces no candidate and never changes ID.
 
-- [ ] **Step 4: Write RED tests for soft compatibility**
+- [x] **Step 4: Write RED tests for soft compatibility**
 
 Use literal synthetic candidates. Assert an XY-compatible candidate with a tenfold point-count jump and >2 normalized extent change is marked incompatible while ordinary distance-bin changes remain allowed. Assert the seven-point positive fixtures remain accepted by distance-binned reference envelopes.
 
-- [ ] **Step 5: Implement soft compatibility**
+- [x] **Step 5: Implement soft compatibility**
 
 Track reference extent, center Z, height, point count, and radar-distance bin. Initial weights:
 
 ```text
-extent normalized L2: 0.45
+extent normalized L2 squared: 0.45
 center-Z delta/0.30:  0.20
 height delta/0.30:    0.15
 abs(log count ratio): 0.10
@@ -150,11 +150,11 @@ velocity discontinuity:0.10
 
 Candidates with cost>3.0 become incompatible for identity association, yielding `IDENTITY_UNCERTAIN`; do not change the broad foreground candidate generator.
 
-- [ ] **Step 6: Run seven-point and dynamic regressions**
+- [x] **Step 6: Run unanchored dynamic rejection and anchored positive regressions**
 
-Run existing static/dynamic regression tools against ignored NPZ artifacts. Require no reduction in accepted valid Leg1–3 tracking metrics and no resurrection of Leg4 static identity lock. Save a JSON report under `outputs/pointcloud/phase14_identity_positive_regression.json` without adding the large NPZ/RRD inputs to Git.
+Run the four existing lidar-only dynamic NPZ routes with anchor NONE; require that none can create a confirmed robot identity and that Leg4 static identity lock is not resurrected. Separately replay the seven static QR archives with their known QR positions as `QR_STRONG`; require successful initialization where the current per-frame candidate provider yields a labelled candidate, and record QR14/QR17 candidate-fragmentation limits honestly. Save reports under `outputs/pointcloud/phase14_identity_unanchored_regression.json` and `phase14_identity_positive_regression.json` without adding large NPZ/RRD inputs to Git.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```powershell
 git add work/mid360_stonesoup_tracking.py work/mid360_identity_association.py work/mid360_tracking_regression.py work/test_mid360_stonesoup_tracking.py work/test_mid360_identity_association.py work/test_mid360_tracking_regression.py
