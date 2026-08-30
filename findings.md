@@ -20,6 +20,7 @@
 - adapter订阅的顶层`/cmd_vel`在发布停止后可能保留旧值；`/t4b/state.cmd.vx/w`才是底盘实际命令状态。停止确认和快照速度应优先使用bottom cmd字段。
 - 已配置base校正时，prior yaw与LiDAR帧可能短暂错相而产生`training_xy=None/reference_mode=YAW_UNAVAILABLE`；active control必须把它作为可恢复的不确定帧：立即清零，持续0.5 s才停止，绝不能继续旧速度或对None做坐标运算。`/api/health.last_error`用于让后台线程异常不再静默。
 - 参考点校正不应只依赖`latest_at(lidar_time)`返回的prior yaw；同一owned control bridge还保留fresh location yaw，可作为相位错开时的等价回退，避免正常ROS异步被误判为连续位置缺失。
+- `CHASSIS_MOVING`不是定位质量失败，而是“静止评估尚不能开始”。将它作为FAILED_WINDOW会让刚检测二维码的机器人立刻启动不必要的纵向搜索；正确语义是清空质量窗口、保持PENDING和零速度，静止后重新累计。
 
 ## 2026-08-30 Phase 16 Go to与使能保持发现
 

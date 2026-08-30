@@ -29,6 +29,7 @@
 - 停止状态仍曾被adapter订阅的旧`/cmd_vel`线速卡住；底层`t4b/state.cmd`已经zero。TDD改为bottom chassis cmd.vx权威覆盖旧顶层cmd_speed，停止合同与真实底盘一致。
 - 首次live验证odom yaw改动时监控sequence在运动后停止；新增`/api/health.last_error`后复现为`'NoneType' object is not iterable`。根因是校正配置在极短yaw不可用窗口把training_xy置空，active direct仍执行`tuple(None)`；新增RED后改为立即清速度、0.5 s持续缺失才TRACKING_LOST停止，40项control GREEN且不改变既有搜索期身份丢失立即停止。
 - 上述修复首轮仍因prior帧相位连续0.5 s缺yaw而TRACKING_LOST。校正层增加fresh owned bridge yaw回退：同步prior优先，短暂不可用时复用同一控制桥location yaw；无任何yaw才YAW_UNAVAILABLE。1项RED后12项monitoring GREEN。
+- yaw/phase修复后QR12→QR13在18 s内真实平移到QR13、fresh目标QR、score约0.955、bridge generation1/reconnect0，但进入score搜索后`QR_SEARCH_POINT_TIMEOUT`。根因是刚到QR时底盘仍有速度，QrQuality把`CHASSIS_MOVING`标成FAILED_WINDOW，search误认为低质量并立即移动。TDD改为清空窗口并返回PENDING，等静止0.5 s再判分；64项quality/search/control GREEN。
 
 ## 2026-08-30：启动 Phase 16 Go to 不动诊断
 

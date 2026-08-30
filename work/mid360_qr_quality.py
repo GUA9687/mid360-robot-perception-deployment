@@ -83,7 +83,7 @@ class QrQualityEvaluator:
             self._samples.clear();self._samples.append(sample);return self._decision("FAILED_WINDOW","QR_ID_MISMATCH")
         moving=max(abs(sample.cmd_linear_mps),abs(sample.odom_linear_mps))>self.config.stationary_linear_mps or max(abs(sample.cmd_angular_radps),abs(sample.odom_angular_radps))>self.config.stationary_angular_radps
         if moving:
-            self._samples.clear();self._samples.append(sample);return self._decision("FAILED_WINDOW","CHASSIS_MOVING")
+            self._samples.clear();return self._decision("PENDING","CHASSIS_MOVING")
         self._samples.append(sample)
         if len(self._samples)<self.config.min_samples or self._samples[-1].timestamp-self._samples[0].timestamp+1e-12<self.config.window_s:return self._decision("PENDING","WINDOW_INCOMPLETE")
         decision=self._decision("PENDING","EVALUATING")

@@ -63,15 +63,17 @@ class QrQualityTests(unittest.TestCase):
         qr_result=self.feed([sample(i*.05,qr=i<8) for i in range(11)])
         self.assertEqual(qr_result.reason,"QR_FRESH_RATIO_LOW")
 
-    def test_wrong_qr_and_motion_fail_closed(self):
+    def test_wrong_qr_fails_but_motion_restarts_stationary_window(self):
         wrong=self.evaluator.add(sample(0.0,code="00000018"))
         self.assertEqual((wrong.state,wrong.reason),("FAILED_WINDOW","QR_ID_MISMATCH"))
         self.evaluator=QrQualityEvaluator("00000021",QrQualityConfig())
         moving=self.evaluator.add(sample(0.0,linear=.011))
-        self.assertEqual((moving.state,moving.reason),("FAILED_WINDOW","CHASSIS_MOVING"))
+        self.assertEqual((moving.state,moving.reason,moving.sample_count),("PENDING","CHASSIS_MOVING",0))
+        stationary=self.evaluator.add(sample(.1))
+        self.assertEqual((stationary.state,stationary.sample_count),("PENDING",1))
         self.evaluator=QrQualityEvaluator("00000021",QrQualityConfig())
         rotating=self.evaluator.add(sample(0.0,angular=.011))
-        self.assertEqual(rotating.reason,"CHASSIS_MOVING")
+        self.assertEqual((rotating.state,rotating.reason,rotating.sample_count),("PENDING","CHASSIS_MOVING",0))
 
     def test_invalid_values_and_timestamp_regression_are_rejected(self):
         with self.assertRaises(ValueError):QrQualityEvaluator("",QrQualityConfig())
