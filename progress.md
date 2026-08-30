@@ -416,3 +416,9 @@
 - RED后实现`mid360_map_calibration.py`：2D Kabsch、残差门、持续前景目标提取和歧义拒绝；5项通过，提交`c86b71f`。
 - RED后实现交互式`calibrate-map --reference ID X Y`、每点100帧、原始序列、samples/transform/report/preview、site索引和失败不覆盖；定向35项通过，提交`efe4f7f`。
 - 七点旧机器人中心复核RMSE 0.0654 m、最大0.0872 m，复现旧transform但不通过新5/8 cm门；记录为标定目标语义限制，不放宽公开流程门槛。
+
+# 2026-08-31 Public Deployment Step 5
+
+- 用户批准机器人中心、边缘、角点覆盖验证，并提出统一可执行部署工具及逐步live/replay验收要求。
+- 决定继续扩展`mid360_deploy.py`而不是创建第二套工具；Step 5从第一版同时支持现场采集和历史NPZ重放。
+- 核对七点历史覆盖：全部100/100帧，最弱QR18中位73点/帧；沿用已经实证的多位置体素帧出现概率差，不采用已失败的逐帧背景相减。
