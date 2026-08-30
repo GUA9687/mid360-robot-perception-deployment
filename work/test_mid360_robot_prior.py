@@ -48,6 +48,7 @@ class RobotPriorTests(unittest.TestCase):
         self.assertEqual(prior.timestamp, 10.25)
         self.assertEqual(prior.score, 0.99)
         self.assertTrue(np.allclose(prior.tracking_xy, [1.0, 0.0]))
+        self.assertEqual(prior.theta, 0.0)
 
     def test_malformed_or_low_score_lines_do_not_replace_last_sample(self):
         """Catches a partial SSH line corrupting the last valid weak prior."""

@@ -28,6 +28,7 @@ class RobotLocationPrior:
     tracking_xy: tuple[float, float]
     timestamp: float
     score: float
+    theta: float | None = None
 
     def __post_init__(self):
         if _contains_boolean(self.tracking_xy):
@@ -44,6 +45,8 @@ class RobotLocationPrior:
         if not 0.0 <= score <= 1.0:
             raise ValueError("score must be in [0, 1]")
         object.__setattr__(self, "score", score)
+        if self.theta is not None:
+            object.__setattr__(self, "theta", _finite_float(self.theta, "theta"))
 
     def is_valid_for(self, receive_time, max_age_s=0.5, minimum_score=0.80):
         receive_time = _finite_float(receive_time, "receive_time")

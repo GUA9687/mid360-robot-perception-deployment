@@ -82,6 +82,16 @@ class IdentityAssociationTests(unittest.TestCase):
             reassociation_hits=3,
         )
 
+    def test_location_prior_preserves_optional_map_yaw_and_old_constructor(self):
+        old = RobotLocationPrior((0.0, 0.0), 1.0, 0.99)
+        current = RobotLocationPrior((0.0, 0.0), 1.0, 0.99, theta=0.5)
+
+        self.assertIsNone(old.theta)
+        self.assertEqual(current.theta, 0.5)
+        for invalid in (True, np.nan):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                RobotLocationPrior((0.0, 0.0), 1.0, 0.99, theta=invalid)
+
     def test_stationary_impostor_is_rejected_and_moving_robot_is_reassociated(self):
         """Catches QR11 static foreground remaining the selected robot after departure."""
         tracker = self.tracker()

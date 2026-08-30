@@ -78,19 +78,19 @@ git commit -m "feat: add robot reference calibration model"
 - Consumes: CSV theta already returned by `parse_location_csv_line()`.
 - Produces: `RobotLocationPrior.theta: float | None` in training_map radians.
 
-- [ ] **Step 1: Write RED prior tests**
+- [x] **Step 1: Write RED prior tests**
 
 Require `RobotPriorBuffer.update_csv_line(...theta=0.5)` to preserve `prior.theta==0.5`; require old `RobotLocationPrior(xy,timestamp,score)` to keep working with `theta is None`; reject boolean/NaN theta.
 
-- [ ] **Step 2: Run RED**
+- [x] **Step 2: Run RED**
 
 Run the two focused test modules; expected failures are missing theta and missing validation.
 
-- [ ] **Step 3: Implement minimal backward-compatible theta field**
+- [x] **Step 3: Implement minimal backward-compatible theta field**
 
 Add `theta: float | None=None` and pass `parsed["theta"]` from the buffer. Do not change identity score/age behavior.
 
-- [ ] **Step 4: Run GREEN, mutation check, and commit**
+- [x] **Step 4: Run GREEN, mutation check, and commit**
 
 Temporarily dropping theta forwarding must fail the buffer test. Restore, run focused tests, then commit:
 

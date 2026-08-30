@@ -73,6 +73,7 @@ class RobotPriorBuffer:
             (float(tracking[0]), float(tracking[1])),
             received_time,
             parsed["score"],
+            theta=parsed["theta"],
         )
         with self._lock:
             self._latest = prior
