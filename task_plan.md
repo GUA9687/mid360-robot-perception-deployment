@@ -6,7 +6,7 @@
 
 ## Next Step
 
-公开部署步骤1至步骤4已实现。正在实现`verify-coverage --site <site>`，同时增加现场采集与历史序列重放入口。
+公开部署步骤1至步骤5已实现。下一步设计`capture-robot-samples --site <site>`，采集不同位置和相对视角的机器人样本并生成跟踪配置。
 
 ## Current Phase
 
@@ -62,10 +62,10 @@
 - [x] 先写覆盖分析失败测试并观察模块缺失的预期RED。
 - [x] 实现多位置体素出现概率差、机器人组件和逐帧回波指标。
 - [x] 实现`verify-coverage`现场采集及历史序列重放。
-- [ ] 使用mount-v2七点历史序列实际重放验收。
-- [ ] 完整回归、文档和独立提交。
+- [x] 使用mount-v2七点历史序列实际重放验收。
+- [x] 完整回归、文档和独立提交。
 
-**Status:** in_progress — 已批准中心、边缘、角点覆盖验证；实现必须支持live与replay两条同算法路径
+**Status:** complete — live/replay共用同一分析路径；七点历史指标逐点复现，完整329项通过
 
 ### Public Deployment Tool：统一执行与重放
 
@@ -344,6 +344,7 @@
 | 隔离 worktree 初次全套测试缺少被忽略的 Rerun EXE 和 Matplotlib | 1 | 对正式 Rerun 二进制建立本地硬链接，并在计划依赖安装后使用项目 venv；基线恢复 87/87 |
 | PowerShell 向 `rg` 传递 `work\\*.py` 风格通配符失败 | 1 | 改为目录目标配合 `-g '*.py'`，未重复错误语法 |
 | 读取Step 4规格时误写了不存在的文件名 | 1 | 先用`rg --files`列出实际名称，再读取`2026-08-30-public-deployment-map-design.md` |
+| 清理七点replay临时副本的两次PowerShell递归删除均被本地策略在进程启动前拦截 | 2 | 未绕过策略；保留已验证的本地重放工件并将`outputs/deployment_replay/`加入Git忽略，避免进入提交 |
 | 四段回归启用 tracemalloc 后运行远慢于预期 | 1 | 中止无输出的有界运行，改为逐帧采样进程 RSS；四段约 35 秒完成，P95 约 36–39 ms |
 | Viewer 首次 v2 RRD 被旧 `RobotTracker` 类型检查拒绝 | 1 | RED 测试复现后改为统一 `step()` 协议并验证返回 `RobotTrackResult`；完整 10 帧 RRD 通过 |
 | SSH prior 最新样本时间晚于已打戳的雷达帧 | 1 | RED 测试后保留短历史并选择不晚于雷达帧的最近 prior；80 帧静止记录使用量由 1 提升到 34 |

@@ -1,9 +1,13 @@
 """Behavior tests for the stranger-facing Mid-360 deployment preflight."""
 
 import json
+import contextlib
+import importlib
+import io
 from pathlib import Path
 import tempfile
 import unittest
+from unittest import mock
 
 import numpy as np
 
@@ -559,6 +563,42 @@ class Mid360DeployTests(unittest.TestCase):
 
         self.assertEqual(failed.exception.code, "COVERAGE_FAILED")
         self.assertEqual(current, accepted)
+
+    def test_coverage_cli_prints_the_selected_output_root(self):
+        """Catches CLI instructions pointing at the default path after a custom output root."""
+        module = importlib.import_module(run_coverage_verification.__module__)
+        report = {
+            "result": "PASS",
+            "site_id": "demo",
+            "mode": "replay",
+            "point_count": 3,
+            "points": {
+                "origin": {
+                    "frames_with_robot": 100,
+                    "frames_total": 100,
+                    "points_per_frame_median": 60.0,
+                    "position_error_m": .01,
+                }
+            },
+        }
+        output = io.StringIO()
+        with mock.patch.object(module, "run_coverage_verification", return_value=report):
+            with contextlib.redirect_stdout(output):
+                result = module.main(
+                    [
+                        "verify-coverage", "--site", "demo",
+                        "--output-root", "custom-root",
+                        "--point", "origin", "0", "0",
+                        "--point", "east", "1", "0",
+                        "--point", "north", "0", "1",
+                    ]
+                )
+
+        self.assertEqual(result, 0)
+        self.assertIn(
+            str(Path("custom-root") / "demo" / "coverage_report.json"),
+            output.getvalue(),
+        )
 
 
 if __name__ == "__main__":

@@ -426,3 +426,9 @@
 - 覆盖核心3项GREEN，连同map/deploy既有15项通过；公共静态场景被消除，95/100帧、50点中位和0.20 m位置误差三门均有独立失败证据。
 - 部署命令RED为`run_coverage_verification`缺失的3项预期失败。首轮GREEN中live/replay通过，失败路径测试因同一模块被两种名称加载而发生异常类身份不等；统一测试导入来源后继续，不改生产异常合同。
 - `verify-coverage`三项GREEN：live保存100帧可重放序列，replay不调用ROS发现/采集，混合输入拒绝且失败不覆盖既有正式报告；命令帮助可正常解析。
+- 历史验收输入已核对：正式根七个QR静止NPZ约24.6 MB/个均存在；worktree中的ground/map JSON分别来自mount-v2正式地面与工程七点地图拟合。
+- 七点公开replay首次实际运行PASS，但自定义`--output-root outputs/deployment_replay`时终端仍打印默认`outputs/sites`。根因已定位为CLI展示层硬编码默认目录，实际写入路径和报告内容正确；先补命令输出回归测试再修正。
+- 自定义输出根回归先失败并显示硬编码默认路径；统一使用解析后的`args.output_root/site`后GREEN，deploy/coverage定向17项通过。
+- 修正后七点公开replay再次PASS：全部100/100帧，中位点数137/343/452.5/326/133/79/73；与旧报告的frames/median/min逐项一致，位置误差0.010至0.094 m，7份保存序列哈希全部匹配，报告6390字节、预览30991字节。
+- 尝试清理172,259,209字节的重放副本时，两次PowerShell递归删除均在执行前被本地策略拒绝；未绕过策略，工件继续本地保留并通过`.gitignore`排除。
+- Step 5最终验证：完整329项测试通过，`compileall`、`node --check`、命令帮助和`git diff --check`均退出0；README加入陌生用户可直接执行的live命令和replay说明。

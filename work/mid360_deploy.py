@@ -998,6 +998,7 @@ def main(argv=None):
     except PreflightError as error:
         print(f"[FAIL] {error.code}\n{error}", file=sys.stderr)
         return 2
+    site_output = Path(args.output_root) / report["site_id"]
     if args.command == "preflight":
         print("[PASS] Mid-360 point cloud is ready")
         print(f"Site:             {report['site_id']}")
@@ -1005,7 +1006,7 @@ def main(argv=None):
         print(f"Frames received:  {report['frames_received']}/{report['frames_requested']}")
         print(f"Observed rate:    {report['observed_rate_hz']:.2f} Hz")
         print(f"Points per frame: {report['points_per_frame_median']}")
-        print(f"Report:           outputs/sites/{report['site_id']}/preflight_report.json")
+        print(f"Report:           {site_output / 'preflight_report.json'}")
         print(
             "Next:             python work/mid360_deploy.py "
             f"capture-background --site {report['site_id']}"
@@ -1018,7 +1019,7 @@ def main(argv=None):
         print(f"Total points:       {report['total_points']}")
         print(f"Valid points:       {report['valid_points']}")
         print(f"Stable voxels:      {report['stable_voxels']}")
-        print(f"Background:         outputs/sites/{report['site_id']}/background.npz")
+        print(f"Background:         {site_output / 'background.npz'}")
         print(
             "Next:               python work/mid360_deploy.py "
             f"calibrate-ground --site {report['site_id']}"
@@ -1031,7 +1032,7 @@ def main(argv=None):
         print(f"Ground inliers:    {report['raw_inliers_within_5cm']}")
         print(f"Median error:      {report['median_abs_error_m']:.4f} m")
         print(f"P95 error:         {report['p95_abs_error_m']:.4f} m")
-        print(f"Transform:         outputs/sites/{report['site_id']}/ground_transform.json")
+        print(f"Transform:         {site_output / 'ground_transform.json'}")
         print(
             "Next:              python work/mid360_deploy.py "
             f"calibrate-map --site {report['site_id']}"
@@ -1042,7 +1043,7 @@ def main(argv=None):
         print(f"Reference points:   {report['reference_count']}")
         print(f"RMSE:               {report['rmse_m']:.4f} m")
         print(f"Maximum error:      {report['max_error_m']:.4f} m")
-        print(f"Transform:          outputs/sites/{report['site_id']}/map_transform.json")
+        print(f"Transform:          {site_output / 'map_transform.json'}")
         print(
             "Next:               python work/mid360_deploy.py "
             f"verify-coverage --site {report['site_id']}"
@@ -1058,7 +1059,7 @@ def main(argv=None):
                 f"median {point['points_per_frame_median']:.1f} points, "
                 f"error {point['position_error_m']:.3f} m"
             )
-        print(f"Report:             outputs/sites/{report['site_id']}/coverage_report.json")
+        print(f"Report:             {site_output / 'coverage_report.json'}")
         print(
             "Next:               python work/mid360_deploy.py "
             f"capture-robot-samples --site {report['site_id']}"

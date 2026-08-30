@@ -96,6 +96,32 @@ outputs/sites/my_site/map_preview.png
 
 终端显示 `[PASS] Training-map calibration completed` 后，进入场地覆盖验证。
 
+## 新场地部署：步骤 5，验证机器人覆盖
+
+将机器人依次放在训练区中心、边缘和角点，每个位置保持静止，然后执行：
+
+```powershell
+work\.venv-rerun\Scripts\python.exe work\mid360_deploy.py verify-coverage `
+  --site my_site `
+  --point center 0 0 `
+  --point left_front -2 2 `
+  --point right_front 2 2 `
+  --point left_rear -2 -2 `
+  --point right_rear 2 -2
+```
+
+程序逐点采集100帧，通过多位置体素出现概率差提取机器人回波，并检查检测帧数、每帧点数和地图位置误差，生成：
+
+```text
+outputs/sites/my_site/coverage_<id>.npz
+outputs/sites/my_site/coverage_report.json
+outputs/sites/my_site/coverage_preview.png
+```
+
+历史序列重放时，为每个`--point`增加对应的`--sequence ID NPZ`；重放使用同一套分析算法，不连接实时ROS。
+
+终端显示 `[PASS] Robot coverage verified` 后，进入机器人多角度样本采集和跟踪配置生成。
+
 ## 目录
 
 ```text
@@ -103,6 +129,8 @@ docs/       设计、实施计划和迁移前历史
 work/       Python 源码、测试、requirements、项目工具
 outputs/    点云、模型、RRD、截图、manifest 和操作说明
 ```
+
+`work/mid360_deploy.py`是统一部署工具。现场部署和历史重放都通过这个入口执行，不维护第二套分析脚本。
 
 大型 NPZ、RRD、PNG、Rerun EXE 和 Python venv 保存在本机项目目录，但不进入普通 Git。它们由 `outputs/pointcloud/*manifest.json` 和 `docs/history/pre-migration-file-manifest.json` 中的大小、相对路径和 SHA-256 管理。
 
