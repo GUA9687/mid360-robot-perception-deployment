@@ -176,7 +176,7 @@ class SshBridgeTests(unittest.TestCase):
     def test_desired_velocity_is_refreshed_by_owned_thread(self):
         process=ControllableProcess();client=SshRobotBridgeClient(self.config,popen_factory=ScriptedFactory(process)).start();process.emit(telemetry_frame())
         self.assertTrue(eventually(lambda:client.supervisor_snapshot().state=="ONLINE"));client.set_manual_velocity(.05,.02);time.sleep(.36);sent=process.stdin.bytes()
-        client.clear_manual_velocity();client.stop();self.assertGreaterEqual(sent.count(b'"kind":"manual_velocity"'),3);self.assertGreaterEqual(sent.count(b'"kind":"heartbeat"'),3);self.assertIn(b'"valid_for_s":0.5',sent)
+        client.clear_manual_velocity();client.stop();self.assertGreaterEqual(sent.count(b'"kind":"manual_velocity"'),3);self.assertGreaterEqual(sent.count(b'"kind":"heartbeat"'),3);self.assertIn(b'"valid_for_s":1.0',sent)
 
     def test_default_refresh_period_has_margin_below_velocity_ttl(self):
         self.assertEqual(self.config.heartbeat_s,.10)

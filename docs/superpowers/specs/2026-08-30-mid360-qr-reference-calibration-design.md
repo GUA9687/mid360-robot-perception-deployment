@@ -152,6 +152,7 @@ def load_robot_reference_calibration(path) -> RobotReferenceCalibration: ...
 
 ## 10. 验收与最终状态
 
+- 现场watchdog诊断确认0.50 s租约在LiDAR计算负载下出现0.683 s接收间隔并误失能；速度租约调整为1.00 s。最高0.08 m/s时理论最大租约内行程为8 cm，仍小于现有0.50 m机器人包络与标定余量；异常停止必须先清缓存速度，进程heartbeat回收仍为5.0 s。
 - 纯数学、序列化、prior兼容、engine应用和yaw缺失路径均有RED→GREEN测试；
 - 完整测试、compileall、JS和diff检查通过；
 - 候选8876先验证，再合并main和重启正式8766；

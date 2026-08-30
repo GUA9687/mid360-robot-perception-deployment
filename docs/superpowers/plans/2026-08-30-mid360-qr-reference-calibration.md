@@ -14,6 +14,7 @@
 - Candidate code runs on port8876; formal8766 remains on the last accepted main until candidate gates pass.
 - Preserve old three-argument `RobotLocationPrior` construction with `theta=None`.
 - A configured calibration with missing/stale yaw must not claim a calibrated base position.
+- Manual velocity refresh remains0.10 s and its bounded lease is1.00 s; at0.08 m/s this caps lease travel at8 cm.
 - Fit requires at least6 stable windows,3 non-collinear QR IDs, and at least45 degrees yaw span.
 - Deploy only when train/holdout RMSE≤0.05 m and holdout max≤0.08 m.
 - Every motion round ends in ARRIVED enabled+zero or an explicit disabled+zero stop; final handoff is disabled+zero.
