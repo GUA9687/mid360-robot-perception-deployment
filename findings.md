@@ -1,5 +1,15 @@
 # Mid-360 技术记忆
 
+## 2026-08-30 Phase 16 Go to与使能保持发现
+
+- 原厂`auto_enable=true`只在底盘节点启动后有限重试使能，不会在每个任务结束时disable；正常ARRIVED应清零速度并保持enabled。
+- 旧0.25 s控制刷新和0.25 s远端速度TTL没有调度余量；ROS 2实测约9.9 Hz但曾出现0.308 s间隔，足以触发远端watchdog disable。
+- 高频成功ACK和LiDAR计算相位会放大本地stdout读取抖动。只移除heartbeat/manual velocity成功ACK即可保留错误可见性和低频命令确认。
+- 本地遥测陈旧阈值不是物理停车时间：真正速度失效保护仍在机器人端0.50 s TTL，heartbeat断开0.75 s退出。因而本地可使用5.0 s避免重启健康桥，不降低底盘失联停车边界。
+- 页面`can_goto`若只看READY状态，会在enable服务回执前短暂显示可用；必须同步检查最新telemetry的chassis_enabled、vcu_safe和qr_initialized。
+- QR13外部地图目标与二维码实际中心约有15 cm差异，首次接近正确触发TARGET_QR_NOT_DETECTED并失能；校正到QR13后score恢复约0.997，完整QR13→QR12路线成功。
+- 实机成功路线证明正常ARRIVED保持enabled=true、cmd/odom均为0；只有随后的人工Stop才执行disable。
+
 ## 2026-08-30 Phase 15 控制桥自动重连设计发现
 
 - 正式8766的LiDAR帧线程和`/location` prior与control bridge是独立SSH链路；因此control bridge掉线不影响TRACKING，也不应通过重启整个8766来恢复。

@@ -4,6 +4,16 @@
 
 ## 已完成
 
+### Phase 16 Go to刷新与任务后保持使能（候选实机通过，待合并正式端口）
+
+- 网页点击确实会发送Go to；旧故障是0.25 s刷新与0.25 s速度TTL无调度余量，远端watchdog会零速并disable。
+- 控制刷新改为0.10 s，速度TTL改为0.50 s；远端heartbeat断线保护仍为0.75 s，不重放旧速度、不自动重新使能。
+- 高频heartbeat/manual velocity不再逐帧回成功ACK，低频命令和错误仍回传；本地遥测阈值调为5.0 s以容纳LiDAR计算相位，远端物理失效保护不变。
+- `can_goto`现在同时要求底盘enabled、VCU safe和二维码已初始化；解除停止回执期间按钮保持不可用，不再出现按钮可点但服务端`CHASSIS_NOT_READY`。
+- 8876从QR13到QR12完整运行：桥始终generation1/reconnect0，经过转向、接近、二维码搜索和score hold后ARRIVED，score约0.9975。
+- ARRIVED后连续5秒保持enabled=true且cmd/odom线角速度全0；随后手动停止正确变为STOPPED_DISABLED、enabled=false、VCU无故障。
+- 完整279项测试、compileall、JS和diff检查通过；机器人端部署脚本SHA256为`c17ca435fafa9dd9fce8682764bb1a446a5da0135dfd3b52ff2888dec81ac10e`。
+
 ### Phase 15 控制桥自动重连 Supervisor（已合并运行）
 
 - `SshRobotBridgeClient` 已改为单supervisor所有的generation-safe SSH生命周期，采用0.5/1/2/5 s退避。
