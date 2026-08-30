@@ -4,6 +4,16 @@
 
 ## 已完成
 
+### Phase 15 控制桥自动重连 Supervisor（离线实现完成，待现场验收）
+
+- `SshRobotBridgeClient` 已改为单supervisor所有的generation-safe SSH生命周期，采用0.5/1/2/5 s退避。
+- 断线先原子清除期望速度，新generation不继承旧速度、sequence、goto、QR搜索或enable。
+- Reconnect generation必须连续3帧`disabled + cmd/odom zero + VCU safe`才ONLINE；enabled/motion只zero+disable，永不自动enable。
+- 机器人端bridge无论active/idle都在0.75 s heartbeat超时后退出，防止空闲半开SSH孤儿。
+- 网页/API已增加bridge状态、generation、reconnect count、retry和last disconnect诊断，非ONLINE按钮fail-closed。
+- 269项完整回归、连续线程测试、四项安全变异、compileall、JS和diff check通过。
+- 正式8766仍运行未修改的main；当前结论不包含8876真实SSH三次重连或正式部署。
+
 ### Phase 14 身份拒绝与二维码局部精定位（已合并运行）
 
 - 新增 `QR_STRONG / PRIOR_STRONG / PRIOR_WEAK / NONE` 身份锚点；无锚和弱锚在 LOST 后不得重建机器人 ID，人形外形候选只作软相容性成本。

@@ -8,6 +8,8 @@
 - 当前机器人端`run_bridge()`仅当`adapter.active` 且heartbeat超时才break；重连之前必须使空闲bridge也因heartbeat超时退出，否则半开SSH可产生多个同名ROS 2 node。
 - 断线最重要的不是尽快重连，而是在任何进程清理前原子丢弃`_desired_velocity`；否则新heartbeat线程可在新连接上重放旧速度。
 - 初次连接不主动disable；只有已曾ONLINE后的reconnect generation强制收敛到disabled+cmd/odom zero+VCU safe，并且永不自动enable。
+- Supervisor ONLINE门不能只用于页面按钮；active-control的telemetry freshness、`request_goto()`和`request_enable()`必须复用同一门。否则快速reconnect可在三帧安全确认前把新遥测当成可控遥测。
+- 成功连接后必须reset backoff；否则一次历史失败会使下一次无关掉线从1/2/5 s开始，与每次新故障0.5 s首试合同不符。
 
 ## 2026-08-30 Phase 14 初始问题（待现场验证）
 

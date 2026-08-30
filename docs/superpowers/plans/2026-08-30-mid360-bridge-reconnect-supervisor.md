@@ -359,11 +359,11 @@ git commit -m "feat: display bridge reconnect diagnostics"
 - Modify: `progress.md`
 - Create ignored evidence later: `outputs/pointcloud/phase15_bridge_reconnect_acceptance.json`
 
-- [ ] **Step 1: Run deterministic race and mutation checks**
+- [x] **Step 1: Run deterministic race and mutation checks**
 
 Prove tests fail if each safety line is locally mutated: preserve desired velocity on disconnect, remove generation check, accept one safe sample, allow set velocity in BACKOFF, or retain `adapter.active` on the robot timeout. Restore production immediately after each expected failure.
 
-- [ ] **Step 2: Run complete verification**
+- [x] **Step 2: Run complete verification**
 
 ```powershell
 & 'C:\CODE\mid360雷达\work\.venv-rerun\Scripts\python.exe' -m unittest discover -s work -p 'test_*.py'
@@ -374,11 +374,11 @@ git diff --check
 
 Require zero failures. Scan added lines for secret-like literals. Confirm runtime geofence/audit/backups are absent from staged files.
 
-- [ ] **Step 3: Self-review against every design section**
+- [x] **Step 3: Self-review against every design section**
 
 Check lifecycle ownership, stop during backoff, process cleanup, stale generation rejection, no motion replay, reconnect safe gate, diagnostics, remote idle exit, test determinism, and unchanged out-of-scope files. Record every found issue in `progress.md` before fixing it with a RED test.
 
-- [ ] **Step 4: Update project documents and commit**
+- [x] **Step 4: Update project documents and commit**
 
 Record exact test count and offline acceptance without claiming live success. Commit documentation only after checks pass.
 

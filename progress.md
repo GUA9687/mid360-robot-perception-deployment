@@ -19,6 +19,8 @@
 - 协调器新增安全收敛RED：当bridge仅WAITING_SAFE_TELEMETRY时，现有STOP_FAILED在首条fresh disabled遥测上过早恢复。改为必须supervisor ONLINE后才恢复STOPPED_DISABLED，49项定向和完整266项回归通过。
 - Task5 RED：robot-control snapshot缺`bridge_supervisor`导致KeyError，HTML缺5个诊断ID导致assets测试失败。GREEN将supervisor快照加入现有snapshot/API/WebSocket，页面显示状态、generation、重连次数、retry和断开原因；按钮仍只使用服务端`can_*`。71项定向和node check通过。
 - Task6自审发现：snapshot已把WAITING_SAFE_TELEMETRY视为OFFLINE，但active-control、Go to和Enable的内部前置检查仍只看遥测时间。两项RED证明active状态会继续EXTERNAL_TURN、Go to会被接受。统一增加`_bridge_supervisor_online()`门后，active进入BRIDGE_TIMEOUT/STOP_FAILED，Go to/Enable fail-closed，57项定向和py_compile通过。
+- Task6变异验证：保留旧`_desired_velocity`时no-replay测试失败；安全门降为1帧时three-safe-samples测试失败；强制supervisor_online=True时active timeout测试失败；恢复`adapter.active` heartbeat条件后空闲桥测试在0.6 s有界父进程中按预期超时。四项变异逐一恢复。
+- 恢复正式生产代码后完整269项测试、compileall、node check和diff check全通过；无未提交代码差异。离线阶段未连接或控制机器人。
 
 ## 2026-08-30：启动Phase 14身份拒绝与二维码局部精定位诊断
 
