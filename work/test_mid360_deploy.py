@@ -14,6 +14,7 @@ try:
         run_background_capture,
         run_ground_calibration,
         run_map_calibration,
+        run_coverage_verification,
         run_preflight,
     )
 except (ImportError, ModuleNotFoundError):
@@ -24,6 +25,7 @@ except (ImportError, ModuleNotFoundError):
             run_background_capture,
             run_ground_calibration,
             run_map_calibration,
+            run_coverage_verification,
             run_preflight,
         )
     except (ImportError, ModuleNotFoundError):
@@ -32,6 +34,7 @@ except (ImportError, ModuleNotFoundError):
         run_background_capture = None
         run_ground_calibration = None
         run_map_calibration = None
+        run_coverage_verification = None
         run_preflight = None
 
 
@@ -425,6 +428,137 @@ class Mid360DeployTests(unittest.TestCase):
 
         self.assertEqual(raised.exception.code, "REFERENCE_ID_DUPLICATE")
         self.assertEqual(current, b"accepted-map")
+
+    @staticmethod
+    def _coverage_site(root, site_id="coverage_lab"):
+        site_dir = Mid360DeployTests._map_site(root, site_id)
+        (site_dir / "map_transform.json").write_text(
+            json.dumps(
+                {
+                    "schema": "mid360-map-transform-v1",
+                    "rotation_training_from_ground_rows": np.eye(2).tolist(),
+                    "translation_training_from_ground_m": [0.0, 0.0],
+                }
+            ),
+            encoding="utf-8",
+        )
+        (site_dir / "map_report.json").write_text(
+            json.dumps({"result": "PASS"}), encoding="utf-8"
+        )
+        return site_dir
+
+    @staticmethod
+    def _coverage_frames(center, robot_points=60):
+        dtype = np.dtype([("x", "<f4"), ("y", "<f4"), ("z", "<f4")])
+        rng = np.random.default_rng(818)
+        frames = []
+        for _ in range(100):
+            shared = rng.normal((8.0, 8.0, .1), (.02, .02, .01), size=(80, 3))
+            robot = rng.normal((center[0], center[1], .7), (.02, .02, .06), size=(robot_points, 3))
+            xyz = np.vstack((shared, robot)).astype(np.float32)
+            frame = np.empty(len(xyz), dtype=dtype)
+            frame["x"], frame["y"], frame["z"] = xyz.T
+            frames.append(frame)
+        return frames
+
+    def test_coverage_live_capture_writes_replayable_sequences_report_and_preview(self):
+        """Catches a live-only coverage result that cannot be audited or replayed."""
+        self.assertIsNotNone(run_coverage_verification)
+        centers = iter(((0.0, 0.0), (1.0, 0.0), (0.0, 1.0)))
+        capture_counts = []
+
+        def capture(_node_uri, _topic, count):
+            capture_counts.append(count)
+            frames = self._coverage_frames(next(centers))
+            metadata = [{"receive_monotonic_s": index * .1} for index in range(100)]
+            return {"frames": frames, "metadata": metadata}
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory); site_dir = self._coverage_site(root)
+            report = run_coverage_verification(
+                "coverage_lab",
+                root,
+                (("origin", 0, 0), ("east", 1, 0), ("north", 0, 1)),
+                input_fn=lambda _prompt: "",
+                discover=lambda *_args, **_kwargs: {
+                    "node_uri": "http://publisher:34567/",
+                    "message_type": "sensor_msgs/PointCloud2",
+                },
+                capture=capture,
+            )
+            saved = json.loads((site_dir / "coverage_report.json").read_text(encoding="utf-8"))
+            site = json.loads((site_dir / "site.json").read_text(encoding="utf-8"))
+            preview_size = (site_dir / "coverage_preview.png").stat().st_size
+            from work.ros1_background_capture import load_raw_sequence_npz
+            replay_frames = len(load_raw_sequence_npz(site_dir / "coverage_origin.npz")["frames"])
+
+        self.assertEqual(capture_counts, [100, 100, 100])
+        self.assertEqual(report["result"], "PASS")
+        self.assertEqual(report["mode"], "live")
+        self.assertEqual(saved["points"]["east"]["frames_with_robot"], 100)
+        self.assertEqual(replay_frames, 100)
+        self.assertGreater(preview_size, 1000)
+        self.assertEqual(site["artifacts"]["coverage_report"], "coverage_report.json")
+
+    def test_coverage_replay_uses_saved_npz_without_ros_and_produces_same_metrics(self):
+        """Catches historical validation silently reconnecting to live ROS."""
+        self.assertIsNotNone(run_coverage_verification)
+        from work.ros1_background_capture import save_raw_sequence_npz
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory); self._coverage_site(root)
+            sequences = []
+            for point_id, center in (("origin", (0, 0)), ("east", (1, 0)), ("north", (0, 1))):
+                path = root / f"source_{point_id}.npz"
+                frames = self._coverage_frames(center)
+                save_raw_sequence_npz(path, frames, [{"seq": index} for index in range(100)])
+                sequences.append((point_id, path))
+            report = run_coverage_verification(
+                "coverage_lab",
+                root,
+                (("origin", 0, 0), ("east", 1, 0), ("north", 0, 1)),
+                sequences=sequences,
+                discover=lambda *_args, **_kwargs: self.fail("replay must not discover ROS"),
+                capture=lambda *_args, **_kwargs: self.fail("replay must not capture ROS"),
+            )
+
+        self.assertEqual(report["result"], "PASS")
+        self.assertEqual(report["mode"], "replay")
+        self.assertEqual(report["points"]["origin"]["frames_with_robot"], 100)
+
+    def test_coverage_rejects_mixed_input_and_failure_preserves_last_acceptance(self):
+        """Catches partial replay or failed analysis replacing the accepted site state."""
+        self.assertIsNotNone(run_coverage_verification)
+        points = (("origin", 0, 0), ("east", 1, 0), ("north", 0, 1))
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory); site_dir = self._coverage_site(root)
+            accepted = b'{"result":"PASS","accepted":true}\n'
+            (site_dir / "coverage_report.json").write_bytes(accepted)
+            with self.assertRaises(PreflightError) as mixed:
+                run_coverage_verification(
+                    "coverage_lab", root, points, sequences=(("origin", root / "one.npz"),)
+                )
+            self.assertEqual(mixed.exception.code, "COVERAGE_INPUT_MIXED")
+
+            centers = iter(((0.0, 0.0), (1.0, 0.0), (0.0, 1.0)))
+            def sparse_capture(_node_uri, _topic, _count):
+                frames = self._coverage_frames(next(centers), robot_points=40)
+                return {"frames": frames, "metadata": [{"seq": index} for index in range(100)]}
+
+            with self.assertRaises(PreflightError) as failed:
+                run_coverage_verification(
+                    "coverage_lab", root, points,
+                    input_fn=lambda _prompt: "",
+                    discover=lambda *_args, **_kwargs: {
+                        "node_uri": "http://publisher:34567/",
+                        "message_type": "sensor_msgs/PointCloud2",
+                    },
+                    capture=sparse_capture,
+                )
+            current = (site_dir / "coverage_report.json").read_bytes()
+
+        self.assertEqual(failed.exception.code, "COVERAGE_FAILED")
+        self.assertEqual(current, accepted)
 
 
 if __name__ == "__main__":

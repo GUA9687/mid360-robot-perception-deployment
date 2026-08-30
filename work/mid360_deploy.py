@@ -33,6 +33,7 @@ try:
         extract_persistent_target_center,
         fit_map_calibration,
     )
+    from mid360_coverage import CoverageCapture, analyze_robot_coverage
     from mid360_rerun_pipeline import load_ground_transform
 except ModuleNotFoundError:
     from work.ros1_topic_probe import probe_pointcloud
@@ -53,11 +54,13 @@ except ModuleNotFoundError:
         extract_persistent_target_center,
         fit_map_calibration,
     )
+    from work.mid360_coverage import CoverageCapture, analyze_robot_coverage
     from work.mid360_rerun_pipeline import load_ground_transform
 
 
 POINTCLOUD2_TYPE = "sensor_msgs/PointCloud2"
 SITE_ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
+COVERAGE_POINT_ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 REQUIRED_FIELDS = {"x", "y", "z"}
 MIN_RATE_HZ = 8.0
 
@@ -682,6 +685,245 @@ def run_map_calibration(
         shutil.rmtree(stage, ignore_errors=True)
 
 
+def _parse_coverage_points(points):
+    values = tuple(points)
+    if len(values) < 3:
+        raise PreflightError(
+            "COVERAGE_POINT_COUNT_LOW", "At least three coverage points are required"
+        )
+    parsed = []
+    for value in values:
+        if len(value) != 3:
+            raise PreflightError("COVERAGE_POINT_INVALID", "Point must contain ID X Y")
+        point_id = str(value[0]).strip()
+        try:
+            x, y = float(value[1]), float(value[2])
+        except (TypeError, ValueError) as error:
+            raise PreflightError("COVERAGE_POINT_INVALID", str(value)) from error
+        if COVERAGE_POINT_ID_PATTERN.fullmatch(point_id) is None:
+            raise PreflightError("COVERAGE_POINT_INVALID", point_id)
+        if not np.isfinite((x, y)).all():
+            raise PreflightError("COVERAGE_POINT_INVALID", str(value))
+        parsed.append((point_id, x, y))
+    ids = [value[0] for value in parsed]
+    if len(set(ids)) != len(ids):
+        raise PreflightError(
+            "COVERAGE_POINT_ID_DUPLICATE", "Coverage point IDs must be unique"
+        )
+    return parsed
+
+
+def _parse_coverage_sequences(sequences, point_ids):
+    values = tuple(sequences or ())
+    if not values:
+        return None
+    parsed = {}
+    for value in values:
+        if len(value) != 2:
+            raise PreflightError(
+                "COVERAGE_INPUT_MIXED", "Sequence must contain POINT_ID PATH"
+            )
+        point_id = str(value[0]).strip()
+        if point_id in parsed:
+            raise PreflightError(
+                "COVERAGE_INPUT_MIXED", "Replay sequence IDs must be unique"
+            )
+        parsed[point_id] = Path(value[1])
+    if set(parsed) != set(point_ids):
+        raise PreflightError(
+            "COVERAGE_INPUT_MIXED",
+            "Provide one replay sequence for every coverage point, or none",
+        )
+    for point_id, path in parsed.items():
+        if not path.is_file():
+            raise PreflightError(
+                "COVERAGE_SEQUENCE_MISSING", f"{point_id}: {path}"
+            )
+    return parsed
+
+
+def _load_map_transform_payload(path):
+    payload = _read_json(path, "MAP_NOT_FOUND")
+    try:
+        rotation = np.asarray(
+            payload["rotation_training_from_ground_rows"], dtype=np.float64
+        )
+        translation = np.asarray(
+            payload["translation_training_from_ground_m"], dtype=np.float64
+        )
+    except (KeyError, TypeError, ValueError) as error:
+        raise PreflightError("MAP_NOT_FOUND", "Invalid map transform") from error
+    if rotation.shape != (2, 2) or translation.shape != (2,):
+        raise PreflightError("MAP_NOT_FOUND", "Invalid map transform")
+    return payload
+
+
+def _save_coverage_preview(path, report):
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    figure, axis = plt.subplots(figsize=(7, 6), constrained_layout=True)
+    for point_id, point in report["points"].items():
+        expected = np.asarray(point["expected_training_xy_m"], dtype=float)
+        measured = np.asarray(point["measured_training_xy_m"], dtype=float)
+        color = "#14866d" if point["verdict"] == "PASS" else "#d1495b"
+        axis.scatter(expected[0], expected[1], color="#222", marker="+")
+        axis.scatter(measured[0], measured[1], color=color, marker="o")
+        axis.plot(
+            (expected[0], measured[0]),
+            (expected[1], measured[1]),
+            color=color,
+            linewidth=1,
+        )
+        axis.annotate(point_id, measured)
+    axis.set_title("Robot coverage in training_map")
+    axis.set_xlabel("X (m)")
+    axis.set_ylabel("Y (m)")
+    axis.axis("equal")
+    axis.grid(True, linewidth=.4, alpha=.4)
+    figure.savefig(path, dpi=140)
+    plt.close(figure)
+
+
+def run_coverage_verification(
+    site,
+    output_root,
+    points,
+    *,
+    sequences=None,
+    input_fn=input,
+    discover=discover_pointcloud_source,
+    capture=capture_pointcloud_frames,
+    analyze=analyze_robot_coverage,
+):
+    """Capture or replay stationary robot positions and publish one coverage verdict."""
+    site = str(site)
+    if SITE_ID_PATTERN.fullmatch(site) is None:
+        raise PreflightError("INVALID_SITE_ID", "Invalid site ID")
+    parsed_points = _parse_coverage_points(points)
+    point_ids = [value[0] for value in parsed_points]
+    replay_paths = _parse_coverage_sequences(sequences, point_ids)
+    mode = "replay" if replay_paths is not None else "live"
+
+    site_dir = Path(output_root) / site
+    required = {
+        "site": site_dir / "site.json",
+        "ground_transform": site_dir / "ground_transform.json",
+        "ground_report": site_dir / "ground_report.json",
+        "map_transform": site_dir / "map_transform.json",
+        "map_report": site_dir / "map_report.json",
+    }
+    if not all(path.is_file() for path in required.values()):
+        raise PreflightError("MAP_NOT_FOUND", f"Step 4 outputs are missing for {site}")
+    if _read_json(required["ground_report"], "GROUND_NOT_FOUND").get("result") != "PASS":
+        raise PreflightError("GROUND_NOT_FOUND", "Step 3 result is not PASS")
+    if _read_json(required["map_report"], "MAP_NOT_FOUND").get("result") != "PASS":
+        raise PreflightError("MAP_NOT_FOUND", "Step 4 result is not PASS")
+    site_config = _read_json(required["site"], "MAP_NOT_FOUND")
+    ground_transform = load_ground_transform(required["ground_transform"])
+    map_transform = _load_map_transform_payload(required["map_transform"])
+
+    source = None
+    pointcloud = site_config.get("pointcloud", {})
+    if mode == "live":
+        try:
+            source = discover(
+                pointcloud["master_uri"],
+                pointcloud["publisher_node"],
+                pointcloud["topic"],
+            )
+        except KeyError as error:
+            raise PreflightError("SITE_NOT_FOUND", f"Missing pointcloud field {error}") from error
+
+    stage = Path(output_root) / f".{site}.coverage-{uuid.uuid4().hex}"
+    stage.mkdir(parents=True)
+    try:
+        captures = []
+        raw_names = {}
+        for index, (point_id, x, y) in enumerate(parsed_points, start=1):
+            raw_name = f"coverage_{point_id}.npz"
+            raw_names[point_id] = raw_name
+            if mode == "live":
+                input_fn(
+                    f"[{index}/{len(parsed_points)}] Move robot to {point_id} "
+                    f"({x:.3f}, {y:.3f}), keep it stationary, then press Enter"
+                )
+                try:
+                    captured = capture(source["node_uri"], pointcloud["topic"], 100)
+                except Exception as error:
+                    raise PreflightError("POINTCLOUD_TIMEOUT", str(error)) from error
+                frames = list(captured.get("frames", ()))
+                metadata = list(captured.get("metadata", ()))
+            else:
+                try:
+                    restored = load_raw_sequence_npz(replay_paths[point_id])
+                except (OSError, ValueError) as error:
+                    raise PreflightError(
+                        "COVERAGE_SEQUENCE_MISSING", f"{point_id}: {error}"
+                    ) from error
+                frames = list(restored["frames"])
+                metadata = list(restored["metadata"])
+            if len(frames) < 100 or len(metadata) < 100:
+                raise PreflightError(
+                    "COVERAGE_FRAME_COUNT_LOW", f"{point_id}: expected 100 frames"
+                )
+            frames = frames[:100]
+            metadata = metadata[:100]
+            save_raw_sequence_npz(stage / raw_name, frames, metadata)
+            captures.append(CoverageCapture(point_id, (x, y), frames))
+
+        try:
+            analysis = analyze(captures, ground_transform, map_transform)
+        except ValueError as error:
+            raise PreflightError("COVERAGE_TARGET_NOT_FOUND", str(error)) from error
+        report = {
+            **analysis,
+            "schema": "mid360-coverage-report-v1",
+            "site_id": site,
+            "mode": mode,
+            "preview": "coverage_preview.png",
+        }
+        report["points"] = {
+            point_id: {
+                **point,
+                "raw_sequence": raw_names[point_id],
+                "raw_sequence_sha256": _sha256(stage / raw_names[point_id]),
+            }
+            for point_id, point in analysis["points"].items()
+        }
+        if report["result"] != "PASS":
+            failures = [
+                f"{point_id}: {','.join(point['failure_reasons'])}"
+                for point_id, point in report["points"].items()
+                if point["verdict"] != "PASS"
+            ]
+            raise PreflightError("COVERAGE_FAILED", "; ".join(failures))
+        atomic_write_json(stage / "coverage_report.json", report)
+        _save_coverage_preview(stage / "coverage_preview.png", report)
+        if (stage / "coverage_preview.png").stat().st_size <= 1000:
+            raise PreflightError("COVERAGE_WRITE_FAILED", "Coverage preview was not written")
+        final_names = [
+            *(raw_names[point_id] for point_id in point_ids),
+            "coverage_report.json",
+            "coverage_preview.png",
+        ]
+        for name in final_names:
+            os.replace(stage / name, site_dir / name)
+        updated_site = dict(site_config)
+        updated_site["artifacts"] = {
+            **updated_site.get("artifacts", {}),
+            "coverage_sequences": raw_names,
+            "coverage_report": "coverage_report.json",
+            "coverage_preview": "coverage_preview.png",
+        }
+        atomic_write_json(required["site"], updated_site)
+        return report
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)
+
+
 def build_parser():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -712,6 +954,17 @@ def build_parser():
         "--reference", action="append", nargs=3, metavar=("ID", "X", "Y"), required=True
     )
     map_command.add_argument("--output-root", type=Path, default=Path("outputs/sites"))
+    coverage = commands.add_parser(
+        "verify-coverage", help="capture or replay stationary robot coverage points"
+    )
+    coverage.add_argument("--site", required=True)
+    coverage.add_argument(
+        "--point", action="append", nargs=3, metavar=("ID", "X", "Y"), required=True
+    )
+    coverage.add_argument(
+        "--sequence", action="append", nargs=2, metavar=("ID", "NPZ")
+    )
+    coverage.add_argument("--output-root", type=Path, default=Path("outputs/sites"))
     return parser
 
 
@@ -731,9 +984,16 @@ def main(argv=None):
             report = run_background_capture(args.site, args.output_root)
         elif args.command == "calibrate-ground":
             report = run_ground_calibration(args.site, args.output_root)
-        else:
+        elif args.command == "calibrate-map":
             report = run_map_calibration(
                 args.site, args.output_root, args.reference
+            )
+        else:
+            report = run_coverage_verification(
+                args.site,
+                args.output_root,
+                args.point,
+                sequences=args.sequence,
             )
     except PreflightError as error:
         print(f"[FAIL] {error.code}\n{error}", file=sys.stderr)
@@ -776,7 +1036,7 @@ def main(argv=None):
             "Next:              python work/mid360_deploy.py "
             f"calibrate-map --site {report['site_id']}"
         )
-    else:
+    elif args.command == "calibrate-map":
         print("[PASS] Training-map calibration completed")
         print(f"Site:               {report['site_id']}")
         print(f"Reference points:   {report['reference_count']}")
@@ -786,6 +1046,22 @@ def main(argv=None):
         print(
             "Next:               python work/mid360_deploy.py "
             f"verify-coverage --site {report['site_id']}"
+        )
+    else:
+        print("[PASS] Robot coverage verified")
+        print(f"Site:               {report['site_id']}")
+        print(f"Mode:               {report['mode']}")
+        print(f"Coverage points:    {report['point_count']}")
+        for point_id, point in report["points"].items():
+            print(
+                f"  {point_id}: {point['frames_with_robot']}/{point['frames_total']} frames, "
+                f"median {point['points_per_frame_median']:.1f} points, "
+                f"error {point['position_error_m']:.3f} m"
+            )
+        print(f"Report:             outputs/sites/{report['site_id']}/coverage_report.json")
+        print(
+            "Next:               python work/mid360_deploy.py "
+            f"capture-robot-samples --site {report['site_id']}"
         )
     return 0
 
