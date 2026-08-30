@@ -96,6 +96,52 @@ class RobotPriorBuffer:
         return None
 
 
+class BridgeRobotPriorSource:
+    """Reuse the owned control bridge `/location` telemetry without another ROS process."""
+
+    def __init__(self, bridge, rotation_training_from_ground, translation_training_from_ground):
+        rotation = np.asarray(rotation_training_from_ground, dtype=np.float64)
+        translation = np.asarray(translation_training_from_ground, dtype=np.float64)
+        if (
+            rotation.shape != (2, 2)
+            or translation.shape != (2,)
+            or not np.isfinite(rotation).all()
+            or not np.isfinite(translation).all()
+            or not np.allclose(rotation.T @ rotation, np.eye(2), atol=1e-6)
+        ):
+            raise ValueError("map transform must be finite 2D rotation and translation")
+        if not hasattr(bridge, "latest_telemetry"):
+            raise ValueError("bridge must provide latest_telemetry")
+        self.bridge=bridge;self.rotation=rotation.copy();self.translation=translation.copy()
+        self._history=deque(maxlen=2048);self._lock=threading.Lock();self._last_timestamp=None;self.accepted_samples=0
+
+    def _capture_latest(self):
+        telemetry=self.bridge.latest_telemetry()
+        if telemetry is None or telemetry.location_xy is None or telemetry.location_received_at is None or telemetry.location_score is None:return
+        timestamp=float(telemetry.location_received_at)
+        values=np.asarray([*telemetry.location_xy,timestamp,telemetry.location_score],dtype=np.float64)
+        if not np.isfinite(values).all() or not 0.0<=float(telemetry.location_score)<=1.0:return
+        with self._lock:
+            if self._last_timestamp is not None and timestamp<=self._last_timestamp:return
+            training=np.asarray(telemetry.location_xy,dtype=np.float64);tracking=self.rotation.T@(training-self.translation)
+            prior=RobotLocationPrior((float(tracking[0]),float(tracking[1])),timestamp,float(telemetry.location_score),theta=telemetry.theta)
+            self._history.append(prior);self._last_timestamp=timestamp;self.accepted_samples+=1
+
+    def start(self):return self
+    def close(self):return None
+    def latest(self):
+        self._capture_latest()
+        with self._lock:return None if not self._history else self._history[-1]
+    def latest_at(self,timestamp):
+        timestamp=float(timestamp)
+        if not np.isfinite(timestamp):raise ValueError("timestamp must be finite")
+        self._capture_latest()
+        with self._lock:
+            for prior in reversed(self._history):
+                if prior.timestamp<=timestamp:return prior
+        return None
+
+
 class SshRobotPriorSource:
     """Own a strict-key SSH process that streams robot `/location` CSV rows."""
 

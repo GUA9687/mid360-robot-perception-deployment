@@ -12,6 +12,7 @@
 - Phase17首条运动在bridge全程ONLINE且无generation/reconnect变化时出现CHASSIS_DISABLED，位置几乎未平移、yaw已从约-10°转到90°。故障边界位于EXTERNAL_TURN→EXTERNAL_APPROACH/速度刷新链，不是SSH断线或目标坐标误差。
 - 复现测得manual topic最大间隔0.395 s，小于0.50 s TTL；第二轮没有watchdog失能，却在正常TARGET_QR_NOT_DETECTED停止后留下非零`t4b.state.cmd`。代码证据显示direct stop_reason路径未清`SshRobotBridgeClient._desired_velocity`，heartbeat会在stop帧后继续重发旧速度。真正修复点是clear cached velocity，不是继续放宽TTL。
 - 加入远端watchdog计数后，QR21→QR18明确出现2次expiry，最大接收gap0.683 s且桥不重连，证明还存在独立的正常调度穿透0.50 s租约问题。租约改为1.00 s保留有界失效：最高线速0.08 m/s时最大8 cm，低于现有0.35 m机器人半径+0.15 m标定余量；heartbeat进程回收仍为5.0 s。
+- 机器人进程证据显示独立prior的`python3 ros2 topic echo /location --csv`约占28% CPU；同时控制桥已经订阅/location并携带位置、yaw、score和本机接收年龄。复用控制遥测可删除重复DDS participant/SSH/Python负载，并用历史缓存保持“不得取未来样本”合同。
 
 ## 2026-08-30 Phase 16 Go to与使能保持发现
 

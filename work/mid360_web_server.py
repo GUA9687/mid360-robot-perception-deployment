@@ -18,6 +18,7 @@ try:
     from mid360_external_guidance import GuidanceConfig, ExternalGuidanceController
     from mid360_qr_quality import QrQualityConfig
     from mid360_qr_search import QrSearchConfig
+    from mid360_robot_prior import BridgeRobotPriorSource
 except ModuleNotFoundError:
     from work.mid360_geofence_config_manager import GeofenceConfigManager
     from work.mid360_monitoring_engine import DemoMonitoringEngine, LiveMonitoringEngine
@@ -27,6 +28,7 @@ except ModuleNotFoundError:
     from work.mid360_external_guidance import GuidanceConfig, ExternalGuidanceController
     from work.mid360_qr_quality import QrQualityConfig
     from work.mid360_qr_search import QrSearchConfig
+    from work.mid360_robot_prior import BridgeRobotPriorSource
 
 
 MODULE = Path(__file__).resolve().parent
@@ -126,6 +128,7 @@ def build_engine(args):
         args.robot_host, "root", args.robot_key, args.robot_known_hosts,
         args.robot_host_key_alias, args.robot_bridge_script,
     ))
+    engine.prior_source=BridgeRobotPriorSource(bridge,engine.rotation,engine.translation)
     def effective_contains(xy):
         with engine._config_lock:
             return bool(engine._monitor.effective_polygon.covers(Point(xy)))

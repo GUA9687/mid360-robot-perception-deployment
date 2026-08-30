@@ -20,6 +20,7 @@
 - 根因定位到`_observe_direct()`的decision.stop_reason分支：只发送一次`manual_velocity_stop`，没有调用真实SSH bridge的`clear_manual_velocity()`，所以heartbeat线程继续重发缓存非零速度。新增RED证明desired_velocity未清，最小修复后37项control测试GREEN。该问题解释了上一轮结束后下一次enable的异常行为。
 - 切换到含cache清理修复的8876后，QR13→QR21仍在转向刚切直行时CHASSIS_DISABLED，说明cache bug不是唯一原因。为避免继续猜测，新增只读manual watchdog诊断：远端累计expiry count、最大接收gap和最近expiry gap，经本地telemetry/API透出；4项RED后68项bridge/control GREEN。
 - 诊断版实测QR21→QR18在1.5 s内watchdog expiry count 0→2、最大manual接收gap 0.683 s，桥仍ONLINE/generation3，直接确认0.50 s租约被本机LiDAR调度抖动穿透。TDD把协议、本地refresh和远端adapter统一改为1.00 s；4项RED后73项bridge/control GREEN。0.08 m/s下租约内最大理论行程8 cm。
+- 1.00 s租约复测未再expiry，但长路线出现>5 s遥测停顿和reconnect storm；机器人top显示独立`ros2 topic echo /location --csv`约28% CPU，而控制桥已传同一location。新增`BridgeRobotPriorSource`复用控制遥测并保证不使用未来样本；2项RED后24项prior/server/engine GREEN，正式web将少一个远端ROS2 Python进程。
 
 ## 2026-08-30：启动 Phase 16 Go to 不动诊断
 

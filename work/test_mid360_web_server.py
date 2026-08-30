@@ -85,12 +85,14 @@ class WebServerTests(unittest.TestCase):
             robot_bridge_script="/remote/bridge.py",guidance_config="guidance",qr_search_config="qr-search",
             robot_reference_calibration="reference",
         )
-        engine=mock.MagicMock();engine._config_lock=mock.MagicMock();engine._monitor.effective_polygon=mock.MagicMock()
-        controller=mock.MagicMock()
-        with mock.patch.object(build_engine.__globals__["LiveMonitoringEngine"],"from_paths",return_value=engine) as from_paths, mock.patch.dict(build_engine.__globals__,{"SshRobotBridgeClient":mock.MagicMock(),"SshRobotBridgeConfig":mock.MagicMock(),"ExternalGuidanceController":mock.MagicMock(return_value=controller),"GuidanceConfig":mock.MagicMock(),"QrQualityConfig":mock.MagicMock(),"QrSearchConfig":mock.MagicMock(),"RobotRecoveryCoordinator":mock.MagicMock()}):
+        engine=mock.MagicMock();engine._config_lock=mock.MagicMock();engine._monitor.effective_polygon=mock.MagicMock();engine.rotation="rotation";engine.translation="translation"
+        controller=mock.MagicMock();bridge=mock.MagicMock();prior_source=mock.MagicMock();prior_factory=mock.MagicMock(return_value=prior_source)
+        with mock.patch.object(build_engine.__globals__["LiveMonitoringEngine"],"from_paths",return_value=engine) as from_paths, mock.patch.dict(build_engine.__globals__,{"SshRobotBridgeClient":mock.MagicMock(return_value=bridge),"SshRobotBridgeConfig":mock.MagicMock(),"BridgeRobotPriorSource":prior_factory,"ExternalGuidanceController":mock.MagicMock(return_value=controller),"GuidanceConfig":mock.MagicMock(),"QrQualityConfig":mock.MagicMock(),"QrSearchConfig":mock.MagicMock(),"RobotRecoveryCoordinator":mock.MagicMock()}):
             self.assertIs(build_engine(args),engine)
         self.assertEqual(from_paths.call_args.kwargs["robot_host_key_alias"],"192.168.2.123")
         self.assertEqual(from_paths.call_args.kwargs["robot_reference_calibration_path"],"reference")
+        prior_factory.assert_called_once_with(bridge,"rotation","translation")
+        self.assertIs(engine.prior_source,prior_source)
 
     def test_server_refuses_to_start_without_a_websocket_runtime(self):
         """Catches HTTP working while every real browser WebSocket receives a 404."""

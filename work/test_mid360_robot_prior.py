@@ -4,17 +4,19 @@ import unittest
 import io
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 from unittest import mock
 
 import numpy as np
 
 try:
-    from mid360_robot_prior import RobotPriorBuffer, SshRobotPriorSource, parse_location_csv_line
+    from mid360_robot_prior import BridgeRobotPriorSource,RobotPriorBuffer, SshRobotPriorSource, parse_location_csv_line
 except (ImportError, ModuleNotFoundError):
     try:
-        from work.mid360_robot_prior import RobotPriorBuffer, SshRobotPriorSource, parse_location_csv_line
+        from work.mid360_robot_prior import BridgeRobotPriorSource,RobotPriorBuffer, SshRobotPriorSource, parse_location_csv_line
     except (ImportError, ModuleNotFoundError):
         RobotPriorBuffer = None
+        BridgeRobotPriorSource = None
         parse_location_csv_line = None
 
 
@@ -80,6 +82,31 @@ class RobotPriorTests(unittest.TestCase):
             command=popen.call_args.args[0]
         self.assertIn("python3 -u /opt/ros/humble/bin/ros2 topic echo /location --csv",command[-1])
         self.assertIn("HostKeyAlias=192.168.2.123",command)
+
+    def test_bridge_prior_reuses_control_telemetry_and_transforms_to_tracking_frame(self):
+        class Bridge:
+            def latest_telemetry(self):
+                return SimpleNamespace(location_xy=(1.0,3.0),location_received_at=10.0,location_score=.99,theta=.5)
+        source=BridgeRobotPriorSource(Bridge(),np.array(((0.0,-1.0),(1.0,0.0))),np.array((1.0,2.0)))
+
+        prior=source.latest_at(10.02)
+
+        self.assertTrue(np.allclose(prior.tracking_xy,[1.0,0.0]))
+        self.assertEqual((prior.timestamp,prior.score,prior.theta),(10.0,.99,.5))
+        self.assertIs(source.start(),source)
+        self.assertIsNone(source.close())
+
+    def test_bridge_prior_never_uses_future_telemetry_and_keeps_last_eligible_sample(self):
+        class Bridge:
+            telemetry=SimpleNamespace(location_xy=(0.0,0.0),location_received_at=10.0,location_score=.95,theta=.1)
+            def latest_telemetry(self):return self.telemetry
+        bridge=Bridge();source=BridgeRobotPriorSource(bridge,np.eye(2),np.zeros(2))
+        self.assertEqual(source.latest_at(10.01).timestamp,10.0)
+        bridge.telemetry=SimpleNamespace(location_xy=(1.0,0.0),location_received_at=10.04,location_score=.96,theta=.2)
+
+        selected=source.latest_at(10.02)
+
+        self.assertEqual((selected.timestamp,selected.tracking_xy,selected.theta),(10.0,(0.0,0.0),.1))
 
 
 if __name__ == "__main__":

@@ -89,6 +89,8 @@ def load_robot_reference_calibration(path) -> RobotReferenceCalibration: ...
 
 `LiveMonitoringEngine`在跟踪成功后：
 
+生产live不再额外启动高CPU的`ros2 topic echo /location --csv`进程；`BridgeRobotPriorSource`复用控制桥已经订阅的location遥测，转换到tracking frame，并缓存不晚于当前LiDAR帧的最近样本。旧SSH prior实现保留用于独立诊断和兼容测试，但正式web路径不启动它。
+
 1. 计算并保留`raw_centroid_training_xy`；
 2. 若参考点标定未配置，行为与当前完全一致；
 3. 若已配置且同步prior含新鲜theta，计算`training_xy=base_training_xy`；
