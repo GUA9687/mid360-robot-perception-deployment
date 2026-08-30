@@ -245,6 +245,23 @@ class RobotRecoveryCoordinatorTests(unittest.TestCase):
         bridge.supervisor_state="ONLINE";recovered=control.observe(observation(11.7))
         self.assertEqual((recovered.state,recovered.error),("STOPPED_DISABLED",None))
 
+    def test_active_control_treats_waiting_supervisor_as_bridge_timeout(self):
+        controller=ExternalGuidanceController(GuidanceConfig.from_json(Path(__file__).parent/"config"/"mount_v2_external_guidance.json"))
+        bridge=FakeBridge();control=RobotRecoveryCoordinator(bridge,effective_contains=lambda _xy:True,guidance_controller=controller)
+        control.observe(observation(10.0));control.observe(observation(10.6));control.request_goto("00000021",now=10.6)
+        bridge.telemetry=replace(bridge.telemetry,timestamp=10.7);bridge.supervisor_state="WAITING_SAFE_TELEMETRY"
+        snapshot=control.observe(observation(10.7))
+        self.assertEqual((snapshot.state,snapshot.error,snapshot.last_stop_reason),("STOP_FAILED","BRIDGE_TIMEOUT","BRIDGE_TIMEOUT"))
+
+    def test_waiting_supervisor_rejects_goto_and_enable_prechecks(self):
+        bridge=FakeBridge();control=RobotRecoveryCoordinator(bridge,effective_contains=lambda _xy:True)
+        control.observe(observation(10.0));control.observe(observation(10.6));bridge.supervisor_state="WAITING_SAFE_TELEMETRY"
+        goto=control.request_goto("00000021",now=10.6)
+        self.assertEqual((goto.accepted,goto.error),(False,"ROBOT_DISCONNECTED"))
+        bridge.telemetry=replace(bridge.telemetry,chassis_enabled=False);control.observe(observation(10.7))
+        enable=control.request_enable(now=10.7)
+        self.assertEqual((enable.accepted,enable.error),(False,"ENABLE_PRECHECK_FAILED"))
+
     def test_latched_alarm_blocks_enable_during_outside_pending(self):
         bridge=FakeBridge();bridge.telemetry=replace(bridge.telemetry,timestamp=10.0,chassis_enabled=False)
         control=RobotRecoveryCoordinator(bridge,effective_contains=lambda _xy:True)

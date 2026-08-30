@@ -213,7 +213,7 @@ class RobotRecoveryCoordinator:
     def _goto_error(self, telemetry, target, now):
         if self._state in self.ACTIVE or self._state is RobotControlState.STOPPING:
             return "NAVIGATION_ALREADY_ACTIVE"
-        if telemetry is None or not telemetry.connected or now - telemetry.timestamp > 0.75:
+        if not self._bridge_supervisor_online() or telemetry is None or not telemetry.connected or now - telemetry.timestamp > 0.75:
             return "ROBOT_DISCONNECTED"
         if not telemetry.qr_initialized:
             return "COLD_START_UNSUPPORTED"
@@ -230,6 +230,11 @@ class RobotRecoveryCoordinator:
         if not self.effective_contains((target.x_m, target.y_m)):
             return "TARGET_OUTSIDE_GEOFENCE"
         return None
+
+    def _bridge_supervisor_online(self):
+        source=getattr(self.bridge,"supervisor_snapshot",None)
+        if source is None:return True
+        return str(source().state)=="ONLINE"
 
     def request_stop(self, reason, *, now):
         reason = StopReason(reason)
@@ -253,7 +258,7 @@ class RobotRecoveryCoordinator:
                 return CommandResult(False, "NOT_STOPPED_DISABLED")
             if self._observation and (self._observation.safety_state == "ALARM" or self._observation.alarm_active):
                 return CommandResult(False, "GEOFENCE_ALARM")
-            if telemetry is None or not telemetry.connected or float(now)-telemetry.timestamp>self.TELEMETRY_TIMEOUT_S or not telemetry.vcu_safe or abs(telemetry.cmd_speed_mps or 0.0) > 0.01:
+            if not self._bridge_supervisor_online() or telemetry is None or not telemetry.connected or float(now)-telemetry.timestamp>self.TELEMETRY_TIMEOUT_S or not telemetry.vcu_safe or abs(telemetry.cmd_speed_mps or 0.0) > 0.01:
                 return CommandResult(False, "ENABLE_PRECHECK_FAILED")
             self.bridge.send("enable")
             self._state = RobotControlState.READY
@@ -280,7 +285,10 @@ class RobotRecoveryCoordinator:
                 self.request_stop(StopReason.GEOFENCE_ALARM, now=observation.timestamp)
                 return self.snapshot()
             telemetry = self.bridge.latest_telemetry()
+            supervisor_online=self._bridge_supervisor_online()
             telemetry_fresh = bool(
+                supervisor_online
+                and
                 telemetry is not None
                 and telemetry.connected
                 and -self.TELEMETRY_FUTURE_S <= observation.timestamp-telemetry.timestamp <= self.TELEMETRY_TIMEOUT_S
@@ -297,8 +305,6 @@ class RobotRecoveryCoordinator:
                 except (BrokenPipeError,OSError,RuntimeError):pass
                 self._state=RobotControlState.STOP_FAILED;self._error=StopReason.BRIDGE_TIMEOUT.value;self._last_stop_reason=StopReason.BRIDGE_TIMEOUT.value
                 return self.snapshot()
-            supervisor=getattr(self.bridge,"supervisor_snapshot",None);supervisor_state=None if supervisor is None else supervisor().state
-            supervisor_online=supervisor_state is None or str(supervisor_state)=="ONLINE"
             if self._state is RobotControlState.STOP_FAILED and self._error==StopReason.BRIDGE_TIMEOUT.value and telemetry_fresh and supervisor_online:
                 stopped=not telemetry.chassis_enabled and max(abs(telemetry.chassis_speed_mps or 0.0),abs(telemetry.cmd_speed_mps or 0.0),abs(telemetry.chassis_angular_speed_radps or 0.0),abs(telemetry.cmd_angular_speed_radps or 0.0))<=0.01
                 if stopped:
