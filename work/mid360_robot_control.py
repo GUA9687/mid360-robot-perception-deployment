@@ -213,7 +213,7 @@ class RobotRecoveryCoordinator:
     def _goto_error(self, telemetry, target, now):
         if self._state in self.ACTIVE or self._state is RobotControlState.STOPPING:
             return "NAVIGATION_ALREADY_ACTIVE"
-        if not self._bridge_supervisor_online() or telemetry is None or not telemetry.connected or now - telemetry.timestamp > 0.75:
+        if not self._bridge_telemetry_fresh(telemetry,now):
             return "ROBOT_DISCONNECTED"
         if not telemetry.qr_initialized:
             return "COLD_START_UNSUPPORTED"
@@ -235,6 +235,12 @@ class RobotRecoveryCoordinator:
         source=getattr(self.bridge,"supervisor_snapshot",None)
         if source is None:return True
         return str(source().state)=="ONLINE"
+
+    def _bridge_telemetry_fresh(self,telemetry,reference_time):
+        if not self._bridge_supervisor_online() or telemetry is None or not telemetry.connected or reference_time is None:return False
+        transport_healthy=getattr(self.bridge,"healthy",None)
+        if isinstance(transport_healthy,bool):return transport_healthy
+        return -self.TELEMETRY_FUTURE_S<=float(reference_time)-telemetry.timestamp<=self.TELEMETRY_TIMEOUT_S
 
     def request_stop(self, reason, *, now):
         reason = StopReason(reason)
@@ -258,7 +264,7 @@ class RobotRecoveryCoordinator:
                 return CommandResult(False, "NOT_STOPPED_DISABLED")
             if self._observation and (self._observation.safety_state == "ALARM" or self._observation.alarm_active):
                 return CommandResult(False, "GEOFENCE_ALARM")
-            if not self._bridge_supervisor_online() or telemetry is None or not telemetry.connected or float(now)-telemetry.timestamp>self.TELEMETRY_TIMEOUT_S or not telemetry.vcu_safe or abs(telemetry.cmd_speed_mps or 0.0) > 0.01:
+            if not self._bridge_telemetry_fresh(telemetry,float(now)) or not telemetry.vcu_safe or abs(telemetry.cmd_speed_mps or 0.0) > 0.01:
                 return CommandResult(False, "ENABLE_PRECHECK_FAILED")
             self.bridge.send("enable")
             self._state = RobotControlState.READY
@@ -286,13 +292,7 @@ class RobotRecoveryCoordinator:
                 return self.snapshot()
             telemetry = self.bridge.latest_telemetry()
             supervisor_online=self._bridge_supervisor_online()
-            telemetry_fresh = bool(
-                supervisor_online
-                and
-                telemetry is not None
-                and telemetry.connected
-                and -self.TELEMETRY_FUTURE_S <= observation.timestamp-telemetry.timestamp <= self.TELEMETRY_TIMEOUT_S
-            )
+            telemetry_fresh=self._bridge_telemetry_fresh(telemetry,observation.timestamp)
             if self._state in self.ACTIVE and not telemetry_fresh:
                 try:
                     if self._state in self.DIRECT:
@@ -471,7 +471,7 @@ class RobotRecoveryCoordinator:
         supervisor_state="ONLINE" if supervisor_snapshot is None else str(supervisor_snapshot.state)
         supervisor_dict={"state":supervisor_state,"generation":0,"reconnect_count":0,"consecutive_safe_samples":0,"retry_in_s":0.0,"last_disconnect_reason":None,"last_connected_at":None,"last_telemetry_age_s":None} if supervisor_snapshot is None else supervisor_snapshot.to_dict()
         reference_time=None if telemetry is None else (telemetry.timestamp if self._observation is None else self._observation.timestamp)
-        telemetry_fresh=bool(supervisor_state=="ONLINE" and telemetry and telemetry.connected and reference_time is not None and -self.TELEMETRY_FUTURE_S<=reference_time-telemetry.timestamp<=self.TELEMETRY_TIMEOUT_S)
+        telemetry_fresh=self._bridge_telemetry_fresh(telemetry,reference_time)
         location_age=None if telemetry is None or telemetry.location_received_at is None else max(0.0,reference_time-telemetry.location_received_at)
         qr_age=None if telemetry is None or telemetry.qr_detected_at is None else max(0.0,reference_time-telemetry.qr_detected_at)
         location_xy=None if telemetry is None else telemetry.location_xy

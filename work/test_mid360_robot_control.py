@@ -225,6 +225,18 @@ class RobotRecoveryCoordinatorTests(unittest.TestCase):
         self.assertEqual(snapshot.connection,"ONLINE")
         self.assertEqual(snapshot.location_age_s,0.0)
 
+    def test_real_bridge_health_is_authoritative_over_lidar_phase_skew(self):
+        bridge=FakeBridge();bridge.healthy=True;bridge.telemetry=replace(bridge.telemetry,timestamp=10.2,location_received_at=10.19)
+        control=RobotRecoveryCoordinator(bridge,effective_contains=lambda _xy:True)
+        snapshot=control.observe(observation(10.0))
+        self.assertEqual(snapshot.connection,"ONLINE")
+
+    def test_unhealthy_real_bridge_is_offline_even_with_recent_telemetry(self):
+        bridge=FakeBridge();bridge.healthy=False
+        control=RobotRecoveryCoordinator(bridge,effective_contains=lambda _xy:True)
+        snapshot=control.observe(observation(10.0))
+        self.assertEqual(snapshot.connection,"OFFLINE")
+
     def test_bridge_timeout_during_direct_motion_latches_stop_failed(self):
         controller=ExternalGuidanceController(GuidanceConfig.from_json(Path(__file__).parent/"config"/"mount_v2_external_guidance.json"))
         bridge=FakeBridge();control=RobotRecoveryCoordinator(bridge,effective_contains=lambda _xy:True,guidance_controller=controller)
