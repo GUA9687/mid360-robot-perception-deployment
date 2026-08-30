@@ -119,7 +119,7 @@ work\.venv-rerun\Scripts\python.exe work\mid360_rerun_viewer.py `
 
 ## 局域网监控网页
 
-网页与 Rerun 并行使用。网页负责二维俯视、实时状态、围栏编辑和一次性页面报警通知；Rerun 继续负责完整三维诊断和 RRD 回放。
+网页与 Rerun 并行使用。网页负责二维俯视、实时状态、围栏编辑、报警和机器人控制；Rerun 负责完整三维诊断和 RRD 回放。
 
 无需雷达/机器人即可启动演示：
 
@@ -127,7 +127,7 @@ work\.venv-rerun\Scripts\python.exe work\mid360_rerun_viewer.py `
 work\.venv-rerun\Scripts\python.exe work\mid360_web_server.py --demo
 ```
 
-默认监听 `0.0.0.0:8766`，启动时打印本机和局域网访问地址。研发阶段不做登录鉴权；当前没有任何机器人控制 API。
+默认监听 `0.0.0.0:8766`，启动时打印本机和局域网访问地址。页面已经接入停止、解除停止、二维码选择和 Go to 控制。
 
 实时模式使用现有 mount-v2 工件和严格 SSH prior：
 
