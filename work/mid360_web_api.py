@@ -88,6 +88,7 @@ def create_app(engine, web_directory, config_manager=None, robot_control=None):
             "source": getattr(engine, "source", "unknown"),
             "sequence": None if snapshot is None else snapshot["sequence"],
             "health": None if snapshot is None else snapshot.get("health"),
+            "last_error": getattr(engine,"last_error",None) or None,
         }
 
     @app.get("/api/state")

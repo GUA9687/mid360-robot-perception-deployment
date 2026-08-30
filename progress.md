@@ -27,6 +27,7 @@
 - 随机Leg2首次观察60 s仍处EXTERNAL_TURN，机器人只旋转约76°，说明实际底盘角速度远低于0.12 rad/s命令，观察窗不足而非错误平移；人工Stop后底盘已disabled/zero，但LiDAR速度抖动使状态卡STOPPING。新增RED并改为只用底盘cmd/odom线角速度确认停止，38项control GREEN。
 - Leg2延长到90 s仍持续转向。现场同时读取`/location yaw≈122.5°`与底盘`odom yaw≈-158.5°`，相差约79°；控制器使用漂移的map yaw而反复认为未对准。新增底盘odom yaw遥测，并在每次Go to以map yaw定锚、用odom增量更新控制yaw；2项RED后57项bridge/control GREEN。
 - 停止状态仍曾被adapter订阅的旧`/cmd_vel`线速卡住；底层`t4b/state.cmd`已经zero。TDD改为bottom chassis cmd.vx权威覆盖旧顶层cmd_speed，停止合同与真实底盘一致。
+- 首次live验证odom yaw改动时监控sequence在运动后停止；新增`/api/health.last_error`后复现为`'NoneType' object is not iterable`。根因是校正配置在极短yaw不可用窗口把training_xy置空，active direct仍执行`tuple(None)`；新增RED后改为立即清速度、0.5 s持续缺失才TRACKING_LOST停止，40项control GREEN且不改变既有搜索期身份丢失立即停止。
 
 ## 2026-08-30：启动 Phase 16 Go to 不动诊断
 

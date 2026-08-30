@@ -206,6 +206,23 @@ class RobotRecoveryCoordinatorTests(unittest.TestCase):
         bridge.telemetry=replace(bridge.telemetry,timestamp=10.7,chassis_enabled=False);control.observe(observation(10.7))
         self.assertEqual((control.snapshot().state,control.snapshot().error),("STOPPED_DISABLED","CHASSIS_DISABLED"))
 
+    def test_direct_control_zeroes_missing_calibrated_position_then_stops(self):
+        class CachedVelocityBridge(FakeBridge):
+            def __init__(self):super().__init__();self.desired_velocity=(.03,0.0)
+            def set_manual_velocity(self,linear_x_mps,angular_z_radps):self.desired_velocity=(linear_x_mps,angular_z_radps)
+            def clear_manual_velocity(self):self.desired_velocity=None;self.commands.append(("manual_velocity_stop",{}))
+        controller=ExternalGuidanceController(GuidanceConfig.from_json(Path(__file__).parent/"config"/"mount_v2_external_guidance.json"));bridge=CachedVelocityBridge();bridge.telemetry=replace(bridge.telemetry,chassis_odom_yaw_rad=0.0)
+        control=RobotRecoveryCoordinator(bridge,effective_contains=lambda _xy:True,guidance_controller=controller);control.observe(observation(10));control.observe(observation(10.6));control.request_goto("00000021",now=10.6);bridge.commands.clear()
+
+        first=control.observe(observation(10.7,xy=None,tracking="TRACKING"))
+        bridge.telemetry=replace(bridge.telemetry,timestamp=11.21,location_received_at=11.21)
+        stopped=control.observe(observation(11.21,xy=None,tracking="TRACKING"))
+
+        self.assertIsNone(bridge.desired_velocity)
+        self.assertNotEqual(first.state,"FAILED")
+        self.assertEqual((stopped.state,stopped.last_stop_reason),("STOPPING","TRACKING_LOST"))
+        self.assertEqual(bridge.commands[-1],("disable",{}))
+
     def test_idle_disabled_chassis_is_exposed_as_stopped_disabled(self):
         bridge=FakeBridge();bridge.telemetry=replace(bridge.telemetry,timestamp=10.0,chassis_enabled=False)
         control=RobotRecoveryCoordinator(bridge,effective_contains=lambda _xy:True)

@@ -288,7 +288,7 @@ class RobotRecoveryCoordinator:
             if self._observation is not None and observation.timestamp < self._observation.timestamp:
                 raise ValueError("observation timestamp regressed")
             self._observation = observation
-            if observation.tracking_state == "TRACKING" and observation.lidar_online:
+            if observation.tracking_state == "TRACKING" and observation.lidar_online and observation.training_xy is not None:
                 if self._tracking_since is None:
                     self._tracking_since = observation.timestamp
                 self._uncertain_since = None
@@ -354,7 +354,7 @@ class RobotRecoveryCoordinator:
             return self.snapshot()
 
     def _observe_guidance(self, observation):
-        if observation.tracking_state != "TRACKING" or not observation.lidar_online:
+        if observation.tracking_state != "TRACKING" or not observation.lidar_online or observation.training_xy is None:
             if self._uncertain_since is not None and observation.timestamp - self._uncertain_since >= 0.5:
                 self.request_stop(StopReason.TRACKING_LOST, now=observation.timestamp)
             return
@@ -373,6 +373,11 @@ class RobotRecoveryCoordinator:
             if hasattr(self.bridge,"clear_manual_velocity"):self.bridge.clear_manual_velocity()
             else:self.bridge.send("manual_velocity_stop")
             self._state=RobotControlState.STOPPED_DISABLED;self._error="CHASSIS_DISABLED";self._last_stop_reason="CHASSIS_DISABLED";return
+        if observation.training_xy is None:
+            if hasattr(self.bridge,"clear_manual_velocity"):self.bridge.clear_manual_velocity()
+            else:self.bridge.send("manual_velocity_stop")
+            if self._uncertain_since is not None and observation.timestamp-self._uncertain_since>=.5:self.request_stop(StopReason.TRACKING_LOST,now=observation.timestamp)
+            return
         qr_fresh=bool(telemetry and telemetry.detected_qr_id==self._active_target and telemetry.qr_detected_at is not None and observation.timestamp-telemetry.qr_detected_at<=1.0)
         qr_xy=None if telemetry.detected_qr_xy is None else tuple(telemetry.detected_qr_xy)
         if qr_fresh and qr_xy is not None and math.dist(qr_xy,tuple(observation.training_xy))>.30:
