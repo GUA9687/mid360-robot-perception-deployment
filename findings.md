@@ -1,5 +1,14 @@
 # Mid-360 技术记忆
 
+## 2026-08-30 Phase 15 控制桥自动重连设计发现
+
+- 正式8766的LiDAR帧线程和`/location` prior与control bridge是独立SSH链路；因此control bridge掉线不影响TRACKING，也不应通过重启整个8766来恢复。
+- `SshRobotBridgeClient.start()`只spawn一次；`_read_loop()`在EOF后return，`_heartbeat_loop()`在BrokenPipe/OSError/RuntimeError后return，二者都不会触发新连接。
+- 现有`healthy`属性可判断process+telemetry freshness，但没有生命周期操作；重连应由bridge内部supervisor拥有，不应在LiDAR帧线程同步stop/start。
+- 当前机器人端`run_bridge()`仅当`adapter.active` 且heartbeat超时才break；重连之前必须使空闲bridge也因heartbeat超时退出，否则半开SSH可产生多个同名ROS 2 node。
+- 断线最重要的不是尽快重连，而是在任何进程清理前原子丢弃`_desired_velocity`；否则新heartbeat线程可在新连接上重放旧速度。
+- 初次连接不主动disable；只有已曾ONLINE后的reconnect generation强制收敛到disabled+cmd/odom zero+VCU safe，并且永不自动enable。
+
 ## 2026-08-30 Phase 14 初始问题（待现场验证）
 
 - 用户报告：远离雷达时，机器人目标丢失附近若有人移动，现有跟踪可能把人继续显示为机器人；问题通常伴随原机器人目标LOST。

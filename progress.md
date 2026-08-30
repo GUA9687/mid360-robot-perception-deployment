@@ -1,5 +1,15 @@
 # Mid-360 项目进度日志
 
+## 2026-08-30：启动 Phase 15 控制桥自动重连 Supervisor
+
+- 用户报告 Go to 不可用。只读现场核验确认：LiDAR ONLINE、prior FRESH、TRACKING、INSIDE、alarm=false；但robot control connection=OFFLINE，桥遥测已过期约7512 s。
+- Windows 正式8766只剩`/location` prior SSH子进程，没有control bridge SSH子进程；机器人端没有遗留bridge。机器人本体可达，`enabled=false`、cmd/odom线角速度0、VCU safe。
+- 代码根因：`SshRobotBridgeClient` reader/heartbeat退出后无supervisor；机器人端heartbeat timeout只在adapter.active时生效，空闲半开连接可能遗留进程。
+- 对比三种方案后推荐bridge内嵌supervisor，用户确认。确定不恢复旧速度/goto/QR搜索，不自动enable，重连后必须disabled+zero+VCU-safe。
+- 创建`codex/bridge-reconnect-supervisor`隔离worktree，建立同SHA Rerun硬链接，基线250/250通过。正式8766、运行时围栏和机器人未修改。
+- 写入 Phase 15 正式设计：supervisor状态机、connection generation、0.5/1/2/5 s退避、断线先清速度、连续3帧安全遥测门、远端空闲heartbeat退出、snapshot/UI诊断和8876三次实机重连验收。
+- 规格首次提交前`git diff --cached --check`报告文档头两处Markdown换行空格；提交命令未用`$LASTEXITCODE`阻断而仍创建了提交。立即删除尾随空格、更新用户已授权自审状态，并通过amend修正；后续提交门显式检查exit code。
+
 ## 2026-08-30：启动Phase 14身份拒绝与二维码局部精定位诊断
 
 - 用户提出两个现场问题：远距离机器人LOST后人员可能接管机器人ID；二维码到达后score常为0.60–0.70，希望读取x/y/yaw/score并以score>0.90作为局部搜索合格线。

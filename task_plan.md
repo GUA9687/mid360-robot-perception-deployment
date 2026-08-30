@@ -6,13 +6,27 @@
 
 ## Next Step
 
-Phase 14已本地fast-forward合并到`main`，合并后250项测试通过，正式8766为LiDAR ONLINE/prior FRESH/TRACKING/QR_STRONG/INSIDE且alarm=false，机器人最终失能零速。下一项只是非阻塞的人员负样本采集与权重标定。
+Phase 15 自动重连 supervisor 方案已获用户确认，正式规格已写入隔离分支。下一步由用户复核书面规格，确认后编写 TDD 实施计划；正式8766和机器人继续保持现状。
 
 ## Current Phase
 
-Phase 14：身份拒绝与二维码局部精定位。
+Phase 15：机器人控制桥自动重连 supervisor。
 
 ## Phases
+
+### Phase 15：机器人控制桥自动重连 Supervisor
+
+- [x] 确认当前不能 Go to 的直接原因是控制 SSH 桥掉线，感知、prior、围栏和机器人底盘本体正常。
+- [x] 对比 monitoring 同步重启、bridge 内嵌 supervisor 和整服务守护三种方案，选择 bridge 内嵌 supervisor。
+- [x] 用户确认 fail-closed 方案：自动重连但不恢复速度、goto、QR搜索或enable。
+- [x] 写入正式设计规格，覆盖 generation、退避、安全遥测门、孤儿进程收敛、诊断和验收。
+- [ ] 用户复核并批准书面规格。
+- [ ] 编写并自审 TDD 实施计划。
+- [ ] 在隔离 worktree 实现 supervisor、远端 heartbeat 收敛和页面诊断。
+- [ ] 完成全套回归、8876三次断线重连、浏览器和底盘零速验收。
+- [ ] 本地合并main，重启正式8766并验证一次解除停止/立即停止。
+
+**Status:** in_progress — 书面规格待用户复核，尚未改生产代码
 
 ### Phase 14：远距离人体误关联与二维码局部精定位
 
