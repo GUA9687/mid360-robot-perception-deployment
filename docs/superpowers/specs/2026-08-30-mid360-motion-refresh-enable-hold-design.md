@@ -16,7 +16,7 @@
 
 1. `SshRobotBridgeConfig.heartbeat_s` 从0.25 s改为0.10 s。
 2. heartbeat和期望速度均每0.10 s刷新；实测ROS 2发布最大间隔0.308 s，因此manual velocity `valid_for_s` 调整为0.50 s，仍保持有界命令且不再被正常调度抖动误杀。
-3. 机器人端bridge heartbeat timeout保持0.75 s；首次真实运动证明1.50 s仍会被LiDAR计算相位误判，本地遥测陈旧阈值最终调为5.0 s。真实断线仍由更短的远端速度TTL/heartbeat timeout先零速失能。
+3. 机器人端速度TTL保持0.50 s；正式8766接入持续WebSocket后证明0.75 s进程退出阈值会被页面大点云序列化误触发，因此远端bridge回收阈值和本地遥测陈旧阈值均调为5.0 s。真实断线仍由更短的0.50 s速度TTL先零速失能。
 4. heartbeat worker将`ValueError`和BrokenPipe/OSError/RuntimeError一样转换为`PIPE_BROKEN`，不输出未捕获线程异常。
 5. 正常 ARRIVED 保持底盘 enabled，只清零manual velocity；不自动disable。
 6. 只有手动停止、围栏报警、身份丢失、VCU故障、bridge真实掉线或其他fail-closed路径才disable。

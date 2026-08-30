@@ -50,7 +50,7 @@ def _write(stream, message):
     stream.flush()
 
 
-def run_bridge(input_stream, output_stream, adapter, *, heartbeat_timeout=0.75, clock=time.monotonic, select_fn=select.select):
+def run_bridge(input_stream, output_stream, adapter, *, heartbeat_timeout=5.0, clock=time.monotonic, select_fn=select.select):
     last_heartbeat = clock()
     try:
         while True:

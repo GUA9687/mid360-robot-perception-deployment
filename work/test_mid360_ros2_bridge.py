@@ -38,6 +38,9 @@ class ScriptedClock:
 class RobotBridgeTests(unittest.TestCase):
     def setUp(self): self.assertIsNotNone(run_bridge, "ROS bridge is not implemented")
 
+    def test_default_heartbeat_timeout_tolerates_websocket_compute_stalls(self):
+        self.assertEqual(run_bridge.__kwdefaults__["heartbeat_timeout"],5.0)
+
     def test_dispatch_uses_move_control_pose_and_bottom_services(self):
         adapter=FakeAdapter()
         dispatch({"kind":"goto","code_id":"00000013","pose":[0.0,0.0,0.0]},adapter)

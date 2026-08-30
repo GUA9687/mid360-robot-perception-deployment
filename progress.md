@@ -5,9 +5,10 @@
 - TDD完成0.10 s刷新、0.50 s速度TTL；ROS 2实测manual velocity约9.9 Hz但最大间隔0.308 s，证明旧0.25 s TTL会误触发disable。
 - 去除heartbeat/manual velocity逐帧成功ACK，保留错误与低频命令ACK，降低控制桥stdout与遥测读取竞争。25秒空闲验收保持generation1/reconnect0，旧版同条件已累计14次重连。
 - 首次真实QR12→QR13运动约0.53 m、最近目标0.019 m，全程不再出现CHASSIS_DISABLED；因QR13未检测进入正确的TARGET_QR_NOT_DETECTED停止路径。停止阶段LiDAR计算相位仍使1.50 s本地阈值误报TELEMETRY_STALE，远端已零速失能。
-- 同一次自动测试复现页面`can_goto=true`但请求返回CHASSIS_NOT_READY的就绪竞态。TDD将按钮门与底盘enabled/VCU safe/QR initialized对齐，并将仅本地的遥测阈值调为5.0 s；远端0.50/0.75 s物理失效保护不变。完整279项通过。
+- 同一次自动测试复现页面`can_goto=true`但请求返回CHASSIS_NOT_READY的就绪竞态。TDD将按钮门与底盘enabled/VCU safe/QR initialized对齐，并将本地遥测阈值调为5.0 s；远端0.50 s速度失效保护不变。
 - 分段自动归零/失能校正到QR13二维码中心后，定位score恢复约0.997且QR_STRONG/TRACKING/INSIDE。第二条QR13→QR12完整路线桥始终ONLINE、generation1/reconnect0，进入QR_LONGITUDINAL_SEARCH、QR_SCORE_HOLD后ARRIVED，QR12 score约0.9975。
 - ARRIVED连续10个0.5 s样本均enabled=true；底层`/t4b/state`确认cmd/odom `vx=0,w=0`。随后网页手动Stop在约2 s内STOPPED_DISABLED，底层enabled=false且线角速度仍全0。
+- 合并main首次启动正式8766并接入现有浏览器后，持续大点云WebSocket序列化使旧0.75 s远端bridge回收阈值误触发PROTOCOL_EOF；机器人始终失能零速。新增RED/GREEN默认阈值测试，将进程回收调为5.0 s而保留0.50 s速度TTL，完整280项通过。
 
 - 用户点击QR12并Go to。API证据为selected/active target=00000012，随后STOPPED_DISABLED/error=CHASSIS_DISABLED，说明网页已发令而底盘在引导初期失能。
 - 正式supervisor达generation9/reconnect8，且heartbeat线程在closed stdin上有未捕获ValueError。
