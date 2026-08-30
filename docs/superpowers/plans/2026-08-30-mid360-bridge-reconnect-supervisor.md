@@ -38,7 +38,7 @@
 - Produces `ReconnectBackoff.next_delay()` and `.reset()`.
 - Produces `ReconnectSafetyGate.observe(telemetry) -> bool` and `.reset()`.
 
-- [ ] **Step 1: Write RED contract, backoff, and safety-gate tests**
+- [x] **Step 1: Write RED contract, backoff, and safety-gate tests**
 
 Add tests that instantiate the missing types and require:
 
@@ -68,7 +68,7 @@ def test_reconnect_gate_resets_on_enabled_motion_disconnect_or_vcu_fault():
 
 Also require enum values, snapshot immutability, finite non-negative `retry_in_s`/age validation, and `to_dict()` JSON-safe values.
 
-- [ ] **Step 2: Verify RED**
+- [x] **Step 2: Verify RED**
 
 Run:
 
@@ -78,7 +78,7 @@ Run:
 
 Expected: import failure because `work.mid360_bridge_supervisor` does not exist.
 
-- [ ] **Step 3: Implement the pure contracts**
+- [x] **Step 3: Implement the pure contracts**
 
 Implement strict validation:
 
@@ -95,7 +95,7 @@ class ReconnectBackoff:
 
 `ReconnectSafetyGate.observe()` must use all four speed fields and reset to zero on any unsafe sample. Do not import SSH/process code into this pure module.
 
-- [ ] **Step 4: Verify GREEN and regression**
+- [x] **Step 4: Verify GREEN and regression**
 
 Run the focused test and:
 
@@ -105,7 +105,7 @@ Run the focused test and:
 
 Expected: all pass.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```powershell
 git add work/mid360_bridge_supervisor.py work/test_mid360_bridge_supervisor.py

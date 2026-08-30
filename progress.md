@@ -11,6 +11,7 @@
 - 规格首次提交前`git diff --cached --check`报告文档头两处Markdown换行空格；提交命令未用`$LASTEXITCODE`阻断而仍创建了提交。立即删除尾随空格、更新用户已授权自审状态，并通过amend修正；后续提交门显式检查exit code。
 - 用户要求自行审核并完成当前任务，因此书面规格审核门由当前会话执行。规格无TBD/TODO/未定义状态，线程所有权、generation、退避、旧速度禁止、初次/重连差异和关闭边界一致。
 - 完成8任务TDD计划：纯supervisor合同、远端空闲heartbeat、本地generation生命周期、fail-closed安全门、snapshot/UI、完整回归、8876三次重连和main/8766部署。选择当前会话Inline Execution，不派发子代理。
+- Task1 RED：5项supervisor合同测试均因`mid360_bridge_supervisor` 缺失而按预期失败。GREEN实现状态/断开枚举、不可变JSON-safe快照、精确0.5/1/2/5 s退避和三帧disabled/zero/VCU-safe门；5/5定向、36项bridge/control回归通过。
 
 ## 2026-08-30：启动Phase 14身份拒绝与二维码局部精定位诊断
 
