@@ -346,7 +346,7 @@ class RobotRecoveryCoordinator:
                 self._observe_arrival(observation)
             if self._state is RobotControlState.STOPPING:
                 telemetry = self.bridge.latest_telemetry()
-                if telemetry and not telemetry.chassis_enabled and abs(telemetry.chassis_speed_mps or 0.0) <= 0.01 and abs(observation.speed_mps or 0.0) <= 0.01:
+                if telemetry and not telemetry.chassis_enabled and max(abs(telemetry.chassis_speed_mps or 0.0),abs(telemetry.cmd_speed_mps or 0.0),abs(telemetry.chassis_angular_speed_radps or 0.0),abs(telemetry.cmd_angular_speed_radps or 0.0)) <= 0.01:
                     self._state = RobotControlState.STOPPED_DISABLED
             return self.snapshot()
 

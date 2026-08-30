@@ -79,6 +79,14 @@ class RobotRecoveryCoordinatorTests(unittest.TestCase):
         self.control.observe(observation(10.8))
         self.assertEqual(self.control.snapshot().state, "STOPPED_DISABLED")
 
+    def test_bottom_zero_confirms_stop_despite_lidar_velocity_jitter(self):
+        self.control.request_goto("00000021",now=10.6);self.control.request_stop(StopReason.MANUAL,now=10.7)
+        self.bridge.telemetry=replace(self.bridge.telemetry,timestamp=10.8,chassis_enabled=False,chassis_speed_mps=0.0,cmd_speed_mps=0.0,chassis_angular_speed_radps=0.0,cmd_angular_speed_radps=0.0)
+
+        snapshot=self.control.observe(observation(10.8,speed=.05))
+
+        self.assertEqual(snapshot.state,"STOPPED_DISABLED")
+
     def test_manual_stop_from_ready_disables_without_blocking_navigation_cancel(self):
         self.bridge.commands.clear();result=self.control.request_stop(StopReason.MANUAL,now=10.7)
         self.assertTrue(result.accepted)

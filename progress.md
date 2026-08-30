@@ -24,6 +24,7 @@
 - 去掉重复prior后，单一control SSH连续15 s ONLINE/generation1/reconnect0、遥测最大年龄0.105 s；QR21→QR18长路线31 s全程ONLINE、0 reconnect、0 watchdog expiry，证明负载架构修复有效。
 - 联合拟合7窗口/4 QR/yaw跨度178.4°：raw RMSE12.33 cm→fit RMSE2.37 cm，逐窗口留出RMSE3.54 cm/max5.45 cm，通过部署门。QR18 live raw约`(-1.97,-0.92)`校正到约`(-1.99,-1.00)`，与内部底盘厘米级一致。
 - 随机Leg1 QR18→QR12校正位置到目标2.6 cm却因旧3 cm阈值在QR未检测时立即TARGET_QR_NOT_DETECTED；现场再前移约5 cm即fresh QR12/score0.997。新增4 s有界QR_ACQUIRE纵向穿越，9项guidance和37项control GREEN，超时仍clear cache+disable。
+- 随机Leg2首次观察60 s仍处EXTERNAL_TURN，机器人只旋转约76°，说明实际底盘角速度远低于0.12 rad/s命令，观察窗不足而非错误平移；人工Stop后底盘已disabled/zero，但LiDAR速度抖动使状态卡STOPPING。新增RED并改为只用底盘cmd/odom线角速度确认停止，38项control GREEN。
 
 ## 2026-08-30：启动 Phase 16 Go to 不动诊断
 

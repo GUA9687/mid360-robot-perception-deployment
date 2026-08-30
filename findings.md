@@ -15,6 +15,7 @@
 - 机器人进程证据显示独立prior的`python3 ros2 topic echo /location --csv`约占28% CPU；同时控制桥已经订阅/location并携带位置、yaw、score和本机接收年龄。复用控制遥测可删除重复DDS participant/SSH/Python负载，并用历史缓存保持“不得取未来样本”合同。
 - 复用bridge prior后长路线的control gap最大0.382 s、expiry0、generation/reconnect不变，确认之前reconnect storm主要来自重复远端ROS/Python负载，而不是Mid-360运动本身。
 - 校正后的外部中心已经能到QR合同2–3 cm，但QR floor reader的有效足迹和模型留出误差使“到3 cm立即失败”过早。实测继续前进约5 cm获得fresh QR和高score，支持增加有界QR_ACQUIRE，而不是扩大无限搜索或硬改二维码坐标。
+- STOPPING完成语义应由底盘enabled、cmd和odom线角速度决定；Mid-360跟踪速度用于外部运动估计，会在静止点云上有厘米级抖动，不应阻止已经物理失能零速的底盘进入STOPPED_DISABLED。
 
 ## 2026-08-30 Phase 16 Go to与使能保持发现
 
