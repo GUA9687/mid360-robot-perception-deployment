@@ -68,7 +68,8 @@ def run_bridge(input_stream, output_stream, adapter, *, heartbeat_timeout=0.75, 
                 message = decode_message(line)
                 if message["kind"] == "heartbeat": last_heartbeat = clock()
                 keep_running = dispatch(message, adapter)
-                _write(output_stream, {"kind":"result","ok":True,"command":message["kind"]})
+                if message["kind"] not in {"heartbeat", "manual_velocity"}:
+                    _write(output_stream, {"kind":"result","ok":True,"command":message["kind"]})
                 if keep_running is False: break
             except Exception as error:
                 _write(output_stream, {"kind":"result","ok":False,"error":str(error)})

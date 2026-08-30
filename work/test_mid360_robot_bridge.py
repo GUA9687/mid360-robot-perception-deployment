@@ -179,6 +179,10 @@ class SshBridgeTests(unittest.TestCase):
         self.assertEqual(self.config.heartbeat_s,.10)
         self.assertLess(self.config.heartbeat_s,.25)
 
+    def test_local_telemetry_timeout_tolerates_lidar_thread_jitter(self):
+        self.assertEqual(self.config.telemetry_timeout_s,1.5)
+        self.assertGreater(self.config.telemetry_timeout_s,.75)
+
 
 class SshBridgeSupervisorLifecycleTests(unittest.TestCase):
     def setUp(self):

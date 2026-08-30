@@ -10,23 +10,24 @@
 
 ## Global Constraints
 
-- Refresh period exactly0.10 s; velocity TTL remains0.25 s; remote bridge timeout remains0.75 s.
+- Refresh period exactly0.10 s; velocity TTL is0.50 s; remote bridge timeout remains0.75 s; local telemetry timeout is1.50 s.
 - No old velocity replay after reconnect and no automatic enable.
 - ARRIVED holds enabled+zero; final handoff still manually stops/disables.
 - Formal8766 remains unchanged until8876 motion acceptance passes.
 
 ### Task 1: RED Timing and Closed-Pipe Tests
 
-- [ ] Add tests in `work/test_mid360_robot_bridge.py` requiring default heartbeat0.10 s, at least3 heartbeat and3 velocity frames in0.36 s, and closed stdin ValueError to produce a reconnect without thread traceback.
-- [ ] Add/strengthen `work/test_mid360_robot_control.py` requiring ARRIVED emits zero stops, no disable, and retains enabled telemetry.
-- [ ] Run focused tests and confirm failures against0.25 s/current exception handling.
+- [x] Add tests in `work/test_mid360_robot_bridge.py` requiring default heartbeat0.10 s, at least3 heartbeat and3 velocity frames in0.36 s, and closed stdin ValueError to produce a reconnect without thread traceback.
+- [x] Add/strengthen `work/test_mid360_robot_control.py` requiring ARRIVED emits zero stops, no disable, and retains enabled telemetry.
+- [x] Run focused tests and confirm failures against0.25 s/current exception handling.
 
 ### Task 2: Minimal Production Fix
 
-- [ ] Change config default heartbeat to0.10 s and catch ValueError in heartbeat worker.
-- [ ] Keep `valid_for_s=.25`, remote timeout=.75, reconnect safety gate and no-replay behavior unchanged.
-- [ ] Run focused tests10 times and complete suite; compileall/node/diff checks.
-- [ ] Commit code and test changes.
+- [x] Change config default heartbeat to0.10 s and catch ValueError in heartbeat worker.
+- [x] Set `valid_for_s=.50`, local telemetry timeout1.50 s, while keeping remote heartbeat timeout=.75, reconnect safety gate and no-replay behavior unchanged.
+- [x] Suppress success ACKs for heartbeat/manual velocity while preserving errors and low-rate command ACKs.
+- [x] Run focused tests and complete278-test suite.
+- [x] Run final compileall/node/diff checks and commit remaining code/test changes.
 
 ### Task 3: Candidate Motion Acceptance
 

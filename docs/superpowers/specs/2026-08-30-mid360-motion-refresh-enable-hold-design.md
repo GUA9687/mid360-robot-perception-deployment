@@ -15,12 +15,13 @@
 ## 设计
 
 1. `SshRobotBridgeConfig.heartbeat_s` 从0.25 s改为0.10 s。
-2. heartbeat和期望速度均每0.10 s刷新；manual velocity `valid_for_s` 保持0.25 s，留150 ms调度余量。
-3. 机器人端bridge heartbeat timeout保持0.75 s，真实断线仍零速失能。
+2. heartbeat和期望速度均每0.10 s刷新；实测ROS 2发布最大间隔0.308 s，因此manual velocity `valid_for_s` 调整为0.50 s，仍保持有界命令且不再被正常调度抖动误杀。
+3. 机器人端bridge heartbeat timeout保持0.75 s；本地遥测陈旧阈值调为1.50 s。真实断线仍由更短的远端速度TTL/heartbeat timeout先零速失能。
 4. heartbeat worker将`ValueError`和BrokenPipe/OSError/RuntimeError一样转换为`PIPE_BROKEN`，不输出未捕获线程异常。
 5. 正常 ARRIVED 保持底盘 enabled，只清零manual velocity；不自动disable。
 6. 只有手动停止、围栏报警、身份丢失、VCU故障、bridge真实掉线或其他fail-closed路径才disable。
 7. 不恢复掉线前旧速度，不放宽supervisor安全门。
+8. heartbeat和manual velocity成功帧不再逐帧回ACK；错误仍返回，enable/disable/goto等低频命令仍回ACK，减少高频stdout对遥测读取的竞争。
 
 ## 验收
 
@@ -29,4 +30,5 @@
 - ARRIVED命令只有manual_velocity_stop，无disable，chassis_enabled保持true。
 - 8876真实 Go to QR12 或其他安全目标，需要观测非零cmd/odom、实际位移和无中途`CHASSIS_DISABLED`。
 - 到达/验收结束后底盘保持enabled和零速；最终交付前人工Stop并失能。
+- 高频heartbeat/manual velocity无成功ACK，低频enable仍有成功ACK。
 - 候选通过后合并main、重启正式8766，重复一条有界Go to。

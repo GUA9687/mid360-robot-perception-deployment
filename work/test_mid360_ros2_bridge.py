@@ -68,7 +68,17 @@ class RobotBridgeTests(unittest.TestCase):
         stream=io.BytesIO(encode_message("heartbeat"));ready=iter([True,False,False]);clock=ScriptedClock([0.0,.4,.4,.8,1.2])
         def select_fn(*_):return ([stream],[],[]) if next(ready,False) else ([],[],[])
         output=io.BytesIO();run_bridge(stream,output,FakeAdapter(),heartbeat_timeout=.75,clock=clock,select_fn=select_fn)
-        self.assertIn(b'"command":"heartbeat"',output.getvalue())
+        self.assertEqual(output.getvalue(),b"")
+
+    def test_high_rate_manual_velocity_has_no_success_ack(self):
+        stream=io.BytesIO(encode_message("manual_velocity",{"sequence":1,"linear_x_mps":.03,"angular_z_radps":0.0,"valid_for_s":.5}))
+        adapter=FakeAdapter();output=io.BytesIO();run_bridge(stream,output,adapter)
+        self.assertIn(("velocity",.03,0.0),adapter.calls)
+        self.assertNotIn(b'"command":"manual_velocity"',output.getvalue())
+
+    def test_low_rate_enable_keeps_success_ack(self):
+        stream=io.BytesIO(encode_message("enable"));output=io.BytesIO();run_bridge(stream,output,FakeAdapter())
+        self.assertIn(b'"command":"enable"',output.getvalue())
 
     def test_velocity_expiry_publishes_zero_then_disables(self):
         adapter=FakeAdapter();dispatch({"kind":"manual_velocity","sequence":1,"linear_x_mps":.05,"angular_z_radps":.03,"valid_for_s":.2},adapter)

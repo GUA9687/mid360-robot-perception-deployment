@@ -2,6 +2,9 @@
 
 ## 2026-08-30：启动 Phase 16 Go to 不动诊断
 
+- TDD完成0.10 s刷新、0.50 s速度TTL与1.50 s本地遥测阈值；ROS 2实测manual velocity约9.9 Hz但最大间隔0.308 s，证明旧0.25 s TTL会误触发disable。
+- 去除heartbeat/manual velocity逐帧成功ACK，保留错误与低频命令ACK，降低控制桥stdout与遥测读取竞争；新增测试后完整278项通过。
+
 - 用户点击QR12并Go to。API证据为selected/active target=00000012，随后STOPPED_DISABLED/error=CHASSIS_DISABLED，说明网页已发令而底盘在引导初期失能。
 - 正式supervisor达generation9/reconnect8，且heartbeat线程在closed stdin上有未捕获ValueError。
 - 根因假设：supervisor重构将heartbeat/manual velocity刷新改为0.25 s，与remote velocity TTL同为0.25 s，抖动导致过期零速+disable；缩短刷0.10 s而不改TTL/掉线安全门。

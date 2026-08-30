@@ -6,7 +6,7 @@
 
 ## Next Step
 
-Phase 16已完成Go to不动根因诊断：0.25 s刷新与0.25 s TTL无余量，触发watchdog disable；正式bridge generation9/reconnect8。下一步按TDD改为0.10 s刷新，然后8876实际Go to验收。
+Phase 16已完成Go to不动根因诊断与代码修复：0.10 s刷新、0.50 s速度TTL、1.50 s本地遥测阈值，并移除高频成功ACK。下一步8876实际Go to验收。
 
 ## Current Phase
 
@@ -19,7 +19,7 @@ Phase 16：Go to速度刷新与任务后保持使能。
 - [x] 诊断Go to已接受但立即CHASSIS_DISABLED。
 - [x] 确认原厂auto_enable是启动期有限使能，任务后不自动disable。
 - [x] 确认正常ARRIVED本应保持enabled+zero，当前disable是watchdog/桥重连失效保护。
-- [ ] TDD修复0.10 s刷新和closed-stdin异常。
+- [x] TDD修复0.10 s刷新、0.50 s速度TTL、closed-stdin异常和高频ACK反压。
 - [ ] 8876真实Go to及任务后enabled+zero验收。
 - [ ] 合并main、部署正式8766并复测。
 
