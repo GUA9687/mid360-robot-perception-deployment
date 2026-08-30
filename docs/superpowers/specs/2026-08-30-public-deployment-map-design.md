@@ -11,6 +11,8 @@ python work\mid360_deploy.py calibrate-map --site my_site `
 
 Each reference prompts the user to place one lidar-visible target and press Enter. The command captures 100 frames per point, extracts the largest persistent foreground component, converts its center to `mid360_ground`, and fits a 2D rigid transform.
 
+Replay adds one `--sequence ID NPZ` for every reference. Live and replay first collect all reference sequences, then use cross-position voxel-presence differences to remove shared static scenery before fitting. Partial live/replay mixtures are rejected.
+
 ## Outputs
 
 ```text
@@ -52,6 +54,9 @@ REFERENCE_COUNT_LOW
 REFERENCE_ID_DUPLICATE
 REFERENCE_POINTS_COLLINEAR
 CALIBRATION_TARGET_NOT_FOUND
+MAP_INPUT_MIXED
+MAP_SEQUENCE_MISSING
+MAP_FRAME_COUNT_LOW
 MAP_CALIBRATION_POOR
 MAP_TRANSFORM_INVALID
 ```

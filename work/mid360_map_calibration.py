@@ -7,9 +7,11 @@ import numpy as np
 
 try:
     from mid360_foreground import foreground_mask
+    from mid360_coverage import extract_position_specific_components
     from mid360_rerun_pipeline import transform_xyz
 except ModuleNotFoundError:
     from work.mid360_foreground import foreground_mask
+    from work.mid360_coverage import extract_position_specific_components
     from work.mid360_rerun_pipeline import transform_xyz
 
 
@@ -80,6 +82,28 @@ class TargetObservation:
     point_count: int
     stable_voxels: int
     extent_ground_xyz: tuple[float, float, float]
+
+
+def extract_position_specific_target_centers(captures, ground_transform):
+    """Extract one moving calibration target from each multi-position capture."""
+    components = extract_position_specific_components(captures)
+    observations = {}
+    for point_id, component in components.items():
+        ground = transform_xyz(component.lidar_points, ground_transform)
+        ground = ground[(ground[:, 2] >= 0.05) & (ground[:, 2] <= 3.0)]
+        if not len(ground):
+            raise ValueError(f"position-specific target is empty for {point_id}")
+        center = np.median(ground, axis=0)
+        lower = np.percentile(ground, 5.0, axis=0)
+        upper = np.percentile(ground, 95.0, axis=0)
+        observations[point_id] = TargetObservation(
+            center_ground_xy=(float(center[0]), float(center[1])),
+            frame_count=len(component.points_per_frame),
+            point_count=len(ground),
+            stable_voxels=len(component.voxel_keys),
+            extent_ground_xyz=tuple(float(value) for value in upper - lower),
+        )
+    return observations
 
 
 def _non_collinear(points, name):

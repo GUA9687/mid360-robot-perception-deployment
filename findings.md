@@ -358,3 +358,5 @@
 - 七段历史原始NPZ属于`.gitignore`管理的大工件，只存在正式项目根`C:\CODE\mid360雷达\outputs\pointcloud`，功能worktree只有被Git跟踪的JSON报告；重放命令必须接受外部绝对NPZ路径并将规范化的100帧副本保存到site目录。
 - 历史重放采用mount-v2正式ground transform与工程级map transform；后者七点拟合RMSE 6.52 cm、最大8.84 cm，仍足以检查公开覆盖门的0.20 m位置一致性，但不能冒充Step 4严格5/8 cm标定验收。
 - 公开`verify-coverage`对七段历史NPZ实际重放PASS；七点检测帧数、点数中位和最小值与旧报告逐项完全一致，位置误差0.010至0.094 m，所有规范化序列SHA-256与新报告匹配。
+- Step 4存在可用于严格历史重放的旧安装位三点原始序列：QR21、QR13、REF-A各100帧；原工程Kabsch报告RMSE 1.765 cm、最大1.956 cm，低于公开5/8 cm门。它们必须配套旧安装位background与ground transform，不能和mount-v2工件混用。
+- Step 4首次逐位置背景差分在QR13出现多个持续前景；改为跨参考位置体素出现差后，QR21/QR13/REF-A真实replay得到RMSE 2.669 cm、最大3.371 cm、det=1，严格5/8 cm门PASS。三份规范化NPZ的SHA-256与原始文件完全一致。

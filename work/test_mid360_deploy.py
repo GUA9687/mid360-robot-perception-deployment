@@ -433,6 +433,58 @@ class Mid360DeployTests(unittest.TestCase):
         self.assertEqual(raised.exception.code, "REFERENCE_ID_DUPLICATE")
         self.assertEqual(current, b"accepted-map")
 
+    def test_map_replay_uses_all_saved_sequences_without_ros(self):
+        """Catches Step 4 replay reconnecting to ROS or using only part of the references."""
+        from work.ros1_background_capture import save_raw_sequence_npz
+        from work.mid360_map_calibration import TargetObservation
+
+        dtype = np.dtype([("x", "<f4"), ("y", "<f4"), ("z", "<f4")])
+        centers = iter(((0.0, 0.0), (1.0, 0.0), (0.0, 1.0)))
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory); site_dir = self._map_site(root)
+            sequences = []
+            for point_id in ("origin", "east", "north"):
+                path = root / f"{point_id}.npz"
+                frames = [np.array([(1.0, 2.0, .5)], dtype=dtype) for _ in range(100)]
+                save_raw_sequence_npz(path, frames, [{"seq": index} for index in range(100)])
+                sequences.append((point_id, path))
+            report = run_map_calibration(
+                "map_lab",
+                root,
+                (("origin", 0, 0), ("east", 1, 0), ("north", 0, 1)),
+                sequences=sequences,
+                discover=lambda *_args, **_kwargs: self.fail("map replay must not discover ROS"),
+                capture=lambda *_args, **_kwargs: self.fail("map replay must not capture ROS"),
+                extract=lambda *_args, **_kwargs: TargetObservation(
+                    next(centers), 100, 8000, 12, (.4, .4, 1.0)
+                ),
+            )
+            saved = json.loads((site_dir / "map_report.json").read_text(encoding="utf-8"))
+            raw_count = sum(
+                (site_dir / f"map_reference_{point_id}.npz").is_file()
+                for point_id in ("origin", "east", "north")
+            )
+
+        self.assertEqual(report["result"], "PASS")
+        self.assertEqual(report["mode"], "replay")
+        self.assertEqual(saved["mode"], "replay")
+        self.assertEqual(raw_count, 3)
+
+    def test_map_replay_rejects_partial_sequence_mapping_before_ros(self):
+        """Catches silently mixing replay references with newly captured live references."""
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory); self._map_site(root)
+            with self.assertRaises(PreflightError) as raised:
+                run_map_calibration(
+                    "map_lab",
+                    root,
+                    (("origin", 0, 0), ("east", 1, 0), ("north", 0, 1)),
+                    sequences=(("origin", root / "origin.npz"),),
+                    discover=lambda *_args, **_kwargs: self.fail("invalid replay must stop before ROS"),
+                )
+
+        self.assertEqual(raised.exception.code, "MAP_INPUT_MIXED")
+
     @staticmethod
     def _coverage_site(root, site_id="coverage_lab"):
         site_dir = Mid360DeployTests._map_site(root, site_id)

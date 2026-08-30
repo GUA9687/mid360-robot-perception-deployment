@@ -10,6 +10,7 @@ try:
         MapReference,
         apply_map_transform,
         extract_persistent_target_center,
+        extract_position_specific_target_centers,
         fit_map_calibration,
     )
 except (ImportError, ModuleNotFoundError):
@@ -18,12 +19,14 @@ except (ImportError, ModuleNotFoundError):
             MapReference,
             apply_map_transform,
             extract_persistent_target_center,
+            extract_position_specific_target_centers,
             fit_map_calibration,
         )
     except (ImportError, ModuleNotFoundError):
         MapReference = None
         apply_map_transform = None
         extract_persistent_target_center = None
+        extract_position_specific_target_centers = None
         fit_map_calibration = None
 
 
@@ -133,6 +136,42 @@ class PersistentTargetTests(unittest.TestCase):
         for frames in (empty, self.frames(two_targets=True)):
             with self.subTest(), self.assertRaises(ValueError):
                 extract_persistent_target_center(frames, self.background_model(), transform)
+
+    def test_cross_position_extraction_removes_shared_persistent_scene(self):
+        """Catches Step 4 selecting scene clutter when the target moves between references."""
+        self.assertIsNotNone(extract_position_specific_target_centers)
+        rng = np.random.default_rng(831)
+        dtype = np.dtype([("x", "<f4"), ("y", "<f4"), ("z", "<f4")])
+        captures = []
+        for point_id, center in (("origin", (0, 0)), ("east", (1, 0)), ("north", (0, 1))):
+            frames = []
+            for _ in range(100):
+                shared = rng.normal((6.0, 6.0, .5), (.02, .02, .04), size=(120, 3))
+                target = rng.normal((center[0], center[1], .7), (.03, .03, .08), size=(70, 3))
+                xyz = np.vstack((shared, target)).astype(np.float32)
+                frame = np.empty(len(xyz), dtype=dtype)
+                frame["x"], frame["y"], frame["z"] = xyz.T
+                frames.append(frame)
+            captures.append((point_id, frames))
+
+        observations = extract_position_specific_target_centers(
+            captures, {"R": np.eye(3), "origin": np.zeros(3)}
+        )
+
+        self.assertEqual(set(observations), {"origin", "east", "north"})
+        np.testing.assert_allclose(observations["origin"].center_ground_xy, (0, 0), atol=.04)
+        np.testing.assert_allclose(observations["east"].center_ground_xy, (1, 0), atol=.04)
+        np.testing.assert_allclose(observations["north"].center_ground_xy, (0, 1), atol=.04)
+        self.assertGreater(observations["origin"].point_count, 6000)
+
+    def test_cross_position_extraction_rejects_indistinguishable_captures(self):
+        """Catches inventing three centers when all sequences contain the same object."""
+        frames = self.frames()
+        with self.assertRaises(ValueError):
+            extract_position_specific_target_centers(
+                (("a", frames), ("b", frames), ("c", frames)),
+                {"R": np.eye(3), "origin": np.zeros(3)},
+            )
 
 
 if __name__ == "__main__":

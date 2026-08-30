@@ -432,3 +432,12 @@
 - 修正后七点公开replay再次PASS：全部100/100帧，中位点数137/343/452.5/326/133/79/73；与旧报告的frames/median/min逐项一致，位置误差0.010至0.094 m，7份保存序列哈希全部匹配，报告6390字节、预览30991字节。
 - 尝试清理172,259,209字节的重放副本时，两次PowerShell递归删除均在执行前被本地策略拒绝；未绕过策略，工件继续本地保留并通过`.gitignore`排除。
 - Step 5最终验证：完整329项测试通过，`compileall`、`node --check`、命令帮助和`git diff --check`均退出0；README加入陌生用户可直接执行的live命令和replay说明。
+
+# 2026-08-31 Public Deployment Step 4 Replay + Step 6
+
+- 用户要求补齐Step 4实际/重放验证后继续下一步。
+- 找到旧安装位QR21、QR13、REF-A三份100帧原始NPZ及配套background/ground transform；原报告三点RMSE 0.01765 m、最大0.01956 m，可作为严格replay候选，不使用已知超门的mount-v2七点几何中心冒充PASS。
+- Step 4 replay合同2项RED后GREEN，CLI已支持完整`--sequence ID NPZ`映射且重放不连接ROS。
+- 首次真实三点replay在QR13失败：单序列背景差分返回`persistent foreground is ambiguous`。对照旧工程方法确认应使用多位置体素出现次数差，下一轮先增加跨位置目标提取核心。
+- 新增跨位置目标提取2项RED后GREEN，并让Step 4默认先采全参考点、统一提取；map/coverage定向12项通过。
+- 同一组三点真实replay随后PASS：RMSE 0.026692 m、最大0.033711 m、det 1、预览42480字节；QR21/QR13/REF-A分别提取8231/16503/21662点，规范化序列哈希与原始文件一致。

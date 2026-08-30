@@ -94,6 +94,16 @@ outputs/sites/my_site/map_report.json
 outputs/sites/my_site/map_preview.png
 ```
 
+已有三点原始序列时，可以为每个参考点增加`--sequence ID NPZ`进行完全离线重放。必须全部参考点都提供序列，重放不会连接ROS：
+
+```powershell
+work\.venv-rerun\Scripts\python.exe work\mid360_deploy.py calibrate-map `
+  --site my_site `
+  --reference origin 0 0 --sequence origin path\origin.npz `
+  --reference x_axis 1 0 --sequence x_axis path\x_axis.npz `
+  --reference y_axis 0 1 --sequence y_axis path\y_axis.npz
+```
+
 终端显示 `[PASS] Training-map calibration completed` 后，进入场地覆盖验证。
 
 ## 新场地部署：步骤 5，验证机器人覆盖

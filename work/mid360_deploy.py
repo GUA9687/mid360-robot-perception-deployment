@@ -30,7 +30,7 @@ try:
     from mid360_ground_calibration import calibrate_ground, transform_points
     from mid360_map_calibration import (
         MapReference,
-        extract_persistent_target_center,
+        extract_position_specific_target_centers,
         fit_map_calibration,
     )
     from mid360_coverage import CoverageCapture, analyze_robot_coverage
@@ -51,7 +51,7 @@ except ModuleNotFoundError:
     from work.mid360_ground_calibration import calibrate_ground, transform_points
     from work.mid360_map_calibration import (
         MapReference,
-        extract_persistent_target_center,
+        extract_position_specific_target_centers,
         fit_map_calibration,
     )
     from work.mid360_coverage import CoverageCapture, analyze_robot_coverage
@@ -530,10 +530,11 @@ def run_map_calibration(
     output_root,
     references,
     *,
+    sequences=None,
     input_fn=input,
     discover=discover_pointcloud_source,
     capture=capture_pointcloud_frames,
-    extract=extract_persistent_target_center,
+    extract=None,
     fit=fit_map_calibration,
 ):
     """Interactively capture known references and publish one 2D rigid transform."""
@@ -558,6 +559,26 @@ def run_map_calibration(
     ids = [value[0] for value in parsed]
     if len(set(ids)) != len(ids):
         raise PreflightError("REFERENCE_ID_DUPLICATE", "Reference IDs must be unique")
+    raw_sequences = tuple(sequences or ())
+    replay_paths = None
+    if raw_sequences:
+        replay_paths = {}
+        for value in raw_sequences:
+            if len(value) != 2:
+                raise PreflightError("MAP_INPUT_MIXED", "Sequence must contain ID PATH")
+            reference_id = str(value[0]).strip()
+            if reference_id in replay_paths:
+                raise PreflightError("MAP_INPUT_MIXED", "Sequence IDs must be unique")
+            replay_paths[reference_id] = Path(value[1])
+        if set(replay_paths) != set(ids):
+            raise PreflightError(
+                "MAP_INPUT_MIXED",
+                "Provide one replay sequence for every reference, or none",
+            )
+        for reference_id, path in replay_paths.items():
+            if not path.is_file():
+                raise PreflightError("MAP_SEQUENCE_MISSING", f"{reference_id}: {path}")
+    mode = "replay" if replay_paths is not None else "live"
 
     site_dir = Path(output_root) / site
     required = {
@@ -575,43 +596,77 @@ def run_map_calibration(
         raise PreflightError("GROUND_NOT_FOUND", "Step 3 result is not PASS")
     site_config = _read_json(required["site"], "GROUND_NOT_FOUND")
     pointcloud = site_config["pointcloud"]
-    source = discover(
-        pointcloud["master_uri"], pointcloud["publisher_node"], pointcloud["topic"]
-    )
+    source = None
+    if mode == "live":
+        source = discover(
+            pointcloud["master_uri"], pointcloud["publisher_node"], pointcloud["topic"]
+        )
     background_model = load_background_npz(required["background"])
     ground_transform = load_ground_transform(required["ground_transform"])
 
     stage = Path(output_root) / f".{site}.map-{uuid.uuid4().hex}"
     stage.mkdir(parents=True)
     try:
+        frame_sets = {}
+        raw_names = {}
+        for index, (reference_id, x, y) in enumerate(parsed, start=1):
+            if mode == "live":
+                input_fn(
+                    f"[{index}/{len(parsed)}] Place target at {reference_id} "
+                    f"({x:.3f}, {y:.3f}) and press Enter"
+                )
+                try:
+                    captured = capture(source["node_uri"], pointcloud["topic"], 100)
+                except Exception as error:
+                    raise PreflightError("POINTCLOUD_TIMEOUT", str(error)) from error
+                frames = list(captured.get("frames", ()))
+                metadata = list(captured.get("metadata", ()))
+            else:
+                try:
+                    restored = load_raw_sequence_npz(replay_paths[reference_id])
+                except (OSError, ValueError) as error:
+                    raise PreflightError(
+                        "MAP_SEQUENCE_MISSING", f"{reference_id}: {error}"
+                    ) from error
+                frames = list(restored["frames"])
+                metadata = list(restored["metadata"])
+            if len(frames) < 100 or len(metadata) < 100:
+                raise PreflightError("MAP_FRAME_COUNT_LOW", reference_id)
+            frames = frames[:100]
+            metadata = metadata[:100]
+            raw_name = f"map_reference_{reference_id}.npz"
+            raw_names[reference_id] = raw_name
+            save_raw_sequence_npz(stage / raw_name, frames, metadata)
+            frame_sets[reference_id] = frames
+
+        try:
+            if extract is None:
+                extracted = extract_position_specific_target_centers(
+                    ((reference_id, frame_sets[reference_id]) for reference_id in ids),
+                    ground_transform,
+                )
+            else:
+                extracted = {
+                    reference_id: extract(
+                        frame_sets[reference_id], background_model, ground_transform
+                    )
+                    for reference_id in ids
+                }
+        except ValueError as error:
+            raise PreflightError("CALIBRATION_TARGET_NOT_FOUND", str(error)) from error
+
         observations = []
         map_references = []
-        for index, (reference_id, x, y) in enumerate(parsed, start=1):
-            input_fn(
-                f"[{index}/{len(parsed)}] Place target at {reference_id} "
-                f"({x:.3f}, {y:.3f}) and press Enter"
-            )
+        for reference_id, x, y in parsed:
+            observation = extracted[reference_id]
             try:
-                captured = capture(source["node_uri"], pointcloud["topic"], 100)
-            except Exception as error:
-                raise PreflightError("POINTCLOUD_TIMEOUT", str(error)) from error
-            frames = captured.get("frames", [])
-            metadata = captured.get("metadata", [])
-            if len(frames) != 100 or len(metadata) != 100:
-                raise PreflightError("FRAME_COUNT_MISMATCH", reference_id)
-            raw_name = f"map_reference_{reference_id}.npz"
-            save_raw_sequence_npz(stage / raw_name, frames, metadata)
-            try:
-                observation = extract(frames, background_model, ground_transform)
+                reference = MapReference(
+                    reference_id,
+                    (x, y),
+                    observation.center_ground_xy,
+                )
             except ValueError as error:
-                raise PreflightError(
-                    "CALIBRATION_TARGET_NOT_FOUND", f"{reference_id}: {error}"
-                ) from error
-            reference = MapReference(
-                reference_id,
-                (x, y),
-                observation.center_ground_xy,
-            )
+                raise PreflightError("CALIBRATION_TARGET_NOT_FOUND", str(error)) from error
             map_references.append(reference)
             observations.append(
                 {
@@ -622,7 +677,7 @@ def run_map_calibration(
                     "point_count": observation.point_count,
                     "stable_voxels": observation.stable_voxels,
                     "extent_ground_xyz": list(observation.extent_ground_xyz),
-                    "raw_sequence": raw_name,
+                    "raw_sequence": raw_names[reference_id],
                 }
             )
         try:
@@ -648,6 +703,7 @@ def run_map_calibration(
             "schema": "mid360-map-report-v1",
             "result": "PASS",
             "site_id": site,
+            "mode": mode,
             "reference_count": len(map_references),
             "rmse_m": calibration.rmse_m,
             "max_error_m": calibration.max_error_m,
@@ -953,6 +1009,9 @@ def build_parser():
     map_command.add_argument(
         "--reference", action="append", nargs=3, metavar=("ID", "X", "Y"), required=True
     )
+    map_command.add_argument(
+        "--sequence", action="append", nargs=2, metavar=("ID", "NPZ")
+    )
     map_command.add_argument("--output-root", type=Path, default=Path("outputs/sites"))
     coverage = commands.add_parser(
         "verify-coverage", help="capture or replay stationary robot coverage points"
@@ -986,7 +1045,7 @@ def main(argv=None):
             report = run_ground_calibration(args.site, args.output_root)
         elif args.command == "calibrate-map":
             report = run_map_calibration(
-                args.site, args.output_root, args.reference
+                args.site, args.output_root, args.reference, sequences=args.sequence
             )
         else:
             report = run_coverage_verification(
@@ -1040,6 +1099,7 @@ def main(argv=None):
     elif args.command == "calibrate-map":
         print("[PASS] Training-map calibration completed")
         print(f"Site:               {report['site_id']}")
+        print(f"Mode:               {report['mode']}")
         print(f"Reference points:   {report['reference_count']}")
         print(f"RMSE:               {report['rmse_m']:.4f} m")
         print(f"Maximum error:      {report['max_error_m']:.4f} m")

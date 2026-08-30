@@ -39,6 +39,14 @@ class CoverageCapture:
         object.__setattr__(self, "frames", frame_values[:100])
 
 
+@dataclass(frozen=True)
+class PositionSpecificComponent:
+    point_id: str
+    lidar_points: np.ndarray
+    points_per_frame: tuple[int, ...]
+    voxel_keys: frozenset[tuple[int, int, int]]
+
+
 def _valid_xyz(frame, min_range_m):
     xyz = np.column_stack((frame["x"], frame["y"], frame["z"])).astype(
         np.float64, copy=False
@@ -107,58 +115,90 @@ def _map_transform(payload):
     return rotation, translation
 
 
+def extract_position_specific_components(
+    named_frames,
+    *,
+    voxel_size_m=0.10,
+    min_presence_frames=20,
+    min_advantage_frames=20,
+    min_range_m=0.05,
+):
+    """Return the largest component unique to each of three or more captures."""
+    values = tuple((str(point_id).strip(), tuple(frames)[:100]) for point_id, frames in named_frames)
+    ids = [point_id for point_id, _frames in values]
+    if len(values) < 3:
+        raise ValueError("at least three position captures are required")
+    if any(not point_id for point_id in ids) or len(set(ids)) != len(ids):
+        raise ValueError("position capture IDs must be unique and non-empty")
+    if any(len(frames) < 100 for _point_id, frames in values):
+        raise ValueError("each position capture requires at least 100 frames")
+    prepared = [
+        _presence_counts(frames, float(voxel_size_m), float(min_range_m))
+        for _point_id, frames in values
+    ]
+    results = {}
+    for index, (point_id, _frames) in enumerate(values):
+        own_presence, xyz_frames = prepared[index]
+        other_presence = [
+            item[0] for other_index, item in enumerate(prepared) if other_index != index
+        ]
+        retained = {
+            key
+            for key, count in own_presence.items()
+            if count >= int(min_presence_frames)
+            and count - max((other.get(key, 0) for other in other_presence), default=0)
+            >= int(min_advantage_frames)
+        }
+        if not retained:
+            raise ValueError(f"no position-specific component for {point_id}")
+        components = _components_3d(retained)
+        ranked = sorted(
+            components,
+            key=lambda component: (
+                sum(own_presence[key] for key in component),
+                len(component),
+                sorted(component),
+            ),
+            reverse=True,
+        )
+        selected = frozenset(ranked[0])
+        per_frame = []
+        selected_parts = []
+        for xyz in xyz_frames:
+            if not len(xyz):
+                per_frame.append(0)
+                continue
+            keys = np.floor(xyz / float(voxel_size_m)).astype(np.int64)
+            mask = np.fromiter(
+                (tuple(key) in selected for key in keys), dtype=bool, count=len(keys)
+            )
+            per_frame.append(int(mask.sum()))
+            if mask.any():
+                selected_parts.append(xyz[mask])
+        if not selected_parts:
+            raise ValueError(f"selected component is empty for {point_id}")
+        results[point_id] = PositionSpecificComponent(
+            point_id=point_id,
+            lidar_points=np.concatenate(selected_parts, axis=0),
+            points_per_frame=tuple(per_frame),
+            voxel_keys=selected,
+        )
+    return results
+
+
 def _analyze_one(
     capture,
-    own_presence,
-    other_presence,
-    xyz_frames,
+    component,
     ground_transform,
     map_rotation,
     map_translation,
     *,
-    voxel_size_m,
-    min_presence_frames,
-    min_advantage_frames,
     min_frames_with_robot,
     min_median_points,
     max_position_error_m,
 ):
-    retained = {
-        key
-        for key, count in own_presence.items()
-        if count >= min_presence_frames
-        and count - max((values.get(key, 0) for values in other_presence), default=0)
-        >= min_advantage_frames
-    }
-    if not retained:
-        raise ValueError(f"no position-specific component for {capture.point_id}")
-    components = _components_3d(retained)
-    ranked = sorted(
-        components,
-        key=lambda component: (
-            sum(own_presence[key] for key in component),
-            len(component),
-            sorted(component),
-        ),
-        reverse=True,
-    )
-    selected = ranked[0]
-    per_frame = []
-    selected_parts = []
-    for xyz in xyz_frames:
-        if not len(xyz):
-            per_frame.append(0)
-            continue
-        keys = np.floor(xyz / voxel_size_m).astype(np.int64)
-        mask = np.fromiter(
-            (tuple(key) in selected for key in keys), dtype=bool, count=len(keys)
-        )
-        per_frame.append(int(mask.sum()))
-        if mask.any():
-            selected_parts.append(xyz[mask])
-    if not selected_parts:
-        raise ValueError(f"selected component is empty for {capture.point_id}")
-    lidar_points = np.concatenate(selected_parts, axis=0)
+    per_frame = component.points_per_frame
+    lidar_points = component.lidar_points
     center_lidar = np.median(lidar_points, axis=0)
     center_ground = transform_xyz(center_lidar.reshape(1, 3), ground_transform)[0]
     center_training = map_rotation @ center_ground[:2] + map_translation
@@ -185,7 +225,7 @@ def _analyze_one(
         "points_per_frame_p10": float(np.percentile(per_frame, 10)),
         "points_per_frame_median": median_points,
         "points_per_frame_p90": float(np.percentile(per_frame, 90)),
-        "component_voxels": int(len(selected)),
+        "component_voxels": int(len(component.voxel_keys)),
         "failure_reasons": failure_reasons,
         "verdict": "PASS" if not failure_reasons else "FAIL",
     }
@@ -225,22 +265,20 @@ def analyze_robot_coverage(
         if isinstance(number, bool) or int(number) != number or int(number) <= 0:
             raise ValueError(f"{name} must be a positive integer")
     map_rotation, map_translation = _map_transform(map_transform)
-    prepared = [
-        _presence_counts(value.frames, float(voxel_size_m), 0.05) for value in values
-    ]
+    components = extract_position_specific_components(
+        ((value.point_id, value.frames) for value in values),
+        voxel_size_m=float(voxel_size_m),
+        min_presence_frames=int(min_presence_frames),
+        min_advantage_frames=int(min_advantage_frames),
+    )
     points = {}
-    for index, capture in enumerate(values):
+    for capture in values:
         points[capture.point_id] = _analyze_one(
             capture,
-            prepared[index][0],
-            [item[0] for other_index, item in enumerate(prepared) if other_index != index],
-            prepared[index][1],
+            components[capture.point_id],
             ground_transform,
             map_rotation,
             map_translation,
-            voxel_size_m=float(voxel_size_m),
-            min_presence_frames=int(min_presence_frames),
-            min_advantage_frames=int(min_advantage_frames),
             min_frames_with_robot=int(min_frames_with_robot),
             min_median_points=int(min_median_points),
             max_position_error_m=float(max_position_error_m),
