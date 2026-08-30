@@ -1,6 +1,7 @@
 import importlib.util
 from pathlib import Path
 import tempfile
+import struct
 import unittest
 
 import numpy as np
@@ -15,6 +16,27 @@ SPEC.loader.exec_module(CAPTURE)
 POINT_DTYPE = np.dtype(
     [("x", "<f4"), ("y", "<f4"), ("z", "<f4"), ("intensity", "<f4"), ("tag", "u1"), ("line", "u1"), ("timestamp", "<f8")]
 )
+
+
+class FakeNodeProxy:
+    def requestTopic(self, _caller_id, _topic, _protocols):
+        return [1, "ready", ["TCPROS", "127.0.0.1", 45678]]
+
+
+class FakeSocket:
+    def __init__(self, payloads):
+        header = b"publisher"
+        chunks = [struct.pack("<I", len(header)), header]
+        for payload in payloads:
+            chunks.extend((struct.pack("<I", len(payload)), payload))
+        self.buffer = bytearray(b"".join(chunks))
+        self.closed = False
+
+    def settimeout(self, _value): pass
+    def sendall(self, _value): pass
+    def recv(self, size):
+        value = bytes(self.buffer[:size]); del self.buffer[:size]; return value
+    def close(self): self.closed = True
 
 
 class RawSequenceTests(unittest.TestCase):
@@ -86,6 +108,56 @@ class RawSequenceTests(unittest.TestCase):
         self.assertGreaterEqual(expected["estimated_peak_bytes"], expected["raw_sequence_bytes"] * 3)
         with self.assertRaises(ValueError):
             preflight(400, 20_000, POINT_DTYPE.itemsize)
+
+    def test_callable_batch_capture_returns_frames_times_rate_and_closes_socket(self):
+        """Catches the deployment command needing a second TCPROS implementation."""
+        capture = getattr(CAPTURE, "capture_pointcloud_frames", None)
+        self.assertIsNotNone(capture, "capture_pointcloud_frames is missing")
+        sock = FakeSocket((b"a", b"b", b"c"))
+        decoded = iter(
+            (
+                ({"seq": 1}, np.zeros(2, dtype=POINT_DTYPE)),
+                ({"seq": 2}, np.zeros(3, dtype=POINT_DTYPE)),
+                ({"seq": 3}, np.zeros(4, dtype=POINT_DTYPE)),
+            )
+        )
+        times = iter((1.0, 1.1, 1.2))
+
+        result = capture(
+            "http://publisher:1234/",
+            "/livox/lidar",
+            3,
+            server_proxy_factory=lambda _uri: FakeNodeProxy(),
+            connect=lambda _address, timeout: sock,
+            clock=lambda: next(times),
+            decode=lambda _payload: next(decoded),
+        )
+
+        self.assertEqual([len(frame) for frame in result["frames"]], [2, 3, 4])
+        self.assertEqual(
+            [item["receive_monotonic_s"] for item in result["metadata"]],
+            [1.0, 1.1, 1.2],
+        )
+        self.assertAlmostEqual(result["capture_rate_hz"], 10.0)
+        self.assertTrue(sock.closed)
+
+    def test_callable_batch_capture_closes_socket_on_decode_error(self):
+        """Catches a failed batch leaving the publisher connection open."""
+        capture = getattr(CAPTURE, "capture_pointcloud_frames", None)
+        self.assertIsNotNone(capture, "capture_pointcloud_frames is missing")
+        sock = FakeSocket((b"bad",))
+
+        with self.assertRaisesRegex(ValueError, "decode failed"):
+            capture(
+                "http://publisher:1234/",
+                "/livox/lidar",
+                1,
+                server_proxy_factory=lambda _uri: FakeNodeProxy(),
+                connect=lambda _address, timeout: sock,
+                decode=lambda _payload: (_ for _ in ()).throw(ValueError("decode failed")),
+            )
+
+        self.assertTrue(sock.closed)
 
 
 if __name__ == "__main__":
