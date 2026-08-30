@@ -9,6 +9,8 @@
 - 分段自动归零/失能校正到QR13二维码中心后，定位score恢复约0.997且QR_STRONG/TRACKING/INSIDE。第二条QR13→QR12完整路线桥始终ONLINE、generation1/reconnect0，进入QR_LONGITUDINAL_SEARCH、QR_SCORE_HOLD后ARRIVED，QR12 score约0.9975。
 - ARRIVED连续10个0.5 s样本均enabled=true；底层`/t4b/state`确认cmd/odom `vx=0,w=0`。随后网页手动Stop在约2 s内STOPPED_DISABLED，底层enabled=false且线角速度仍全0。
 - 合并main首次启动正式8766并接入现有浏览器后，持续大点云WebSocket序列化使旧0.75 s远端bridge回收阈值误触发PROTOCOL_EOF；机器人始终失能零速。新增RED/GREEN默认阈值测试，将进程回收调为5.0 s而保留0.50 s速度TTL，完整280项通过。
+- 部署新远端脚本后正式8766在现有浏览器WebSocket和API采样负载下连续30/30样本ONLINE、generation1/reconnect0，LiDAR ONLINE、prior FRESH、TRACKING、INSIDE、alarm=false。
+- 正式QR12原地Go to验证页面就绪门：enable回执前can_goto=false，底盘确认enabled后连续true；请求进入QR_SCORE_VERIFY后ARRIVED，score约0.9995。ARRIVED保持3秒enabled+cmd/odom全0，最终人工Stop后STOPPED_DISABLED、enabled=false、cmd/odom全0。
 
 - 用户点击QR12并Go to。API证据为selected/active target=00000012，随后STOPPED_DISABLED/error=CHASSIS_DISABLED，说明网页已发令而底盘在引导初期失能。
 - 正式supervisor达generation9/reconnect8，且heartbeat线程在closed stdin上有未捕获ValueError。

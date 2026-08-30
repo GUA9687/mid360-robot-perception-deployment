@@ -4,7 +4,7 @@
 
 ## 已完成
 
-### Phase 16 Go to刷新与任务后保持使能（候选实机通过，待合并正式端口）
+### Phase 16 Go to刷新与任务后保持使能（已合并运行）
 
 - 网页点击确实会发送Go to；旧故障是0.25 s刷新与0.25 s速度TTL无调度余量，远端watchdog会零速并disable。
 - 控制刷新改为0.10 s，速度TTL为0.50 s；远端桥进程回收阈值为5.0 s，失联时仍先在0.50 s零速失能，不重放旧速度、不自动重新使能。
@@ -13,6 +13,7 @@
 - 8876从QR13到QR12完整运行：桥始终generation1/reconnect0，经过转向、接近、二维码搜索和score hold后ARRIVED，score约0.9975。
 - ARRIVED后连续5秒保持enabled=true且cmd/odom线角速度全0；随后手动停止正确变为STOPPED_DISABLED、enabled=false、VCU无故障。
 - 完整280项测试、compileall、JS和diff检查通过；机器人端脚本已加入WebSocket计算抖动回归。
+- main已到`bc64620`，正式8766在现有浏览器WebSocket负载下连续30秒保持ONLINE/generation1/reconnect0；正式QR12 Go to进入ARRIVED并保持使能零速，最终人工Stop后失能零速。
 
 ### Phase 15 控制桥自动重连 Supervisor（已合并运行）
 

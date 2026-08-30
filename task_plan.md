@@ -6,7 +6,7 @@
 
 ## Next Step
 
-Phase 16已完成Go to不动根因诊断与代码修复：0.10 s刷新、0.50 s速度TTL、5.0 s本地遥测阈值，移除高频成功ACK，并同步`can_goto`与真实底盘门。下一步8876再次实际Go to验收。
+Phase 16已完成并部署：Go to真实运动、任务后保持使能零速、手动Stop失能、正式8766浏览器负载均已验收。下一步按用户优先级继续完善围栏报警联动或二维码地图标定。
 
 ## Current Phase
 
@@ -21,9 +21,9 @@ Phase 16：Go to速度刷新与任务后保持使能。
 - [x] 确认正常ARRIVED本应保持enabled+zero，当前disable是watchdog/桥重连失效保护。
 - [x] TDD修复0.10 s刷新、0.50 s速度TTL、5.0 s本地遥测阈值、closed-stdin异常、高频ACK反压和Go to按钮就绪门。
 - [x] 8876真实Go to及任务后enabled+zero验收。
-- [ ] 合并main、部署正式8766并复测。
+- [x] 合并main、部署正式8766并复测。
 
-**Status:** in_progress
+**Status:** complete — main bc64620，正式8766 PID46088，bridge ONLINE/generation1/reconnect0，机器人失能零速
 
 ### Phase 15：机器人控制桥自动重连 Supervisor
 
