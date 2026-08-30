@@ -395,3 +395,10 @@
 - RED后提取`probe_pointcloud()`，旧探针CLI保持兼容；定向4项通过，提交`14745cb`。
 - RED后实现`mid360_deploy.py preflight`、ROS Master自动发现、验证、场地目录和原子JSON输出；定向11项通过，提交`718e398`。
 - 真实命令对`/livox/lidar`读取30/30帧，频率10.0056 Hz，点数中位19968；site/report JSON可解析，244096字节快照可用`allow_pickle=False`加载。
+
+# 2026-08-30 Public Deployment Step 2
+
+- 写入空场背景规格和计划，提交`3d084e8`。
+- RED后提取`capture_pointcloud_frames()`，保存receive monotonic时间并保持旧CLI兼容；5项通过，提交`3facb0a`。
+- RED后实现`capture-background --site`、两批150帧、300帧合并、10 cm/50%背景、SHA-256报告、site工件索引和失败不覆盖；定向21项通过，提交`0cf1d2d`。
+- 未在未确认空场的现场重新采集。使用既有300帧正式空场离线重建，3191个voxel keys、presence counts、threshold和全部参数与生产背景相等。

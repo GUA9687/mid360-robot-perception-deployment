@@ -346,3 +346,5 @@
 - 新入口 `mid360_deploy.py preflight` 通过ROS Master的`getPublishedTopics/lookupNode`自动发现并验证PointCloud2发布者。
 - 步骤1输出固定为每场地目录下的`site.json`、`preflight_snapshot.npz`和`preflight_report.json`；后续命令只读取site ID，不重复输入ROS参数。
 - 当前真实验收为30/30帧、10.0056 Hz、点数中位19968；字段含x/y/z/intensity/tag/line/timestamp，快照可用`allow_pickle=False`加载。
+- `capture-background`复用site配置，固定两批150帧；每帧metadata保存本机单调接收时间，跨批次时间不递增时拒绝替换正式背景。
+- 背景参数固定为10 cm、50%帧出现率、5 cm最小距离。使用既有300帧空场离线重建得到3191个体素，voxel keys、presence counts、threshold和参数均与生产背景完全相同。

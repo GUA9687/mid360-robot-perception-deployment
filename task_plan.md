@@ -6,7 +6,7 @@
 
 ## Next Step
 
-公开部署步骤1已实现并通过真实点云验收。下一步设计并实现 `capture-background --site <site>`，直接复用步骤1生成的 `site.json`。
+公开部署步骤1和步骤2已实现。下一步设计`calibrate-ground --site <site>`，从`empty_sequence.npz`拟合地面并生成`ground_transform.json`。
 
 ## Current Phase
 
@@ -24,6 +24,17 @@
 - [x] README加入可直接执行的第一步。
 
 **Status:** complete — 真实30/30帧、10.006 Hz、点数中位19968，三份输出均验证可读
+
+### Public Deployment Step 2：空场背景
+
+- [x] 设计`capture-background --site`和三份输出。
+- [x] 提取可调用的150帧批采集函数并保持旧CLI兼容。
+- [x] 实现两批采集、300帧合并和时间顺序检查。
+- [x] 固定生成10 cm/50%背景并更新site工件索引。
+- [x] 测试失败不覆盖已有正式背景。
+- [x] 使用既有300帧空场重建，3191个voxel key和presence count与生产背景完全一致。
+
+**Status:** complete — 定向21项通过，离线重建与生产背景逐项相等；真实新场地采集等待该场地空场时运行
 
 ### Phase 18：多角度机器人聚类识别与完整采样
 

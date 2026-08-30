@@ -37,6 +37,25 @@ outputs/sites/my_site/preflight_report.json
 
 终端显示 `[PASS] Mid-360 point cloud is ready` 后，才进入空场背景采集。
 
+## 新场地部署：步骤 2，建立空场背景
+
+确认场地内没有机器人和人员后执行：
+
+```powershell
+work\.venv-rerun\Scripts\python.exe work\mid360_deploy.py `
+  capture-background --site my_site
+```
+
+命令自动读取步骤1的`site.json`，按两批各150帧采集并合并为300帧，使用10 cm体素和50%帧出现率生成：
+
+```text
+outputs/sites/my_site/empty_sequence.npz
+outputs/sites/my_site/background.npz
+outputs/sites/my_site/background_report.json
+```
+
+终端显示 `[PASS] Empty-scene background created` 后，进入地面坐标拟合。
+
 ## 目录
 
 ```text
