@@ -23,7 +23,7 @@ Phase 14：身份拒绝与二维码局部精定位。
 - [x] 比较2–3种感知拒绝和局部搜索方案，确认保守身份门＋软模板；局部搜索只做前后直线位移，人员负样本放最后。
 - [ ] 用户确认后按TDD实现、离线回归、无运动验证和分级现场验证。
 
-**Status:** in_progress — Task2保守LOST与soft compatibility完成，提交后进入Task3遥测质量合同
+**Status:** in_progress — Task3遥测质量合同完成，完整回归后提交并进入Task4 score窗口
 
 ### Phase 13：底盘停止与二维码归位引导
 

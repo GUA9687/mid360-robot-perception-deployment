@@ -46,6 +46,7 @@ class RobotTelemetry:
     location_xy: tuple[float, float] | None
     theta: float | None
     location_score: float | None
+    location_received_at: float | None
     qr_initialized: bool
     chassis_enabled: bool
     chassis_speed_mps: float | None
@@ -56,13 +57,14 @@ class RobotTelemetry:
     move_state: str
     detected_qr_id: str | None = None
     detected_qr_xy: tuple[float, float] | None = None
+    detected_qr_yaw: float | None = None
     qr_detected_at: float | None = None
 
     @classmethod
     def ready(cls, *, timestamp, xy, theta, location_score, chassis_enabled):
         return cls(
             timestamp=float(timestamp),connected=True,location_xy=tuple(map(float,xy)),theta=float(theta),
-            location_score=float(location_score),qr_initialized=True,chassis_enabled=bool(chassis_enabled),
+            location_score=float(location_score),location_received_at=float(timestamp),qr_initialized=True,chassis_enabled=bool(chassis_enabled),
             chassis_speed_mps=0.0,cmd_speed_mps=0.0,chassis_angular_speed_radps=0.0,cmd_angular_speed_radps=0.0,
             vcu_safe=True,move_state="finish",
         )
@@ -92,6 +94,17 @@ class RobotControlSnapshot:
     selected_target: str | None
     active_target: str | None
     localization_source: str
+    location_x_m: float | None
+    location_y_m: float | None
+    location_yaw_deg: float | None
+    location_score: float | None
+    location_age_s: float | None
+    score_qualified: bool
+    qr_age_s: float | None
+    qr_fresh: bool
+    identity_anchor_level: str
+    identity_reason: str
+    candidate_count: int
     chassis_enabled: bool | None
     qr_detected: str | None
     distance_to_target_m: float | None
@@ -353,12 +366,26 @@ class RobotRecoveryCoordinator:
             distance = math.dist(self._observation.training_xy, (target.x_m, target.y_m))
         state = self._state.value
         alarm_active=bool(self._observation and self._observation.alarm_active)
+        location_age=None if telemetry is None or telemetry.location_received_at is None else telemetry.timestamp-telemetry.location_received_at
+        qr_age=None if telemetry is None or telemetry.qr_detected_at is None else telemetry.timestamp-telemetry.qr_detected_at
+        location_xy=None if telemetry is None else telemetry.location_xy
         return RobotControlSnapshot(
             connection="ONLINE" if telemetry and telemetry.connected else "OFFLINE",
             state=state,
             selected_target=self._selected_target,
             active_target=self._active_target,
             localization_source="MID360_EXTERNAL" if self._state is RobotControlState.EXTERNAL_GUIDANCE else "QR_ODOM_IMU",
+            location_x_m=None if location_xy is None else location_xy[0],
+            location_y_m=None if location_xy is None else location_xy[1],
+            location_yaw_deg=None if telemetry is None or telemetry.theta is None else math.degrees(telemetry.theta),
+            location_score=None if telemetry is None else telemetry.location_score,
+            location_age_s=location_age,
+            score_qualified=bool(telemetry and telemetry.location_score is not None and telemetry.location_score>=.90),
+            qr_age_s=qr_age,
+            qr_fresh=bool(qr_age is not None and 0.0<=qr_age<=.30),
+            identity_anchor_level="NONE",
+            identity_reason="",
+            candidate_count=0,
             chassis_enabled=None if telemetry is None else telemetry.chassis_enabled,
             qr_detected=None if telemetry is None else telemetry.detected_qr_id,
             distance_to_target_m=distance,

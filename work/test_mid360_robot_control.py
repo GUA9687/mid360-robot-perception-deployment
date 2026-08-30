@@ -193,6 +193,21 @@ class RobotRecoveryCoordinatorTests(unittest.TestCase):
         self.assertEqual((result.accepted,result.error),(False,"GEOFENCE_ALARM"))
         self.assertEqual(bridge.commands,[])
 
+    def test_snapshot_exposes_internal_location_score_yaw_and_qr_freshness(self):
+        bridge=FakeBridge();bridge.telemetry=replace(bridge.telemetry,timestamp=10.0,location_xy=(-.0023,1.0151),theta=-2.26895,location_score=.99963,location_received_at=9.80,detected_qr_id="00000021",detected_qr_xy=(-.0023,1.0151),detected_qr_yaw=-2.26726,qr_detected_at=9.90)
+        control=RobotRecoveryCoordinator(bridge,effective_contains=lambda _xy:True)
+        snapshot=control.snapshot()
+        self.assertAlmostEqual(snapshot.location_x_m,-.0023)
+        self.assertAlmostEqual(snapshot.location_y_m,1.0151)
+        self.assertAlmostEqual(snapshot.location_yaw_deg,-129.999,places=2)
+        self.assertAlmostEqual(snapshot.location_score,.99963)
+        self.assertAlmostEqual(snapshot.location_age_s,.20)
+        self.assertTrue(snapshot.score_qualified)
+        self.assertAlmostEqual(snapshot.qr_age_s,.10)
+        self.assertTrue(snapshot.qr_fresh)
+        self.assertEqual(snapshot.identity_anchor_level,"NONE")
+        self.assertEqual(snapshot.candidate_count,0)
+
     def test_direct_controller_completes_synthetic_qr21_without_disable(self):
         controller=ExternalGuidanceController(GuidanceConfig.from_json(Path(__file__).parent/"config"/"mount_v2_external_guidance.json"))
         bridge=FakeBridge();bridge.telemetry=replace(bridge.telemetry,theta=1.4974,chassis_speed_mps=0.0,cmd_speed_mps=0.0)

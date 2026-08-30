@@ -1,13 +1,15 @@
 import io
+import threading
 import unittest
+from unittest import mock
 
 try:
-    from robot_motion.mid360_ros2_bridge import dispatch, enforce_velocity_expiry, run_bridge
+    from robot_motion.mid360_ros2_bridge import RclpyRosAdapter,dispatch, enforce_velocity_expiry, run_bridge
 except (ImportError, ModuleNotFoundError):
     try:
-        from work.robot_motion.mid360_ros2_bridge import dispatch, enforce_velocity_expiry, run_bridge
+        from work.robot_motion.mid360_ros2_bridge import RclpyRosAdapter,dispatch, enforce_velocity_expiry, run_bridge
     except (ImportError, ModuleNotFoundError):
-        dispatch = enforce_velocity_expiry = run_bridge = None
+        RclpyRosAdapter=dispatch = enforce_velocity_expiry = run_bridge = None
 
 
 class FakeAdapter:
@@ -47,6 +49,14 @@ class RobotBridgeTests(unittest.TestCase):
         adapter.velocity_deadline=.2
         self.assertTrue(enforce_velocity_expiry(adapter,now=.21))
         self.assertEqual(adapter.calls[-2:],[("velocity",0.0,0.0),("disable",)])
+
+    def test_remote_telemetry_preserves_location_age_and_qr_yaw(self):
+        adapter=object.__new__(RclpyRosAdapter);adapter._lock=threading.RLock();adapter._location=(99.8,-.0023,1.0151,-2.26895,.99963);adapter._qr=(99.9,"00000021",-.0023,1.0151,-2.26726);adapter._move_state="finish";adapter._cmd_speed=0.0;adapter._chassis={};adapter._vcu={}
+        with mock.patch("work.robot_motion.mid360_ros2_bridge.time.monotonic",return_value=100.0):
+            telemetry=adapter.telemetry()
+        self.assertAlmostEqual(telemetry["location"]["age_s"],.20)
+        self.assertAlmostEqual(telemetry["detected_qr"]["age_s"],.10)
+        self.assertAlmostEqual(telemetry["detected_qr"]["yaw"],-2.26726)
 
 
 if __name__ == "__main__": unittest.main()

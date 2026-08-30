@@ -26,6 +26,8 @@
 - 新增soft测试时补丁一度把旧candidate helper return放到新函数后，导致5个旧测试fixture返回None；定位为测试文件结构错误并只修测试helper，未改生产逻辑，15项随后全绿。
 - Task2离线证据完成：930帧无锚动态回放0 TRACKING；七点QR强锚核心点QR21/13/12/18均99%，QR14/17保留碎裂限制。保存两个ignored JSON报告，未提交大工件。
 - Task2最终组合验证首次因PowerShell foreach后直接管道语法在测试前退出；无副作用，改用 `$rows` 收集后重新执行。
+- Task3 RED复现location receipt/QR yaw/控制快照字段缺失；保持既有 `qr_detected_at` 命名后实现本机时钟转换、x/y/yaw/score/age/fresh/qualified快照。bridge/control27项和机器人端telemetry字符化测试GREEN。
+- 机器人端字符化测试初次大补丁因单/双引号上下文不匹配整体未应用；拆为精确导入和测试插入补丁后通过，无生产文件部分写入。
 
 ## 2026-08-29：启动底盘停止与二维码归位引导
 

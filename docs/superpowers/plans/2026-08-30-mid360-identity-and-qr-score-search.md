@@ -175,23 +175,23 @@ git commit -m "fix: prevent unanchored robot ID takeover"
 - Extends `RobotTelemetry` with `location_received_at`, `qr_yaw`, and existing QR receipt age.
 - Extends `RobotControlSnapshot` with `location_x_m`, `location_y_m`, `location_yaw_deg`, `location_score`, `location_age_s`, `score_qualified`, `qr_age_s`, `qr_fresh`, `identity_anchor_level`, `identity_reason`, and `candidate_count`.
 
-- [ ] **Step 1: Write RED bridge conversion tests**
+- [x] **Step 1: Write RED bridge conversion tests**
 
 Feed one complete real-shaped telemetry payload with location `x=-.0023,y=1.0151,theta=-2.26895,score=.99963,age_s=.02` and detected QR21 age `.03`. Assert exact converted receipt times and snapshot fields. Add malformed/NaN/negative-age cases that return unavailable fields instead of invented zeros.
 
-- [ ] **Step 2: Verify RED**
+- [x] **Step 2: Verify RED**
 
 Run bridge/control tests; require missing attributes rather than fixture errors.
 
-- [ ] **Step 3: Implement receipt-time fields and snapshot**
+- [x] **Step 3: Implement receipt-time fields and snapshot**
 
 Use Windows local monotonic receipt time as the only clock domain. Store `location_received_at=timestamp-location.age_s` and existing `qr_detected_at`. `score_qualified` is display-only `score>=.90`; it does not imply fresh QR.
 
-- [ ] **Step 4: Verify remote bridge compatibility**
+- [x] **Step 4: Verify remote bridge compatibility**
 
 No robot-side protocol field addition is needed because remote telemetry already contains location XY/theta/score/age and detected QR XY/yaw/age. Compile the local/remote script and prove old complete payloads still decode.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```powershell
 git add work/robot_motion/mid360_ros2_bridge.py work/mid360_robot_bridge.py work/mid360_robot_control.py work/test_mid360_ros2_bridge.py work/test_mid360_robot_bridge.py work/test_mid360_robot_control.py

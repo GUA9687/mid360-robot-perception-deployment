@@ -99,15 +99,17 @@ class SshRobotBridgeClient:
         qr_xy=None if not qr else (self._finite(qr.get("x")),self._finite(qr.get("y")))
         if qr_xy and None in qr_xy: qr_xy=None
         timestamp=self.clock()
+        location_age=self._finite(loc.get("age_s"));location_received_at=None if location_age is None or location_age<0 else timestamp-location_age
+        qr_age=None if not qr else self._finite(qr.get("age_s"));qr_detected_at=None if qr_age is None or qr_age<0 else timestamp-qr_age
         return RobotTelemetry(
             timestamp=timestamp,connected=bool(value.get("connected")),location_xy=xy,theta=self._finite(loc.get("theta")),
-            location_score=self._finite(loc.get("score")),qr_initialized=bool(value.get("qr_initialized")),
+            location_score=self._finite(loc.get("score")),location_received_at=location_received_at,qr_initialized=bool(value.get("qr_initialized")),
             chassis_enabled=bool(chassis.get("enabled")),chassis_speed_mps=abs(self._finite(odom.get("vx"),0.0)),
             cmd_speed_mps=abs(self._finite(value.get("cmd_speed_mps"),0.0)),
             chassis_angular_speed_radps=abs(self._finite(odom.get("w"),0.0)),cmd_angular_speed_radps=abs(self._finite(cmd.get("w"),0.0)),
             vcu_safe=not any(bool(vcu.get(k)) for k in ("estop","front_bumper","rear_bumper")),move_state=str(value.get("move_state") or ""),
             detected_qr_id=None if not qr else str(qr.get("code_id")),detected_qr_xy=qr_xy,
-            qr_detected_at=None if not qr else timestamp-self._finite(qr.get("age_s"),0.0),
+            detected_qr_yaw=None if not qr else self._finite(qr.get("yaw")),qr_detected_at=qr_detected_at,
         )
 
     def send(self, kind, **payload):
