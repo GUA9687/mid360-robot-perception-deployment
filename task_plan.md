@@ -6,7 +6,7 @@
 
 ## Next Step
 
-Phase 14软件、QR21无运动、±3/±6/±9 cm实机、横向证据门和浏览器验收已完成。下一步本地fast-forward合并到`main`，重跑合并后完整验证并重启正式8766；人员负样本按用户指令延后且不阻塞本次合并。
+Phase 14已本地fast-forward合并到`main`，合并后250项测试通过，正式8766为LiDAR ONLINE/prior FRESH/TRACKING/QR_STRONG/INSIDE且alarm=false，机器人最终失能零速。下一项只是非阻塞的人员负样本采集与权重标定。
 
 ## Current Phase
 

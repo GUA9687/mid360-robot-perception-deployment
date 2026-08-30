@@ -4,7 +4,7 @@
 
 ## 已完成
 
-### Phase 14 身份拒绝与二维码局部精定位（待合并部署）
+### Phase 14 身份拒绝与二维码局部精定位（已合并运行）
 
 - 新增 `QR_STRONG / PRIOR_STRONG / PRIOR_WEAK / NONE` 身份锚点；无锚和弱锚在 LOST 后不得重建机器人 ID，人形外形候选只作软相容性成本。
 - 930 帧无锚动态回放为 0 TRACKING；QR 强锚正样本在 QR21/13/12/18 为 99% TRACKING，碎裂点保守拒识而不接管其他候选。
@@ -63,8 +63,8 @@
 | 世界坐标 | 右手系、Z 轴向上、单位米 |
 | Rerun | CLI/SDK 0.36.3，绑定 `127.0.0.1` |
 | 当前模式 | 外部监控与报警；报警不会自动控制机器人 |
-| 当前分支 | `codex/identity-qr-score-search`，Phase 14待本地fast-forward到`main` |
-| 完整测试 | 249/249，加Python/JS/diff/browser验证 |
+| 当前分支 | `main`，Phase 14已本地fast-forward合并 |
+| 完整测试 | 250/250，加Python/JS/diff/browser验证 |
 | 正式项目根 | `C:\CODE\mid360雷达` |
 | 跟踪状态码 | `0 UNINITIALIZED / 1 TRACKING / 2 COASTING / 3 LOST / 4 IDENTITY_UNCERTAIN` |
 | 跟踪 v2 验收 | QR18→QR21 为 499/500 TRACKING，跨度 2.761 m，最大跳变 9.71 cm |
@@ -74,7 +74,7 @@
 
 ## 当前唯一下一步
 
-保留用户运行时 `mount-v2-web-0002` 围栏和审计文件，将 Phase 14 功能分支本地fast-forward到 `main`，在合并结果上重跑249项完整测试，然后重启正式8766并确认机器人最终失能零速。
+Phase 14已合并到`main`，合并后250项完整测试通过，正式8766已重启且机器人失能零速。后续非阻塞任务是在现场有人配合时采集人员负样本，用于软相容性权重标定；无/弱锚不重建ID的保守安全合同不变。
 
 完成标准：
 

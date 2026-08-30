@@ -44,6 +44,9 @@
 - 横向证据13样本/0.605 s：forward中位数-2.21 mm、lateral中位数11.47 mm，因`LATERAL_ERROR_TOO_SMALL`标记NOT_APPLICABLE，未发旋转。
 - 8876浏览器desktop和390x844通过；选择QR21不发命令，WebSocket重载后序列继续增长，console无warning/error。完整验证升至249项GREEN，compileall/node/diff全通过。
 - 用户明确允许自动优化、迭代和本地合并；人员负样本保留为最后的未来任务，本次不采集且不阻塞main/8766部署。
+- `main` 从`f88c8b5` fast-forward到`d7c499e`，运行时 `mount-v2-web-0002` 围栏、audit、backup和evidence均未覆盖。合并后250/250、compileall、node check、diff check通过。
+- 旧8766 PID11632经命令行身份核对后停止，正式新服务PID42136从`main d7c499e`启动。最终live为LiDAR ONLINE、prior FRESH、TRACKING、QR_STRONG、QR21 score约99.97%、INSIDE、alarm=false、围栏`mount-v2-web-0002`。
+- 最终机器人底层为`enabled=false`、cmd/odom `vx=0,w=0`、VCU estop/前后bumper全false；候选8876已关闭，远端仅剩正式8766所属的一个bridge进程。
 
 ## 2026-08-29：启动底盘停止与二维码归位引导
 
