@@ -1,6 +1,7 @@
 """User-facing deployment commands for a new Mid-360 monitoring site."""
 
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -13,8 +14,30 @@ import xmlrpc.client
 
 try:
     from ros1_topic_probe import probe_pointcloud
+    from ros1_background_capture import (
+        capture_pointcloud_frames,
+        load_raw_sequence_npz,
+        save_raw_sequence_npz,
+    )
+    from mid360_background import (
+        build_voxel_background,
+        load_background_npz,
+        save_background_npz,
+        valid_xyz_mask,
+    )
 except ModuleNotFoundError:
     from work.ros1_topic_probe import probe_pointcloud
+    from work.ros1_background_capture import (
+        capture_pointcloud_frames,
+        load_raw_sequence_npz,
+        save_raw_sequence_npz,
+    )
+    from work.mid360_background import (
+        build_voxel_background,
+        load_background_npz,
+        save_background_npz,
+        valid_xyz_mask,
+    )
 
 
 POINTCLOUD2_TYPE = "sensor_msgs/PointCloud2"
@@ -196,6 +219,154 @@ def run_preflight(
         shutil.rmtree(stage, ignore_errors=True)
 
 
+def _read_json(path, code):
+    try:
+        value = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise PreflightError(code, str(error)) from error
+    if not isinstance(value, dict):
+        raise PreflightError(code, f"{path} must contain a JSON object")
+    return value
+
+
+def _sha256(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def run_background_capture(
+    site,
+    output_root,
+    *,
+    discover=discover_pointcloud_source,
+    capture=capture_pointcloud_frames,
+):
+    """Capture two bounded batches and publish one selected empty-scene model."""
+    site = str(site)
+    if SITE_ID_PATTERN.fullmatch(site) is None:
+        raise PreflightError("INVALID_SITE_ID", "Invalid site ID")
+    site_dir = Path(output_root) / site
+    site_path = site_dir / "site.json"
+    preflight_path = site_dir / "preflight_report.json"
+    if not site_path.is_file() or not preflight_path.is_file():
+        raise PreflightError("SITE_NOT_FOUND", f"Step 1 outputs are missing for {site}")
+    site_config = _read_json(site_path, "SITE_NOT_FOUND")
+    preflight = _read_json(preflight_path, "PREFLIGHT_NOT_PASSED")
+    if preflight.get("result") != "PASS":
+        raise PreflightError("PREFLIGHT_NOT_PASSED", "Step 1 result is not PASS")
+    pointcloud = site_config.get("pointcloud", {})
+    try:
+        master_uri = pointcloud["master_uri"]
+        publisher_node = pointcloud["publisher_node"]
+        topic = pointcloud["topic"]
+    except KeyError as error:
+        raise PreflightError("SITE_NOT_FOUND", f"Missing pointcloud field {error}") from error
+
+    stage = Path(output_root) / f".{site}.background-{uuid.uuid4().hex}"
+    stage.mkdir(parents=True)
+    try:
+        source = discover(master_uri, publisher_node, topic)
+        batch_summaries = []
+        all_times = []
+        part_paths = []
+        for batch_index in range(2):
+            try:
+                result = capture(source["node_uri"], topic, 150)
+            except Exception as error:
+                raise PreflightError("POINTCLOUD_TIMEOUT", str(error)) from error
+            frames = result.get("frames", [])
+            metadata = result.get("metadata", [])
+            times = [float(value) for value in result.get("receive_times", [])]
+            if len(frames) != 150 or len(metadata) != 150 or len(times) != 150:
+                raise PreflightError(
+                    "FRAME_COUNT_MISMATCH",
+                    f"Batch {batch_index + 1} did not contain 150 frames",
+                )
+            part_path = stage / f"empty_part{batch_index + 1}_150frames.npz"
+            save_raw_sequence_npz(part_path, frames, metadata)
+            part_paths.append(part_path)
+            batch_summaries.append(
+                {
+                    "frames": 150,
+                    "capture_rate_hz": result.get("capture_rate_hz"),
+                    "min_interval_s": result.get("min_interval_s"),
+                    "max_interval_s": result.get("max_interval_s"),
+                }
+            )
+            all_times.extend(times)
+            frames.clear()
+            metadata.clear()
+        if any(later <= earlier for earlier, later in zip(all_times, all_times[1:])):
+            raise PreflightError(
+                "TIMESTAMP_ORDER_INVALID", "Receive times are not strictly increasing"
+            )
+
+        loaded_parts = [load_raw_sequence_npz(path) for path in part_paths]
+        frames = [frame for part in loaded_parts for frame in part["frames"]]
+        metadata = [item for part in loaded_parts for item in part["metadata"]]
+        if len(frames) != 300:
+            raise PreflightError("FRAME_COUNT_MISMATCH", "Merged sequence is not 300 frames")
+        raw_stage = stage / "empty_sequence.npz"
+        background_stage = stage / "background.npz"
+        report_stage = stage / "background_report.json"
+        save_raw_sequence_npz(raw_stage, frames, metadata)
+        model = build_voxel_background(
+            frames, voxel_size=0.10, min_presence_ratio=0.50, min_range=0.05
+        )
+        if len(model["voxel_keys"]) == 0:
+            raise PreflightError("BACKGROUND_EMPTY", "No stable background voxels")
+        save_background_npz(background_stage, model)
+
+        restored = load_raw_sequence_npz(raw_stage)
+        restored_model = load_background_npz(background_stage)
+        if len(restored["frames"]) != 300 or len(restored_model["voxel_keys"]) == 0:
+            raise PreflightError("BACKGROUND_WRITE_FAILED", "Written outputs failed validation")
+        total_points = sum(len(frame) for frame in frames)
+        valid_points = sum(
+            int(valid_xyz_mask(frame, 0.05).sum()) for frame in frames
+        )
+        batch_rates = [
+            float(item["capture_rate_hz"])
+            for item in batch_summaries
+            if item["capture_rate_hz"] is not None
+        ]
+        report = {
+            "schema": "mid360-background-report-v1",
+            "result": "PASS",
+            "site_id": site,
+            "frames_requested": 300,
+            "frames_captured": 300,
+            "batch_frames": [150, 150],
+            "batch_capture_rate_hz": batch_rates,
+            "capture_rate_hz": statistics.mean(batch_rates) if batch_rates else None,
+            "total_points": total_points,
+            "valid_points": valid_points,
+            "timestamps_strictly_increasing": True,
+            "voxel_size_m": 0.10,
+            "min_presence_ratio": 0.50,
+            "min_range_m": 0.05,
+            "threshold_count": int(model["threshold_count"]),
+            "stable_voxels": int(len(model["voxel_keys"])),
+            "raw_sequence": "empty_sequence.npz",
+            "background": "background.npz",
+            "raw_sequence_sha256": _sha256(raw_stage),
+            "background_sha256": _sha256(background_stage),
+        }
+        atomic_write_json(report_stage, report)
+        for name in ("empty_sequence.npz", "background.npz", "background_report.json"):
+            os.replace(stage / name, site_dir / name)
+        updated_site = dict(site_config)
+        updated_site["artifacts"] = {
+            **updated_site.get("artifacts", {}),
+            "empty_sequence": "empty_sequence.npz",
+            "background": "background.npz",
+            "background_report": "background_report.json",
+        }
+        atomic_write_json(site_path, updated_site)
+        return report
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)
+
+
 def build_parser():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -208,34 +379,56 @@ def build_parser():
     preflight.add_argument("--topic", required=True)
     preflight.add_argument("--samples", type=int, default=30)
     preflight.add_argument("--output-root", type=Path, default=Path("outputs/sites"))
+    background = commands.add_parser(
+        "capture-background", help="capture 300 empty-scene frames and build a background"
+    )
+    background.add_argument("--site", required=True)
+    background.add_argument("--output-root", type=Path, default=Path("outputs/sites"))
     return parser
 
 
 def main(argv=None):
     args = build_parser().parse_args(argv)
     try:
-        report = run_preflight(
-            args.site,
-            args.master_uri,
-            args.publisher_node,
-            args.topic,
-            args.samples,
-            args.output_root,
-        )
+        if args.command == "preflight":
+            report = run_preflight(
+                args.site,
+                args.master_uri,
+                args.publisher_node,
+                args.topic,
+                args.samples,
+                args.output_root,
+            )
+        else:
+            report = run_background_capture(args.site, args.output_root)
     except PreflightError as error:
         print(f"[FAIL] {error.code}\n{error}", file=sys.stderr)
         return 2
-    print("[PASS] Mid-360 point cloud is ready")
-    print(f"Site:             {report['site_id']}")
-    print(f"Topic:            {report['topic']}")
-    print(f"Frames received:  {report['frames_received']}/{report['frames_requested']}")
-    print(f"Observed rate:    {report['observed_rate_hz']:.2f} Hz")
-    print(f"Points per frame: {report['points_per_frame_median']}")
-    print(f"Report:           outputs/sites/{report['site_id']}/preflight_report.json")
-    print(
-        "Next:             python work/mid360_deploy.py "
-        f"capture-background --site {report['site_id']}"
-    )
+    if args.command == "preflight":
+        print("[PASS] Mid-360 point cloud is ready")
+        print(f"Site:             {report['site_id']}")
+        print(f"Topic:            {report['topic']}")
+        print(f"Frames received:  {report['frames_received']}/{report['frames_requested']}")
+        print(f"Observed rate:    {report['observed_rate_hz']:.2f} Hz")
+        print(f"Points per frame: {report['points_per_frame_median']}")
+        print(f"Report:           outputs/sites/{report['site_id']}/preflight_report.json")
+        print(
+            "Next:             python work/mid360_deploy.py "
+            f"capture-background --site {report['site_id']}"
+        )
+    else:
+        print("[PASS] Empty-scene background created")
+        print(f"Site:               {report['site_id']}")
+        print(f"Frames captured:    {report['frames_captured']}/{report['frames_requested']}")
+        print(f"Observed rate:      {report['capture_rate_hz']:.2f} Hz")
+        print(f"Total points:       {report['total_points']}")
+        print(f"Valid points:       {report['valid_points']}")
+        print(f"Stable voxels:      {report['stable_voxels']}")
+        print(f"Background:         outputs/sites/{report['site_id']}/background.npz")
+        print(
+            "Next:               python work/mid360_deploy.py "
+            f"calibrate-ground --site {report['site_id']}"
+        )
     return 0
 
 

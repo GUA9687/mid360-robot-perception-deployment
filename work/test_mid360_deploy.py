@@ -11,6 +11,7 @@ try:
     from mid360_deploy import (
         PreflightError,
         discover_pointcloud_source,
+        run_background_capture,
         run_preflight,
     )
 except (ImportError, ModuleNotFoundError):
@@ -18,11 +19,13 @@ except (ImportError, ModuleNotFoundError):
         from work.mid360_deploy import (
             PreflightError,
             discover_pointcloud_source,
+            run_background_capture,
             run_preflight,
         )
     except (ImportError, ModuleNotFoundError):
         PreflightError = None
         discover_pointcloud_source = None
+        run_background_capture = None
         run_preflight = None
 
 
@@ -170,6 +173,110 @@ class Mid360DeployTests(unittest.TestCase):
                 self.assertFalse(
                     (root / "failed_site" / "preflight_report.json").exists()
                 )
+
+    @staticmethod
+    def _background_site(root, site_id="empty_lab"):
+        site_dir = root / site_id
+        site_dir.mkdir()
+        (site_dir / "site.json").write_text(
+            json.dumps(
+                {
+                    "schema": "mid360-site-v1",
+                    "site_id": site_id,
+                    "pointcloud": {
+                        "master_uri": "http://master:11311/",
+                        "publisher_node": "/livox_lidar_publisher2",
+                        "topic": "/livox/lidar",
+                        "message_type": "sensor_msgs/PointCloud2",
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+        (site_dir / "preflight_report.json").write_text(
+            json.dumps({"result": "PASS"}), encoding="utf-8"
+        )
+        return site_dir
+
+    def test_background_command_captures_two_batches_and_writes_selected_model(self):
+        """Catches reverting to one 300-frame allocation or the old 5cm/70% defaults."""
+        self.assertIsNotNone(run_background_capture)
+        calls = []
+        dtype = np.dtype([("x", "<f4"), ("y", "<f4"), ("z", "<f4")])
+
+        def capture(_node_uri, _topic, count):
+            batch = len(calls)
+            calls.append(count)
+            start = batch * 15.0
+            frames = [np.array([(1.01, 2.01, 0.01)], dtype=dtype) for _ in range(count)]
+            metadata = [
+                {"seq": batch * count + index, "receive_monotonic_s": start + index * 0.1}
+                for index in range(count)
+            ]
+            return {
+                "frames": frames,
+                "metadata": metadata,
+                "receive_times": [item["receive_monotonic_s"] for item in metadata],
+                "capture_rate_hz": 10.0,
+                "min_interval_s": 0.1,
+                "max_interval_s": 0.1,
+            }
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            site_dir = self._background_site(root)
+            report = run_background_capture(
+                "empty_lab",
+                root,
+                discover=lambda *_args, **_kwargs: {
+                    "node_uri": "http://publisher:34567/",
+                    "message_type": "sensor_msgs/PointCloud2",
+                },
+                capture=capture,
+            )
+            from work.ros1_background_capture import load_raw_sequence_npz
+            from work.mid360_background import load_background_npz
+            sequence = load_raw_sequence_npz(site_dir / "empty_sequence.npz")
+            model = load_background_npz(site_dir / "background.npz")
+            updated_site = json.loads((site_dir / "site.json").read_text(encoding="utf-8"))
+
+        self.assertEqual(calls, [150, 150])
+        self.assertEqual(len(sequence["frames"]), 300)
+        self.assertEqual(model["voxel_size"], 0.10)
+        self.assertEqual(model["min_presence_ratio"], 0.50)
+        self.assertEqual(report["stable_voxels"], 1)
+        self.assertEqual(len(report["raw_sequence_sha256"]), 64)
+        self.assertEqual(updated_site["artifacts"]["background"], "background.npz")
+
+    def test_background_failure_does_not_replace_existing_outputs(self):
+        """Catches an invalid second batch destroying the last accepted background."""
+        self.assertIsNotNone(run_background_capture)
+        dtype = np.dtype([("x", "<f4"), ("y", "<f4"), ("z", "<f4")])
+        calls = []
+
+        def capture(_node_uri, _topic, count):
+            batch = len(calls); calls.append(count)
+            start = 1.0 if batch == 0 else 0.5
+            frames = [np.array([(1.0, 2.0, 0.0)], dtype=dtype) for _ in range(count)]
+            metadata = [
+                {"receive_monotonic_s": start + index * 0.001}
+                for index in range(count)
+            ]
+            return {"frames": frames, "metadata": metadata, "receive_times": [m["receive_monotonic_s"] for m in metadata], "capture_rate_hz": 10.0}
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory); site_dir = self._background_site(root)
+            (site_dir / "background.npz").write_bytes(b"accepted-background")
+            with self.assertRaises(PreflightError) as raised:
+                run_background_capture(
+                    "empty_lab", root,
+                    discover=lambda *_args, **_kwargs: {"node_uri": "http://publisher:34567/", "message_type": "sensor_msgs/PointCloud2"},
+                    capture=capture,
+                )
+            current = (site_dir / "background.npz").read_bytes()
+
+        self.assertEqual(raised.exception.code, "TIMESTAMP_ORDER_INVALID")
+        self.assertEqual(current, b"accepted-background")
 
 
 if __name__ == "__main__":
