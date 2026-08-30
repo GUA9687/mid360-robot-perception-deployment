@@ -6,13 +6,24 @@
 
 ## Next Step
 
-Phase 13已合并main并在正式8766运行。当前QR21 fresh、内部位置误差7.7 mm、QR/LiDAR差异0.119 m、底盘失能且线角速度均为0；网页使用 `mount-v2-web-0002` 围栏，LiDAR ONLINE、prior FRESH、TRACKING、INSIDE、alarm=false。下一步可选重跑一条完整自动物理路线，或进入后续功能阶段。
+Phase 14设计方向已确认：无可信锚点宁可LOST；二维码先做前后直线搜索，只有位置残差证明主要是横向偏移时，才允许用“旋转90°→横向平移→转回entry yaw”实现侧向搜索；人员负样本最后执行。下一步完成规格自审并请用户复核，复核前不改算法、不发速度。
 
 ## Current Phase
 
-Phase 13：底盘停止与二维码归位引导。
+Phase 14：身份拒绝与二维码局部精定位。
 
 ## Phases
+
+### Phase 14：远距离人体误关联与二维码局部精定位
+
+- [x] 只读复核重启后的机器人身份、二维码、location score、底盘失能/零速和正式live状态。
+- [x] 追踪候选生成、Stone Soup门控、identity association和LOST重建数据流，定位人体接管ID的条件。
+- [ ] 用现有动态/静止记录与现场短时序列量化机器人/人员候选的尺寸、高度、点数、速度、先验差异和重建门。
+- [x] 明确二维码局部搜索目标：读取 `x/y/yaw/score`，以score≥0.90为合格；纵向优先，横向残差有证据时允许旋转平移。
+- [x] 比较2–3种感知拒绝和局部搜索方案，确认保守身份门＋软模板；局部搜索只做前后直线位移，人员负样本放最后。
+- [ ] 用户确认后按TDD实现、离线回归、无运动验证和分级现场验证。
+
+**Status:** in_progress — 正式规格已写入并自审，等待用户复核书面合同
 
 ### Phase 13：底盘停止与二维码归位引导
 
@@ -189,6 +200,10 @@ Phase 13：底盘停止与二维码归位引导。
 | 外部引导只覆盖已完成二维码初始化的机器人 | 当前 EKF `init_without_qr=false` 且 `/livox_location` 不允许冷启动，第一版使用内部连续航向和外部 `x/y` |
 | 二维码接管看 fresh `/agv/result` 而非 score | 外部位置修正也会提高 EKF score，不能把 score 上升等同于二维码重新识别 |
 | 全部二维码统一调用 `/slam/move_base/move_control` | `/pose_nav` 会拒绝 QR13 的 `(0,0,0)`，不能伪造角度绕过 |
+| 无可信身份锚点时保持LOST/IDENTITY_UNCERTAIN | 用户接受“宁可暂时丢失，也不能把人认成机器人”；LOST重建必须由fresh QR、高score prior或后续物理标志授权 |
+| 二维码局部搜索纵向优先 | 默认沿entry yaw前后轴平移且angular.z=0；不把旋转本身当score搜索点 |
+| 人员负样本放在最后 | 先完成保守身份状态机、score合同、纯搜索器和无运动验收，最后用受控人员走动验证误关联拒绝 |
+| 横向偏移有证据时允许旋转平移 | 默认纵向搜索不旋转；仅当fresh QR位置残差的横向分量稳定占主导，才用90°转向实现横向平移，并在评分前恢复entry yaw |
 
 ## Errors Encountered
 
