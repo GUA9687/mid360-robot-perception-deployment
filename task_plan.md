@@ -6,7 +6,7 @@
 
 ## Next Step
 
-公开部署步骤1至步骤3已实现。下一步设计`calibrate-map --site <site>`，采集已知场地点并求解`mid360_ground → training_map`变换。
+公开部署步骤1至步骤4已实现。下一步设计`verify-coverage --site <site>`，验证训练区中心、边缘和角点的持续机器人回波。
 
 ## Current Phase
 
@@ -45,6 +45,16 @@
 - [x] 使用既有300帧空场验证，新旧高度差0.188 mm、法向差0.00399°、P95残差1.295 cm。
 
 **Status:** complete — 新拟合与正式mount-v2 ground transform高度、法向、原点和旋转一致
+
+### Public Deployment Step 4：训练场坐标标定
+
+- [x] 实现2D Kabsch刚体拟合、非共线检查、残差和runtime transform合同。
+- [x] 实现100帧稳定前景体素、唯一目标选择和ground中心精化。
+- [x] 实现交互式`calibrate-map --reference ID X Y`及原始参考序列保存。
+- [x] 实现samples/transform/report/preview、site索引和失败不覆盖。
+- [x] 合成与定向35项通过；现有七点复现旧工程变换，但机器人可见中心未通过新5/8 cm严格门。
+
+**Status:** complete — 通用标定命令完成；新部署应使用专用稳定标定目标而不是不对称机器人可见中心
 
 ### Phase 18：多角度机器人聚类识别与完整采样
 

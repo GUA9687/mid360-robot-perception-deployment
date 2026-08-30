@@ -409,3 +409,10 @@
 - RED后实现`mid360_ground_calibration.py`：确定性RANSAC、单侧支持选择、四轮协方差精化、右手变换和残差门；合成4项通过，提交`e8f6256`。
 - RED后实现`calibrate-ground --site`、transform/report/PNG、runtime loader兼容、site索引和失败不覆盖；定向20项通过，提交`536f968`。
 - 既有300帧真实数据验收：高度1.6529169 m、2025109个5 cm内点、P95 0.012952 m；相对正式transform高度差0.000188 m、法向差0.00399°、原点差0.000220 m。
+
+# 2026-08-30 Public Deployment Step 4
+
+- 写入训练场坐标标定规格和计划，提交`e3de358`。
+- RED后实现`mid360_map_calibration.py`：2D Kabsch、残差门、持续前景目标提取和歧义拒绝；5项通过，提交`c86b71f`。
+- RED后实现交互式`calibrate-map --reference ID X Y`、每点100帧、原始序列、samples/transform/report/preview、site索引和失败不覆盖；定向35项通过，提交`efe4f7f`。
+- 七点旧机器人中心复核RMSE 0.0654 m、最大0.0872 m，复现旧transform但不通过新5/8 cm门；记录为标定目标语义限制，不放宽公开流程门槛。

@@ -73,6 +73,29 @@ outputs/sites/my_site/ground_preview.png
 
 终端显示 `[PASS] Ground coordinate frame calibrated` 后，进入训练场坐标标定。
 
+## 新场地部署：步骤 4，标定训练场坐标
+
+准备三个不共线的已知场地点，然后执行：
+
+```powershell
+work\.venv-rerun\Scripts\python.exe work\mid360_deploy.py calibrate-map `
+  --site my_site `
+  --reference origin 0 0 `
+  --reference x_axis 1 0 `
+  --reference y_axis 0 1
+```
+
+程序逐点提示放置标定目标，各采集100帧，自动提取稳定前景并拟合`mid360_ground → training_map`，生成：
+
+```text
+outputs/sites/my_site/map_reference_samples.json
+outputs/sites/my_site/map_transform.json
+outputs/sites/my_site/map_report.json
+outputs/sites/my_site/map_preview.png
+```
+
+终端显示 `[PASS] Training-map calibration completed` 后，进入场地覆盖验证。
+
 ## 目录
 
 ```text
