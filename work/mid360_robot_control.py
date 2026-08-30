@@ -148,6 +148,7 @@ class RobotControlSnapshot:
 
 class RobotRecoveryCoordinator:
     ENABLE_ACK_GRACE_S = 1.0
+    LATE_ENABLE_ACK_S = 5.0
     TELEMETRY_TIMEOUT_S = 0.75
     TELEMETRY_FUTURE_S = 0.05
     """Thread-safe policy engine; the injected bridge owns all I/O."""
@@ -320,7 +321,9 @@ class RobotRecoveryCoordinator:
                 if stopped:
                     self._state=RobotControlState.STOPPED_DISABLED;self._error=None;self._enable_requested_at=None
             if telemetry is not None and telemetry.chassis_enabled:
-                self._enable_requested_at = None
+                late_enable_ack=(self._state is RobotControlState.STOPPED_DISABLED and self._enable_requested_at is not None and observation.timestamp-self._enable_requested_at<=self.LATE_ENABLE_ACK_S)
+                if late_enable_ack:self._state=RobotControlState.READY
+                if self._state in {RobotControlState.READY,RobotControlState.ARRIVED}:self._enable_requested_at=None
             elif telemetry is not None and not telemetry.chassis_enabled and self._state in {RobotControlState.READY,RobotControlState.ARRIVED}:
                 enable_ack_pending = (
                     self._state is RobotControlState.READY
@@ -329,7 +332,8 @@ class RobotRecoveryCoordinator:
                 )
                 if not enable_ack_pending:
                     self._state=RobotControlState.STOPPED_DISABLED
-                    self._enable_requested_at = None
+            if telemetry is not None and not telemetry.chassis_enabled and self._state is RobotControlState.STOPPED_DISABLED and self._enable_requested_at is not None and observation.timestamp-self._enable_requested_at>self.LATE_ENABLE_ACK_S:
+                self._enable_requested_at=None
             if self._state in {RobotControlState.EXTERNAL_GUIDANCE,RobotControlState.QR_FINE_NAV} and telemetry is not None:
                 move_state = telemetry.move_state.strip().lower()
                 if move_state in {"moving", "rotate", "back", "middle", "run"}:

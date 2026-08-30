@@ -23,9 +23,9 @@ Phase 17：二维码联合标定与随机多轮路线回归。
 - [x] 采集至少3个非共线二维码、多个朝向的稳定QR_STRONG样本。
 - [x] 求解并交叉验证标定；生产参考点配置已在分支，旧全局变换未改。
 - [x] 使用确定随机种子运行多轮Go to，记录到达率、残差、score、桥重连、报警和停止原因。
-- [ ] 合并main、正式8766部署和最终失能零速验收。
+- [x] 合并main、正式8766部署和最终失能零速验收。
 
-**Status:** in_progress — 参考标定与多轮回归完成，298项通过；随机核心2轮ARRIVED、1轮TRACKING_LOST安全停止，等待main/8766部署
+**Status:** complete — 已合并main并部署正式8766；随机核心2轮ARRIVED、1轮TRACKING_LOST安全停止，最终QR21/QR_STRONG、底盘失能零速
 
 ### Phase 16：Go to 速度刷新与任务后保持使能
 

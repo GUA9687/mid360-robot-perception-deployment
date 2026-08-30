@@ -4,7 +4,7 @@
 
 ## 已完成
 
-### Phase 17 二维码参考点联合标定与多轮路线回归（候选完成，待正式部署）
+### Phase 17 二维码参考点联合标定与多轮路线回归（已合并运行）
 
 - 7个稳定窗口覆盖QR12/13/21/18、4个非共线二维码和178.4° yaw跨度；raw中心RMSE12.33 cm，联合校正RMSE2.37 cm、P95 3.78 cm、最大4.05 cm。
 - 逐窗口留出RMSE3.54 cm、最大5.45 cm，通过5/8 cm部署门；生产版本`mount-v2-reference-v1`，不修改QR注册表、固定底图或用户围栏。
@@ -12,7 +12,8 @@
 - 去掉重复高CPU SSH `/location` prior，复用control bridge telemetry；机器人端少一个约28% CPU的ROS2 Python进程。
 - 新增1.0 s有界速度租约、watchdog gap诊断、direct-stop缓存清理、4 s QR_ACQUIRE、bottom停止确认、odom增量yaw和yaw相位回退。
 - 候选回归：QR13原地ARRIVED、QR13→QR12完整ARRIVED；QR12→QR21在约14 cm处因远距离TRACKING_LOST正确失能停止。困难QR11/14/17按条件门未强行运行。
-- 现场累计发现并TDD修复8类时序/控制问题；完整298项、compileall、JS和diff通过。最终机器人enabled=false、cmd/odom线角速度0、VCU安全。
+- 现场累计发现并TDD修复9类时序/控制问题；完整299项、compileall、JS和diff通过。
+- 正式8766 PID19040在现有浏览器WebSocket下ONLINE/generation1/reconnect0；最终机器人已校正到QR21，score约0.999、QR_STRONG/TRACKING/INSIDE，enabled=false、cmd/odom线角速度0、VCU安全。
 
 ### Phase 16 Go to刷新与任务后保持使能（已合并运行）
 

@@ -33,6 +33,9 @@
 - 最新候选QR13原地Go to在1.25 s经QR_CREEP→QR_SCORE_VERIFY→ARRIVED，score0.990；QR13→QR12在31 s完整ARRIVED，score0.990，均generation1/reconnect0、expiry0。
 - QR12→QR21运行41 s到内部约`(0.031,0.860)`后因远距离TRACKING_LOST安全停止；随后机器人高负载下bridge恢复出现连接重试。按预设条件门停止QR11/14/17扩展，不把不可观测点强行运动。
 - 候选停止后严格SSH确认`t4b/state`为enabled=false、cmd/odom `vx=0,w=0`、estop/bumper false。完整298项、compileall、JS、diff通过。
+- 分支fast-forward合并main，部署远端最终bridge/protocol并启动正式8766 PID19040。浏览器WebSocket下持续ONLINE/generation1/reconnect0、无后台last_error。
+- 随机失败后机器人在QR21前约14 cm、score0.625；关闭服务后有界前移约14 cm并自动zero+disable，正式重启恢复QR21 fresh、score约0.999、QR_STRONG/TRACKING/INSIDE。
+- 正式QR21原地Go to进入QR_SCORE_VERIFY→ARRIVED；首次enable回执迟到复现需第二次点击。新增RED并保留5 s同请求late-ack token，迟到enabled可自动恢复READY、无来源外部使能仍不采纳；41项control GREEN，完整测试升至299项。
 
 ## 2026-08-30：启动 Phase 16 Go to 不动诊断
 

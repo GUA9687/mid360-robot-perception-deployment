@@ -258,6 +258,17 @@ class RobotRecoveryCoordinatorTests(unittest.TestCase):
         snapshot=control.observe(observation(11.2))
         self.assertEqual(snapshot.state,"STOPPED_DISABLED")
 
+    def test_late_enable_ack_from_same_request_recovers_ready_without_second_click(self):
+        bridge=FakeBridge();bridge.telemetry=replace(bridge.telemetry,timestamp=10.0,chassis_enabled=False)
+        control=RobotRecoveryCoordinator(bridge,effective_contains=lambda _xy:True)
+        control.observe(observation(10.0));control.request_enable(now=10.1);control.observe(observation(11.2))
+        bridge.telemetry=replace(bridge.telemetry,timestamp=11.3,chassis_enabled=True)
+
+        snapshot=control.observe(observation(11.3))
+
+        self.assertEqual(snapshot.state,"READY")
+        self.assertTrue(snapshot.can_goto)
+
     def test_stale_bridge_telemetry_is_offline_and_blocks_controls(self):
         bridge=FakeBridge();control=RobotRecoveryCoordinator(bridge,effective_contains=lambda _xy:True)
         control.observe(observation(10.0));snapshot=control.observe(observation(11.0))
