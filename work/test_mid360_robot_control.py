@@ -38,7 +38,12 @@ class FakeBridge:
         return self.telemetry
 
     def supervisor_snapshot(self):
-        return SimpleNamespace(state=self.supervisor_state)
+        return SimpleNamespace(state=self.supervisor_state,to_dict=lambda:{
+            "state":self.supervisor_state,"generation":3,"reconnect_count":2,
+            "consecutive_safe_samples":3,"retry_in_s":0.0,
+            "last_disconnect_reason":"TELEMETRY_STALE","last_connected_at":12.0,
+            "last_telemetry_age_s":.02,
+        })
 
 
 def observation(timestamp=10.0, xy=(0.0, 0.5), tracking="TRACKING", safety="INSIDE", speed=0.0, alarm=False):
@@ -272,6 +277,13 @@ class RobotRecoveryCoordinatorTests(unittest.TestCase):
         self.assertTrue(snapshot.qr_fresh)
         self.assertEqual(snapshot.identity_anchor_level,"NONE")
         self.assertEqual(snapshot.candidate_count,0)
+
+    def test_snapshot_exposes_bridge_supervisor_and_blocks_controls_until_online(self):
+        bridge=FakeBridge();control=RobotRecoveryCoordinator(bridge,effective_contains=lambda _xy:True)
+        online=control.observe(observation(10.0));self.assertEqual(online.to_dict()["bridge_supervisor"]["generation"],3)
+        bridge.supervisor_state="BACKOFF";offline=control.observe(observation(10.1))
+        self.assertEqual(offline.connection,"OFFLINE")
+        self.assertFalse(offline.can_goto);self.assertFalse(offline.can_enable);self.assertFalse(offline.can_stop)
 
     def test_direct_controller_completes_synthetic_qr21_without_disable(self):
         controller=ExternalGuidanceController(GuidanceConfig.from_json(Path(__file__).parent/"config"/"mount_v2_external_guidance.json"))

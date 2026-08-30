@@ -324,23 +324,23 @@ git commit -m "fix: prevent motion replay after bridge reconnect"
 - UI IDs: `bridgeSupervisorState`, `bridgeGeneration`, `bridgeReconnectCount`, `bridgeRetryIn`, `bridgeLastDisconnect`.
 - Existing top-level monitor schema remains `mid360-monitor-snapshot-v1`.
 
-- [ ] **Step 1: Write RED snapshot/API tests**
+- [x] **Step 1: Write RED snapshot/API tests**
 
 Inject a fake bridge whose `supervisor_snapshot().to_dict()` returns fixed diagnostics. Require robot-control snapshot round-trip values, JSON-safe enum strings, finite retry/age values, and disabled controls for every state except ONLINE.
 
-- [ ] **Step 2: Write RED HTML/JS tests**
+- [x] **Step 2: Write RED HTML/JS tests**
 
 Require all five IDs, Chinese labels, rendering for ONLINE/BACKOFF/WAITING_SAFE_TELEMETRY, retry formatting to one decimal second, and no changes to QR selection behavior. Require that JS never enables buttons based solely on supervisor ONLINE; it must use server `can_*` fields.
 
-- [ ] **Step 3: Implement snapshot and UI**
+- [x] **Step 3: Implement snapshot and UI**
 
 Render compact rows in the existing robot command diagnostics section. Use `—` for absent reason/retry. Do not add authentication, new control routes, or manual reconnect buttons.
 
-- [ ] **Step 4: Verify focused/full and JS checks**
+- [x] **Step 4: Verify focused/full and JS checks**
 
 Run robot-control, monitoring, web assets/API tests; run full discovery and `node --check work/web/app.js`.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```powershell
 git add work/mid360_robot_control.py work/mid360_monitoring_engine.py work/web/index.html work/web/app.js work/test_mid360_robot_control.py work/test_mid360_monitoring_engine.py work/test_mid360_web_assets.py

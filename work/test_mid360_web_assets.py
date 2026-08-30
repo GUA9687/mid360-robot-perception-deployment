@@ -110,6 +110,10 @@ class WebAssetTests(unittest.TestCase):
         self.assertIn('code_id',script)
         self.assertNotIn('JSON.stringify({x:',script)
         self.assertTrue({"internalX","internalY","internalYaw","locationScore","locationAge","qrFresh","identityAnchor","identityReason","searchStage"}<=parser.ids)
+        self.assertTrue({"bridgeSupervisorState","bridgeGeneration","bridgeReconnectCount","bridgeRetryIn","bridgeLastDisconnect"}<=parser.ids)
+        for value in ("bridgeSupervisorState","bridgeGeneration","bridgeReconnectCount","bridgeRetryIn","bridgeLastDisconnect"):
+            self.assertIn(value,script)
+        self.assertIn('$("gotoRobot").disabled=!state.selectedQrId||!c.can_goto',script)
 
     def test_final_align_state_is_presented_as_qr_confirmation(self):
         script=(WORK/"web"/"app.js").read_text(encoding="utf-8")

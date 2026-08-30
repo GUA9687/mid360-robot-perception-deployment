@@ -124,6 +124,7 @@ class RobotControlSnapshot:
     identity_anchor_level: str
     identity_reason: str
     candidate_count: int
+    bridge_supervisor: dict
     chassis_enabled: bool | None
     qr_detected: str | None
     distance_to_target_m: float | None
@@ -459,8 +460,12 @@ class RobotRecoveryCoordinator:
             distance = math.dist(self._observation.training_xy, (target.x_m, target.y_m))
         state = self._state.value
         alarm_active=bool(self._observation and self._observation.alarm_active)
+        supervisor_source=getattr(self.bridge,"supervisor_snapshot",None)
+        supervisor_snapshot=None if supervisor_source is None else supervisor_source()
+        supervisor_state="ONLINE" if supervisor_snapshot is None else str(supervisor_snapshot.state)
+        supervisor_dict={"state":supervisor_state,"generation":0,"reconnect_count":0,"consecutive_safe_samples":0,"retry_in_s":0.0,"last_disconnect_reason":None,"last_connected_at":None,"last_telemetry_age_s":None} if supervisor_snapshot is None else supervisor_snapshot.to_dict()
         reference_time=None if telemetry is None else (telemetry.timestamp if self._observation is None else self._observation.timestamp)
-        telemetry_fresh=bool(telemetry and telemetry.connected and reference_time is not None and -self.TELEMETRY_FUTURE_S<=reference_time-telemetry.timestamp<=self.TELEMETRY_TIMEOUT_S)
+        telemetry_fresh=bool(supervisor_state=="ONLINE" and telemetry and telemetry.connected and reference_time is not None and -self.TELEMETRY_FUTURE_S<=reference_time-telemetry.timestamp<=self.TELEMETRY_TIMEOUT_S)
         location_age=None if telemetry is None or telemetry.location_received_at is None else max(0.0,reference_time-telemetry.location_received_at)
         qr_age=None if telemetry is None or telemetry.qr_detected_at is None else max(0.0,reference_time-telemetry.qr_detected_at)
         location_xy=None if telemetry is None else telemetry.location_xy
@@ -481,6 +486,7 @@ class RobotRecoveryCoordinator:
             identity_anchor_level="NONE" if self._observation is None else self._observation.identity_anchor_level,
             identity_reason="" if self._observation is None else self._observation.identity_reason,
             candidate_count=0 if self._observation is None else self._observation.candidate_count,
+            bridge_supervisor=supervisor_dict,
             chassis_enabled=None if telemetry is None else telemetry.chassis_enabled,
             qr_detected=None if telemetry is None else telemetry.detected_qr_id,
             distance_to_target_m=distance,
