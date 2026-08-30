@@ -62,6 +62,12 @@ class ControllableProcess:
     def emit(self,frame):self.stdout.emit(frame)
 
 
+class ValueErrorInput:
+    def write(self,_value):raise ValueError("I/O operation on closed file")
+    def flush(self):return None
+    def close(self):return None
+
+
 class ScriptedFactory:
     def __init__(self,*items):self.items=queue.Queue();self.calls=[];[self.items.put(item) for item in items]
     def __call__(self,args,**kwargs):
@@ -166,9 +172,12 @@ class SshBridgeTests(unittest.TestCase):
 
     def test_desired_velocity_is_refreshed_by_owned_thread(self):
         process=ControllableProcess();client=SshRobotBridgeClient(self.config,popen_factory=ScriptedFactory(process)).start();process.emit(telemetry_frame())
-        self.assertTrue(eventually(lambda:client.supervisor_snapshot().state=="ONLINE"));client.set_manual_velocity(.05,.02)
-        self.assertTrue(eventually(lambda:process.stdin.bytes().count(b'"kind":"manual_velocity"')>=2,timeout=1.0))
-        client.clear_manual_velocity();client.stop();self.assertGreaterEqual(process.stdin.bytes().count(b'"kind":"manual_velocity"'),2)
+        self.assertTrue(eventually(lambda:client.supervisor_snapshot().state=="ONLINE"));client.set_manual_velocity(.05,.02);time.sleep(.36);sent=process.stdin.bytes()
+        client.clear_manual_velocity();client.stop();self.assertGreaterEqual(sent.count(b'"kind":"manual_velocity"'),3);self.assertGreaterEqual(sent.count(b'"kind":"heartbeat"'),3)
+
+    def test_default_refresh_period_has_margin_below_velocity_ttl(self):
+        self.assertEqual(self.config.heartbeat_s,.10)
+        self.assertLess(self.config.heartbeat_s,.25)
 
 
 class SshBridgeSupervisorLifecycleTests(unittest.TestCase):
@@ -229,6 +238,10 @@ class SshBridgeSupervisorLifecycleTests(unittest.TestCase):
         first.exit(1);self.assertEqual(waiter.next_delay(),.5);self.assertIsNone(client._desired_velocity);waiter.release();self.assertTrue(eventually(lambda:client.supervisor_snapshot().generation==2))
         second.emit(telemetry_frame());second.emit(telemetry_frame());second.emit(telemetry_frame());self.assertTrue(eventually(lambda:client.supervisor_snapshot().state=="ONLINE"));time.sleep(.3)
         self.assertNotIn(b'"linear_x_mps":0.03',second.stdin.bytes());client.stop()
+
+    def test_closed_stdin_value_error_is_a_controlled_pipe_failure(self):
+        first=ControllableProcess();first.stdin=ValueErrorInput();second=ControllableProcess();factory=ScriptedFactory(first,second);waiter=ControlledBackoffWaiter();client=SshRobotBridgeClient(self.config,popen_factory=factory,backoff_waiter=waiter).start();first.emit(telemetry_frame())
+        self.assertTrue(eventually(lambda:client.supervisor_snapshot().state=="ONLINE"));self.assertEqual(waiter.next_delay(),.5);self.assertEqual(client.supervisor_snapshot().last_disconnect_reason,"PIPE_BROKEN");waiter.release();self.assertTrue(eventually(lambda:client.supervisor_snapshot().generation==2));client.stop()
 
 
 if __name__ == "__main__": unittest.main()

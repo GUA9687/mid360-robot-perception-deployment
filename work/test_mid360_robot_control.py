@@ -332,6 +332,7 @@ class RobotRecoveryCoordinatorTests(unittest.TestCase):
         bridge.telemetry=replace(bridge.telemetry,timestamp=11.0,detected_qr_id="00000021",detected_qr_xy=(.002,1.0074),qr_detected_at=11.0)
         control.observe(observation(11.0,xy=(-.0559,1.1139),speed=.022));control.observe(observation(11.51,xy=(-.0559,1.1139),speed=.022))
         self.assertEqual(control.snapshot().state,"ARRIVED")
+        self.assertTrue(control.snapshot().chassis_enabled)
         velocities=[p for k,p in bridge.commands if k=="manual_velocity"]
         final_velocities=[p for k,p in bridge.commands[final_start:] if k=="manual_velocity"]
         self.assertTrue(all(abs(p["linear_x_mps"])<=.08 and abs(p["angular_z_radps"])<=.12 for p in velocities))

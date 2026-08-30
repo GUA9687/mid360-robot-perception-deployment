@@ -33,7 +33,7 @@ class SshRobotBridgeConfig:
     known_hosts_path:Path
     host_key_alias:str
     remote_script_path:Path
-    heartbeat_s:float=.25
+    heartbeat_s:float=.10
     telemetry_timeout_s:float=.75
     connect_grace_s:float=6.0
     supervisor_poll_s:float=.10
@@ -199,7 +199,7 @@ class SshRobotBridgeClient:
                 if desired is not None:
                     with self._data_lock:self._velocity_sequence+=1;sequence=self._velocity_sequence
                     self._send_generation(generation,process,"manual_velocity",sequence=sequence,linear_x_mps=desired[0],angular_z_radps=desired[1],valid_for_s=.25)
-            except (BrokenPipeError,OSError,RuntimeError):
+            except (BrokenPipeError,OSError,RuntimeError,ValueError):
                 self._signal_failure(generation,process,BridgeDisconnectReason.PIPE_BROKEN,failure);return
 
     @staticmethod
