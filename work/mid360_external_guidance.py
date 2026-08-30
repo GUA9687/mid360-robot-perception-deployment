@@ -14,13 +14,13 @@ def _clamp(v,limit):return max(-limit,min(limit,v))
 class GuidanceConfig:
     control_hz:float;k_heading:float;k_distance:float;approach_max_mps:float;creep_max_mps:float;minimum_mps:float
     max_angular_radps:float;creep_angular_radps:float;final_angular_radps:float;turn_gate_deg:float;return_turn_deg:float
-    creep_distance_m:float;final_distance_m:float;qr_search_distance_m:float;final_yaw_deg:float;arrival_hold_s:float;max_input_age_s:float
+    creep_distance_m:float;final_distance_m:float;qr_search_distance_m:float;qr_acquire_timeout_s:float;final_yaw_deg:float;arrival_hold_s:float;max_input_age_s:float
     @classmethod
     def from_json(cls,path):
         d=json.loads(Path(path).read_text(encoding="utf-8"));
         if d.pop("schema",None)!="mid360-external-guidance-v1":raise ValueError("unsupported guidance schema")
         value=cls(**{k:_finite(v,k) for k,v in d.items()})
-        if not (0<value.creep_max_mps<=value.approach_max_mps<=.08 and 0<value.max_angular_radps<=.12 and 0<value.qr_search_distance_m<value.final_distance_m<value.creep_distance_m and value.minimum_mps<=value.creep_max_mps):raise ValueError("invalid guidance limits")
+        if not (0<value.creep_max_mps<=value.approach_max_mps<=.08 and 0<value.max_angular_radps<=.12 and 0<value.qr_search_distance_m<value.final_distance_m<value.creep_distance_m and value.minimum_mps<=value.creep_max_mps and 0<value.qr_acquire_timeout_s<=5.0):raise ValueError("invalid guidance limits")
         return value
 
 @dataclass(frozen=True,slots=True)
@@ -34,8 +34,8 @@ class VelocityDecision:
     arrived:bool=False;stop_reason:str|None=None
 
 class ExternalGuidanceController:
-    def __init__(self,config):self.config=config;self._arrival_since=None
-    def _stop(self,reason):self._arrival_since=None;return VelocityDecision("STOPPING",0.0,0.0,None,None,False,reason)
+    def __init__(self,config):self.config=config;self._arrival_since=None;self._qr_acquire_since=None
+    def _stop(self,reason):self._arrival_since=None;self._qr_acquire_since=None;return VelocityDecision("STOPPING",0.0,0.0,None,None,False,reason)
     def step(self,value):
         try:
             t=_finite(value.timestamp,"timestamp");x,y=map(float,value.robot_xy);tx,ty=map(float,value.target_xy)
@@ -46,17 +46,21 @@ class ExternalGuidanceController:
         if not value.predicted_inside:return self._stop("PREDICTED_GEOFENCE_EXIT")
         dx,dy=tx-x,ty-y;distance=math.hypot(dx,dy);heading=_wrap(math.atan2(dy,dx)-theta)
         if value.target_qr_confirmed:
+            self._qr_acquire_since=None
             if not value.target_qr_fresh:return self._stop("INVALID_GUIDANCE_INPUT")
             if abs(speed)>.01 or abs(angular_speed)>.01:
                 self._arrival_since=None;return VelocityDecision("FINAL_ALIGN",0.0,0.0,distance,None)
             if self._arrival_since is None:self._arrival_since=t
             arrived=t-self._arrival_since>=self.config.arrival_hold_s
             return VelocityDecision("ARRIVED" if arrived else "FINAL_ALIGN",0.0,0.0,distance,None,arrived)
+        if value.target_qr_fresh:self._qr_acquire_since=None
+        elif distance<=self.config.qr_search_distance_m and self._qr_acquire_since is None:self._qr_acquire_since=t
+        if self._qr_acquire_since is not None and t-self._qr_acquire_since>=self.config.qr_acquire_timeout_s:return self._stop("TARGET_QR_NOT_DETECTED")
         if distance<=self.config.final_distance_m:
             self._arrival_since=None
-            if distance<=self.config.qr_search_distance_m:return self._stop("TARGET_QR_NOT_DETECTED")
             if abs(heading)>math.radians(self.config.return_turn_deg):return VelocityDecision("EXTERNAL_TURN",0.0,_clamp(self.config.k_heading*heading,self.config.max_angular_radps),distance,heading)
-            return VelocityDecision("QR_CREEP",self.config.minimum_mps,_clamp(self.config.k_heading*heading,self.config.creep_angular_radps),distance,heading)
+            state="QR_ACQUIRE" if self._qr_acquire_since is not None else "QR_CREEP"
+            return VelocityDecision(state,self.config.minimum_mps,_clamp(self.config.k_heading*heading,self.config.creep_angular_radps),distance,heading)
         self._arrival_since=None
         if abs(heading)>math.radians(self.config.turn_gate_deg):
             return VelocityDecision("EXTERNAL_TURN",0.0,_clamp(self.config.k_heading*heading,self.config.max_angular_radps),distance,heading)

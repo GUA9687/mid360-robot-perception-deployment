@@ -380,6 +380,9 @@ class RobotRecoveryCoordinatorTests(unittest.TestCase):
         bridge.desired_velocity=(0.03,0.0);bridge.commands.clear()
 
         control.observe(observation(10.7,xy=(0.0,0.99),speed=0.0))
+        self.assertEqual(control.snapshot().state,"QR_ACQUIRE")
+        bridge.telemetry=replace(bridge.telemetry,timestamp=14.8,location_received_at=14.8)
+        control.observe(observation(14.8,xy=(0.0,1.01),speed=0.0))
 
         self.assertEqual(control.snapshot().error,"TARGET_QR_NOT_DETECTED")
         self.assertIsNone(bridge.desired_velocity)

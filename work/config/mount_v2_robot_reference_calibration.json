@@ -1,0 +1,34 @@
+{
+  "schema": "mid360-robot-reference-calibration-v1",
+  "version": "mount-v2-reference-v1",
+  "rotation_rows": [
+    [0.9997750297544179, 0.021210607712956162],
+    [-0.021210607712956162, 0.9997750297544179]
+  ],
+  "translation_m": [0.02211205218045177, -0.11503573191693343],
+  "body_centroid_offset_m": [0.0019456891054241976, 0.01948640023342954],
+  "fit": {
+    "mount_id": "mount_v2",
+    "sample_artifact": "outputs/pointcloud/phase17_qr_reference_samples.json",
+    "sample_sha256": "f575471e53791af46a6d2efc6d5bdfb7bd8677137f40527efb48d9f90f988d93",
+    "sample_count": 7,
+    "qr_ids": ["00000012", "00000013", "00000018", "00000021"],
+    "yaw_span_deg": 178.40011155979582,
+    "correction_yaw_deg": -1.2153694448811845,
+    "rmse_m": 0.023727428308398055,
+    "p95_error_m": 0.03784535923574853,
+    "max_error_m": 0.04051139647269599,
+    "leave_one_window_out_rmse_m": 0.035400755612668,
+    "leave_one_window_out_max_m": 0.05452350873879603,
+    "raw_rmse_m": 0.12333743752447389,
+    "raw_max_m": 0.17125163803674018,
+    "rotation_determinant": 1.0000000000000002,
+    "orthogonality_max_abs_error": 1.0812348613102294e-18,
+    "per_qr": {
+      "00000012": {"sample_count": 2, "rmse_m": 0.030624905734199334, "max_error_m": 0.04051139647269599},
+      "00000013": {"sample_count": 2, "rmse_m": 0.011881274600861297, "max_error_m": 0.01677008273531504},
+      "00000018": {"sample_count": 1, "rmse_m": 0.021249626919943396, "max_error_m": 0.021249626919943396},
+      "00000021": {"sample_count": 2, "rmse_m": 0.02580009941778392, "max_error_m": 0.03162460568287112}
+    }
+  }
+}

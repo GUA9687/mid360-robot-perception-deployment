@@ -20,6 +20,7 @@ class GuidanceTests(unittest.TestCase):
 
     def test_config_has_approved_limits(self):
         self.assertEqual((self.config.approach_max_mps,self.config.creep_max_mps,self.config.max_angular_radps),(.08,.05,.12))
+        self.assertEqual(self.config.qr_acquire_timeout_s,4.0)
 
     def test_turn_approach_creep_and_align(self):
         turn=self.c.step(inp(0,theta=0));self.assertEqual((turn.state,turn.linear_x_mps),("EXTERNAL_TURN",0.0))
@@ -60,7 +61,8 @@ class GuidanceTests(unittest.TestCase):
 
     def test_missing_target_qr_creeps_past_final_distance_then_stops_at_search_limit(self):
         search=self.c.step(inp(0,xy=(0,.9),theta=math.pi/2,qr=False));self.assertEqual(search.state,"QR_CREEP");self.assertGreater(search.linear_x_mps,0)
-        failed=self.c.step(inp(.1,xy=(0,.98),theta=math.pi/2,qr=False));self.assertEqual(failed.stop_reason,"TARGET_QR_NOT_DETECTED")
+        acquire=self.c.step(inp(.1,xy=(0,.98),theta=math.pi/2,qr=False));self.assertEqual(acquire.state,"QR_ACQUIRE");self.assertGreater(acquire.linear_x_mps,0)
+        failed=self.c.step(inp(4.11,xy=(0,1.02),theta=-math.pi/2,qr=False));self.assertEqual(failed.stop_reason,"TARGET_QR_NOT_DETECTED")
 
     def test_missing_qr_search_with_large_heading_error_turns_without_translation(self):
         result=self.c.step(inp(0,xy=(.04,1.03),theta=1.4,qr=False));self.assertEqual((result.state,result.linear_x_mps),("EXTERNAL_TURN",0.0))

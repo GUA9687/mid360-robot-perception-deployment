@@ -25,6 +25,7 @@ class RobotControlState(StrEnum):
     EXTERNAL_TURN = "EXTERNAL_TURN"
     EXTERNAL_APPROACH = "EXTERNAL_APPROACH"
     QR_CREEP = "QR_CREEP"
+    QR_ACQUIRE = "QR_ACQUIRE"
     FINAL_ALIGN = "FINAL_ALIGN"
     QR_SCORE_VERIFY="QR_SCORE_VERIFY"
     QR_LONGITUDINAL_SEARCH="QR_LONGITUDINAL_SEARCH"
@@ -150,7 +151,7 @@ class RobotRecoveryCoordinator:
     TELEMETRY_FUTURE_S = 0.05
     """Thread-safe policy engine; the injected bridge owns all I/O."""
 
-    DIRECT = {RobotControlState.EXTERNAL_TURN,RobotControlState.EXTERNAL_APPROACH,RobotControlState.QR_CREEP,RobotControlState.FINAL_ALIGN,RobotControlState.QR_SCORE_VERIFY,RobotControlState.QR_LONGITUDINAL_SEARCH,RobotControlState.QR_LONGITUDINAL_RETURN,RobotControlState.QR_LATERAL_EVIDENCE,RobotControlState.QR_LATERAL_TURN_OUT,RobotControlState.QR_LATERAL_MOVE,RobotControlState.QR_LATERAL_TURN_BACK,RobotControlState.QR_SCORE_HOLD,RobotControlState.QR_RETURN_TURN_OUT,RobotControlState.QR_RETURN_LATERAL_MOVE,RobotControlState.QR_RETURN_TURN_BACK,RobotControlState.QR_RETURN_LONGITUDINAL}
+    DIRECT = {RobotControlState.EXTERNAL_TURN,RobotControlState.EXTERNAL_APPROACH,RobotControlState.QR_CREEP,RobotControlState.QR_ACQUIRE,RobotControlState.FINAL_ALIGN,RobotControlState.QR_SCORE_VERIFY,RobotControlState.QR_LONGITUDINAL_SEARCH,RobotControlState.QR_LONGITUDINAL_RETURN,RobotControlState.QR_LATERAL_EVIDENCE,RobotControlState.QR_LATERAL_TURN_OUT,RobotControlState.QR_LATERAL_MOVE,RobotControlState.QR_LATERAL_TURN_BACK,RobotControlState.QR_SCORE_HOLD,RobotControlState.QR_RETURN_TURN_OUT,RobotControlState.QR_RETURN_LATERAL_MOVE,RobotControlState.QR_RETURN_TURN_BACK,RobotControlState.QR_RETURN_LONGITUDINAL}
     ACTIVE = {RobotControlState.EXTERNAL_GUIDANCE, RobotControlState.QR_FINE_NAV}|DIRECT
 
     def __init__(self, bridge, effective_contains, config=None, guidance_controller=None,qr_quality_config=None,qr_search_config=None):

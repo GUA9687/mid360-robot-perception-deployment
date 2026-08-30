@@ -13,6 +13,8 @@
 - 复现测得manual topic最大间隔0.395 s，小于0.50 s TTL；第二轮没有watchdog失能，却在正常TARGET_QR_NOT_DETECTED停止后留下非零`t4b.state.cmd`。代码证据显示direct stop_reason路径未清`SshRobotBridgeClient._desired_velocity`，heartbeat会在stop帧后继续重发旧速度。真正修复点是clear cached velocity，不是继续放宽TTL。
 - 加入远端watchdog计数后，QR21→QR18明确出现2次expiry，最大接收gap0.683 s且桥不重连，证明还存在独立的正常调度穿透0.50 s租约问题。租约改为1.00 s保留有界失效：最高线速0.08 m/s时最大8 cm，低于现有0.35 m机器人半径+0.15 m标定余量；heartbeat进程回收仍为5.0 s。
 - 机器人进程证据显示独立prior的`python3 ros2 topic echo /location --csv`约占28% CPU；同时控制桥已经订阅/location并携带位置、yaw、score和本机接收年龄。复用控制遥测可删除重复DDS participant/SSH/Python负载，并用历史缓存保持“不得取未来样本”合同。
+- 复用bridge prior后长路线的control gap最大0.382 s、expiry0、generation/reconnect不变，确认之前reconnect storm主要来自重复远端ROS/Python负载，而不是Mid-360运动本身。
+- 校正后的外部中心已经能到QR合同2–3 cm，但QR floor reader的有效足迹和模型留出误差使“到3 cm立即失败”过早。实测继续前进约5 cm获得fresh QR和高score，支持增加有界QR_ACQUIRE，而不是扩大无限搜索或硬改二维码坐标。
 
 ## 2026-08-30 Phase 16 Go to与使能保持发现
 
