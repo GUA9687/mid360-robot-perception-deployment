@@ -32,6 +32,9 @@
 - Task5纵向7项RED后实现固定offset/entry frame/零vy零角速度/超时和停止门；横向证据2项、差速转移转3项、最佳点回退2项随后按TDD完成，共14项GREEN。
 - 横向11样本0.50秒证据首次因浮点边界裁掉首样本而保持PENDING；只在裁剪比较加入1 ns容差，未放宽0.50秒合同，全部证据测试恢复GREEN。
 - Task6两项RED复现协调器缺search配置；接入质量窗口/差速搜索器后，高score零运动ARRIVED、低score仅linear.x纵向搜索GREEN。live CLI新增qr-search配置，测试双补齐新构造边界后web server全绿。
+- Task6完整discover首次暴露QR配置类双模块isinstance误拒绝；按完整dataclass字段重建本模块类型后239项GREEN。
+- Task7 RED复现监控identity字段和网页内部定位读数缺失；贯通anchor/candidate到监控与控制快照，HTML/JS增加内部x/y/yaw/score/age、QR fresh、身份锚点/原因和搜索阶段；239项全套与node check通过。
+- Task7初次组合补丁因 `process_robot_frame` 参数名/换行上下文不同整体未应用；拆成Python、HTML、JS精确补丁后完成，无部分写入。
 
 ## 2026-08-29：启动底盘停止与二维码归位引导
 

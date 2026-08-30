@@ -176,6 +176,8 @@ class LiveMonitoringEngineTests(unittest.TestCase):
         self.assertEqual(first["tracking"]["state"], "UNINITIALIZED")
         self.assertEqual(second["tracking"]["state"], "TRACKING")
         self.assertEqual(second["health"]["robot_prior"], "FRESH")
+        self.assertEqual(second["tracking"]["identity_anchor_level"],"PRIOR_STRONG")
+        self.assertEqual(second["tracking"]["candidate_count"],1)
         self.assertTrue(np.allclose(second["tracking"]["training_xy"], [0.0, 0.0], atol=0.08))
         self.assertLessEqual(len(second["visual"]["foreground_xy"]), 1000)
         self.assertEqual(second["site_map_version"], engine.site_map["version"])
@@ -197,6 +199,7 @@ class LiveMonitoringEngineTests(unittest.TestCase):
 
         self.assertEqual(snapshot["tracking"]["state"], "UNINITIALIZED")
         self.assertEqual(snapshot["safety"]["state"], "TRACK_UNCERTAIN")
+        self.assertEqual(snapshot["tracking"]["identity_anchor_level"],"NONE")
         self.assertIsNone(snapshot["tracking"]["training_xy"])
 
 

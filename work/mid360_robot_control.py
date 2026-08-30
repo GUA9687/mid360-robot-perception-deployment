@@ -95,6 +95,9 @@ class MonitoringObservation:
     safety_state: str
     lidar_online: bool
     alarm_active: bool = False
+    identity_anchor_level:str="NONE"
+    identity_reason:str=""
+    candidate_count:int=0
 
 
 @dataclass(frozen=True, slots=True)
@@ -436,9 +439,9 @@ class RobotRecoveryCoordinator:
             score_qualified=bool(telemetry and telemetry.location_score is not None and telemetry.location_score>=.90),
             qr_age_s=qr_age,
             qr_fresh=bool(qr_age is not None and 0.0<=qr_age<=.30),
-            identity_anchor_level="NONE",
-            identity_reason="",
-            candidate_count=0,
+            identity_anchor_level="NONE" if self._observation is None else self._observation.identity_anchor_level,
+            identity_reason="" if self._observation is None else self._observation.identity_reason,
+            candidate_count=0 if self._observation is None else self._observation.candidate_count,
             chassis_enabled=None if telemetry is None else telemetry.chassis_enabled,
             qr_detected=None if telemetry is None else telemetry.detected_qr_id,
             distance_to_target_m=distance,

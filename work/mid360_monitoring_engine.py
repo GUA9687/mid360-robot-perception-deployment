@@ -17,6 +17,7 @@ try:
     from mid360_robot_tracking import TrackState
     from mid360_background import load_background_npz
     from mid360_identity_association import IdentityAwareRobotTracker
+    from mid360_identity_policy import IdentityAnchorLevel,classify_identity_anchor
     from mid360_rerun_pipeline import SlidingPointWindow, load_ground_transform, prepare_frame_layers
     from mid360_rerun_viewer import iter_live_sequence
     from mid360_robot_prior import SshRobotPriorSource
@@ -33,6 +34,7 @@ except ModuleNotFoundError:
     from work.mid360_robot_tracking import TrackState
     from work.mid360_background import load_background_npz
     from work.mid360_identity_association import IdentityAwareRobotTracker
+    from work.mid360_identity_policy import IdentityAnchorLevel,classify_identity_anchor
     from work.mid360_rerun_pipeline import SlidingPointWindow, load_ground_transform, prepare_frame_layers
     from work.mid360_rerun_viewer import iter_live_sequence
     from work.mid360_robot_prior import SshRobotPriorSource
@@ -440,7 +442,7 @@ class LiveMonitoringEngine:
         receive_time = float(receive_time)
         raw_world = np.asarray(raw_world, dtype=np.float64)
         foreground_world = np.asarray(foreground_world, dtype=np.float64)
-        valid_prior = prior if prior is not None and prior.is_valid_for(receive_time) else None
+        bridge=None if self.robot_control is None else getattr(self.robot_control,"bridge",None);telemetry=None if bridge is None else bridge.latest_telemetry();qr_fresh=bool(telemetry and telemetry.detected_qr_id and telemetry.qr_detected_at is not None and 0<=receive_time-telemetry.qr_detected_at<=.30);anchor=classify_identity_anchor(prior,receive_time,qr_fresh);valid_prior=prior if anchor.level in (IdentityAnchorLevel.QR_STRONG,IdentityAnchorLevel.PRIOR_STRONG) else None
         if self._tracker is None and valid_prior is not None:
             self._tracker = IdentityAwareRobotTracker(
                 valid_prior.tracking_xy, StoneSoupTrackingConfig()
@@ -456,6 +458,7 @@ class LiveMonitoringEngine:
                 self._robot_window,
                 self._robot_config,
                 prior=valid_prior,
+                anchor=anchor,
             )
             track = output.track
 
@@ -497,6 +500,9 @@ class LiveMonitoringEngine:
                 "speed_mps": float(np.linalg.norm(velocity)),
                 "prior_score": None if prior is None else prior.score,
                 "prior_age_s": None if prior is None else receive_time - prior.timestamp,
+                "identity_anchor_level":anchor.level.value,
+                "identity_reason":anchor.reason if output is None else (output.track.identity_conflict_reason or anchor.reason),
+                "candidate_count":0 if output is None else output.track.candidate_count,
             },
             "safety": {
                 "state": safety.state.value,
@@ -517,7 +523,7 @@ class LiveMonitoringEngine:
                 timestamp=receive_time, tracking_state=track_state.name,
                 training_xy=None if training_xy is None else tuple(training_xy),
                 speed_mps=float(np.linalg.norm(velocity)),
-                safety_state=safety.state.value,lidar_online=True,alarm_active=alarm.alarm_active,
+                safety_state=safety.state.value,lidar_online=True,alarm_active=alarm.alarm_active,identity_anchor_level=anchor.level.value,identity_reason=anchor.reason if output is None else (output.track.identity_conflict_reason or anchor.reason),candidate_count=0 if output is None else output.track.candidate_count,
             ))
             if alarm.alarm_active and alarm.alarm_id != self._control_alarm_id:
                 self.robot_control.request_stop(StopReason.GEOFENCE_ALARM, now=receive_time)

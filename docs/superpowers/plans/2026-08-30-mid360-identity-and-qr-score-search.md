@@ -354,23 +354,23 @@ git commit -m "feat: recover QR score with bounded search"
 - Monitoring snapshots add identity anchor/reason/candidate count.
 - Robot-control snapshot fields from Task3 are rendered in the right panel.
 
-- [ ] **Step 1: Write RED monitoring/API tests**
+- [x] **Step 1: Write RED monitoring/API tests**
 
 Require JSON values for internal location, score, age, QR freshness, identity anchor/reason, candidate count, quality-window stats, search phase/current offset/best score. Verify `display_name` remains absent from tracking and API never accepts arbitrary XY velocity.
 
-- [ ] **Step 2: Implement monitoring contract**
+- [x] **Step 2: Implement monitoring contract**
 
 Build `IdentityAnchor` each live frame from synchronized prior and bridge QR telemetry; pass it to identity tracker. Snapshot weak/none anchors even when no robot XY is emitted.
 
-- [ ] **Step 3: Write RED UI behavior tests**
+- [x] **Step 3: Write RED UI behavior tests**
 
 Require actual served HTML IDs and state JSON use. Verify score renders as percentage, yaw in degrees, `linear.y` is never presented, longitudinal/lateral stages are distinct, and selecting a QR still does not move.
 
-- [ ] **Step 4: Implement UI**
+- [x] **Step 4: Implement UI**
 
 Add compact internal-localization, identity, QR, and search readouts. Use Chinese labels `身份锚点`, `定位Score`, `二维码Fresh`, `纵向搜索`, `横向证据`, `横向搬移`. Do not add authentication or unrelated styling changes.
 
-- [ ] **Step 5: Run API/assets/node checks and commit**
+- [x] **Step 5: Run API/assets/node checks and commit**
 
 ```powershell
 git add work/mid360_monitoring_engine.py work/mid360_web_api.py work/web work/test_mid360_monitoring_engine.py work/test_mid360_web_api.py work/test_mid360_web_assets.py
