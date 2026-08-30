@@ -37,6 +37,11 @@ class QrQualityTests(unittest.TestCase):
         result=self.feed([sample(i*.1) for i in range(6)])
         self.assertEqual((result.state,result.sample_count),("QUALIFIED",6))
 
+    def test_slightly_slow_ten_hz_does_not_drop_entry_sample(self):
+        timestamps=[0.0,.102,.204,.306,.408,.512]
+        result=self.feed([sample(value) for value in timestamps])
+        self.assertEqual((result.state,result.sample_count),("QUALIFIED",6))
+
     def test_score_point_nine_boundary_qualifies(self):
         result=self.feed([sample(i*.05,score=.90) for i in range(11)])
         self.assertEqual(result.state,"QUALIFIED")

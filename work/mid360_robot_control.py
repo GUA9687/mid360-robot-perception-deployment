@@ -138,6 +138,9 @@ class RobotControlSnapshot:
 
 
 class RobotRecoveryCoordinator:
+    ENABLE_ACK_GRACE_S = 1.0
+    TELEMETRY_TIMEOUT_S = 0.75
+    TELEMETRY_FUTURE_S = 0.05
     """Thread-safe policy engine; the injected bridge owns all I/O."""
 
     DIRECT = {RobotControlState.EXTERNAL_TURN,RobotControlState.EXTERNAL_APPROACH,RobotControlState.QR_CREEP,RobotControlState.FINAL_ALIGN,RobotControlState.QR_SCORE_VERIFY,RobotControlState.QR_LONGITUDINAL_SEARCH,RobotControlState.QR_LONGITUDINAL_RETURN,RobotControlState.QR_LATERAL_EVIDENCE,RobotControlState.QR_LATERAL_TURN_OUT,RobotControlState.QR_LATERAL_MOVE,RobotControlState.QR_LATERAL_TURN_BACK,RobotControlState.QR_SCORE_HOLD,RobotControlState.QR_RETURN_TURN_OUT,RobotControlState.QR_RETURN_LATERAL_MOVE,RobotControlState.QR_RETURN_TURN_BACK,RobotControlState.QR_RETURN_LONGITUDINAL}
@@ -159,6 +162,7 @@ class RobotRecoveryCoordinator:
         self._qr_evidence = deque(maxlen=4)
         self._goal_at = None
         self._arrive_since = None
+        self._enable_requested_at = None
         self._guidance_start_xy = None
         self._navigation_active_seen = False
         self.guidance_controller=guidance_controller;self._velocity_sequence=0
@@ -248,10 +252,11 @@ class RobotRecoveryCoordinator:
                 return CommandResult(False, "NOT_STOPPED_DISABLED")
             if self._observation and (self._observation.safety_state == "ALARM" or self._observation.alarm_active):
                 return CommandResult(False, "GEOFENCE_ALARM")
-            if telemetry is None or not telemetry.vcu_safe or abs(telemetry.cmd_speed_mps or 0.0) > 0.01:
+            if telemetry is None or not telemetry.connected or float(now)-telemetry.timestamp>self.TELEMETRY_TIMEOUT_S or not telemetry.vcu_safe or abs(telemetry.cmd_speed_mps or 0.0) > 0.01:
                 return CommandResult(False, "ENABLE_PRECHECK_FAILED")
             self.bridge.send("enable")
             self._state = RobotControlState.READY
+            self._enable_requested_at = float(now)
             return CommandResult(True)
 
     def observe(self, observation):
@@ -274,8 +279,38 @@ class RobotRecoveryCoordinator:
                 self.request_stop(StopReason.GEOFENCE_ALARM, now=observation.timestamp)
                 return self.snapshot()
             telemetry = self.bridge.latest_telemetry()
-            if telemetry is not None and not telemetry.chassis_enabled and self._state in {RobotControlState.READY,RobotControlState.ARRIVED}:
-                self._state=RobotControlState.STOPPED_DISABLED
+            telemetry_fresh = bool(
+                telemetry is not None
+                and telemetry.connected
+                and -self.TELEMETRY_FUTURE_S <= observation.timestamp-telemetry.timestamp <= self.TELEMETRY_TIMEOUT_S
+            )
+            if self._state in self.ACTIVE and not telemetry_fresh:
+                try:
+                    if self._state in self.DIRECT:
+                        if hasattr(self.bridge,"clear_manual_velocity"):self.bridge.clear_manual_velocity()
+                        else:self.bridge.send("manual_velocity_stop")
+                    else:self.bridge.send("stop_navigation")
+                except (BrokenPipeError,OSError,RuntimeError):
+                    pass
+                try:self.bridge.send("disable")
+                except (BrokenPipeError,OSError,RuntimeError):pass
+                self._state=RobotControlState.STOP_FAILED;self._error=StopReason.BRIDGE_TIMEOUT.value;self._last_stop_reason=StopReason.BRIDGE_TIMEOUT.value
+                return self.snapshot()
+            if self._state is RobotControlState.STOP_FAILED and self._error==StopReason.BRIDGE_TIMEOUT.value and telemetry_fresh:
+                stopped=not telemetry.chassis_enabled and max(abs(telemetry.chassis_speed_mps or 0.0),abs(telemetry.cmd_speed_mps or 0.0),abs(telemetry.chassis_angular_speed_radps or 0.0),abs(telemetry.cmd_angular_speed_radps or 0.0))<=0.01
+                if stopped:
+                    self._state=RobotControlState.STOPPED_DISABLED;self._error=None;self._enable_requested_at=None
+            if telemetry is not None and telemetry.chassis_enabled:
+                self._enable_requested_at = None
+            elif telemetry is not None and not telemetry.chassis_enabled and self._state in {RobotControlState.READY,RobotControlState.ARRIVED}:
+                enable_ack_pending = (
+                    self._state is RobotControlState.READY
+                    and self._enable_requested_at is not None
+                    and observation.timestamp - self._enable_requested_at <= self.ENABLE_ACK_GRACE_S
+                )
+                if not enable_ack_pending:
+                    self._state=RobotControlState.STOPPED_DISABLED
+                    self._enable_requested_at = None
             if self._state in {RobotControlState.EXTERNAL_GUIDANCE,RobotControlState.QR_FINE_NAV} and telemetry is not None:
                 move_state = telemetry.move_state.strip().lower()
                 if move_state in {"moving", "rotate", "back", "middle", "run"}:
@@ -422,11 +457,13 @@ class RobotRecoveryCoordinator:
             distance = math.dist(self._observation.training_xy, (target.x_m, target.y_m))
         state = self._state.value
         alarm_active=bool(self._observation and self._observation.alarm_active)
-        location_age=None if telemetry is None or telemetry.location_received_at is None else telemetry.timestamp-telemetry.location_received_at
-        qr_age=None if telemetry is None or telemetry.qr_detected_at is None else telemetry.timestamp-telemetry.qr_detected_at
+        reference_time=None if telemetry is None else (telemetry.timestamp if self._observation is None else self._observation.timestamp)
+        telemetry_fresh=bool(telemetry and telemetry.connected and reference_time is not None and -self.TELEMETRY_FUTURE_S<=reference_time-telemetry.timestamp<=self.TELEMETRY_TIMEOUT_S)
+        location_age=None if telemetry is None or telemetry.location_received_at is None else max(0.0,reference_time-telemetry.location_received_at)
+        qr_age=None if telemetry is None or telemetry.qr_detected_at is None else max(0.0,reference_time-telemetry.qr_detected_at)
         location_xy=None if telemetry is None else telemetry.location_xy
         return RobotControlSnapshot(
-            connection="ONLINE" if telemetry and telemetry.connected else "OFFLINE",
+            connection="ONLINE" if telemetry_fresh else "OFFLINE",
             state=state,
             selected_target=self._selected_target,
             active_target=self._active_target,
@@ -436,9 +473,9 @@ class RobotRecoveryCoordinator:
             location_yaw_deg=None if telemetry is None or telemetry.theta is None else math.degrees(telemetry.theta),
             location_score=None if telemetry is None else telemetry.location_score,
             location_age_s=location_age,
-            score_qualified=bool(telemetry and telemetry.location_score is not None and telemetry.location_score>=.90),
+            score_qualified=bool(telemetry_fresh and telemetry.location_score is not None and telemetry.location_score>=.90),
             qr_age_s=qr_age,
-            qr_fresh=bool(qr_age is not None and 0.0<=qr_age<=.30),
+            qr_fresh=bool(telemetry_fresh and qr_age is not None and 0.0<=qr_age<=.30),
             identity_anchor_level="NONE" if self._observation is None else self._observation.identity_anchor_level,
             identity_reason="" if self._observation is None else self._observation.identity_reason,
             candidate_count=0 if self._observation is None else self._observation.candidate_count,
@@ -447,7 +484,7 @@ class RobotRecoveryCoordinator:
             distance_to_target_m=distance,
             last_stop_reason=self._last_stop_reason,
             error=self._error,
-            can_goto=state in ("READY", "ARRIVED") and not alarm_active,
-            can_stop=state not in ("STOPPING", "STOPPED_DISABLED"),
-            can_enable=state == "STOPPED_DISABLED" and not alarm_active,
+            can_goto=telemetry_fresh and state in ("READY", "ARRIVED") and not alarm_active,
+            can_stop=telemetry_fresh and state not in ("STOPPING", "STOPPED_DISABLED", "STOP_FAILED"),
+            can_enable=telemetry_fresh and state == "STOPPED_DISABLED" and not alarm_active,
         )

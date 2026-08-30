@@ -177,6 +177,54 @@ class RobotRecoveryCoordinatorTests(unittest.TestCase):
         self.assertFalse(snapshot.can_goto)
         self.assertTrue(snapshot.can_enable)
 
+    def test_enable_ignores_stale_disabled_telemetry_during_ack_grace(self):
+        bridge=FakeBridge();bridge.telemetry=replace(bridge.telemetry,timestamp=10.0,chassis_enabled=False)
+        control=RobotRecoveryCoordinator(bridge,effective_contains=lambda _xy:True)
+        control.observe(observation(10.0))
+        result=control.request_enable(now=10.1)
+        snapshot=control.observe(observation(10.2))
+        self.assertTrue(result.accepted)
+        self.assertEqual(snapshot.state,"READY")
+        self.assertEqual(bridge.commands,[("enable",{})])
+
+    def test_enable_returns_to_stopped_when_ack_grace_expires(self):
+        bridge=FakeBridge();bridge.telemetry=replace(bridge.telemetry,timestamp=10.0,chassis_enabled=False)
+        control=RobotRecoveryCoordinator(bridge,effective_contains=lambda _xy:True)
+        control.observe(observation(10.0));control.request_enable(now=10.1)
+        snapshot=control.observe(observation(11.2))
+        self.assertEqual(snapshot.state,"STOPPED_DISABLED")
+
+    def test_stale_bridge_telemetry_is_offline_and_blocks_controls(self):
+        bridge=FakeBridge();control=RobotRecoveryCoordinator(bridge,effective_contains=lambda _xy:True)
+        control.observe(observation(10.0));snapshot=control.observe(observation(11.0))
+        self.assertEqual(snapshot.connection,"OFFLINE")
+        self.assertAlmostEqual(snapshot.location_age_s,1.0)
+        self.assertFalse(snapshot.can_goto)
+        self.assertFalse(snapshot.can_enable)
+
+    def test_telemetry_up_to_fifty_ms_ahead_of_lidar_is_fresh(self):
+        bridge=FakeBridge();bridge.telemetry=replace(bridge.telemetry,timestamp=10.03,location_received_at=10.02)
+        control=RobotRecoveryCoordinator(bridge,effective_contains=lambda _xy:True)
+        snapshot=control.observe(observation(10.0))
+        self.assertEqual(snapshot.connection,"ONLINE")
+        self.assertEqual(snapshot.location_age_s,0.0)
+
+    def test_bridge_timeout_during_direct_motion_latches_stop_failed(self):
+        controller=ExternalGuidanceController(GuidanceConfig.from_json(Path(__file__).parent/"config"/"mount_v2_external_guidance.json"))
+        bridge=FakeBridge();control=RobotRecoveryCoordinator(bridge,effective_contains=lambda _xy:True,guidance_controller=controller)
+        control.observe(observation(10.0));control.observe(observation(10.6));control.request_goto("00000021",now=10.6)
+        snapshot=control.observe(observation(11.5))
+        self.assertEqual((snapshot.connection,snapshot.state,snapshot.error,snapshot.last_stop_reason),("OFFLINE","STOP_FAILED","BRIDGE_TIMEOUT","BRIDGE_TIMEOUT"))
+        self.assertEqual(bridge.commands[-2:],[("manual_velocity_stop",{}),("disable",{})])
+
+    def test_bridge_timeout_recovers_only_after_fresh_disabled_zero(self):
+        controller=ExternalGuidanceController(GuidanceConfig.from_json(Path(__file__).parent/"config"/"mount_v2_external_guidance.json"))
+        bridge=FakeBridge();control=RobotRecoveryCoordinator(bridge,effective_contains=lambda _xy:True,guidance_controller=controller)
+        control.observe(observation(10.0));control.observe(observation(10.6));control.request_goto("00000021",now=10.6);control.observe(observation(11.5))
+        bridge.telemetry=replace(bridge.telemetry,timestamp=11.6,chassis_enabled=False,chassis_speed_mps=0.0,cmd_speed_mps=0.0,chassis_angular_speed_radps=0.0,cmd_angular_speed_radps=0.0)
+        snapshot=control.observe(observation(11.6))
+        self.assertEqual((snapshot.connection,snapshot.state,snapshot.error),("ONLINE","STOPPED_DISABLED",None))
+
     def test_latched_alarm_blocks_enable_during_outside_pending(self):
         bridge=FakeBridge();bridge.telemetry=replace(bridge.telemetry,timestamp=10.0,chassis_enabled=False)
         control=RobotRecoveryCoordinator(bridge,effective_contains=lambda _xy:True)

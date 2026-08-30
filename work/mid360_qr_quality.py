@@ -67,7 +67,7 @@ class QrQualityEvaluator:
     def __init__(self,target_qr_id,config):
         if not isinstance(target_qr_id,str) or not target_qr_id or any(c.isspace() for c in target_qr_id):raise ValueError("target_qr_id must be non-empty")
         if not isinstance(config,QrQualityConfig):raise ValueError("config must be QrQualityConfig")
-        self.target_qr_id=target_qr_id;self.config=config;self._samples=deque();self._last_timestamp=None
+        self.target_qr_id=target_qr_id;self.config=config;self._samples=deque(maxlen=256);self._last_timestamp=None
 
     def _decision(self,state,reason):
         values=[sample.score for sample in self._samples];count=len(values)
@@ -84,8 +84,7 @@ class QrQualityEvaluator:
         moving=max(abs(sample.cmd_linear_mps),abs(sample.odom_linear_mps))>self.config.stationary_linear_mps or max(abs(sample.cmd_angular_radps),abs(sample.odom_angular_radps))>self.config.stationary_angular_radps
         if moving:
             self._samples.clear();self._samples.append(sample);return self._decision("FAILED_WINDOW","CHASSIS_MOVING")
-        self._samples.append(sample);minimum=sample.timestamp-self.config.window_s
-        while self._samples and self._samples[0].timestamp<minimum:self._samples.popleft()
+        self._samples.append(sample)
         if len(self._samples)<self.config.min_samples or self._samples[-1].timestamp-self._samples[0].timestamp+1e-12<self.config.window_s:return self._decision("PENDING","WINDOW_INCOMPLETE")
         decision=self._decision("PENDING","EVALUATING")
         if decision.score_median<self.config.score_threshold:return self._decision("FAILED_WINDOW","SCORE_NOT_QUALIFIED")
