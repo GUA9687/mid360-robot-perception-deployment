@@ -61,6 +61,40 @@ def make_payload():
     return b"".join(payload)
 
 
+class FakeNodeProxy:
+    def __init__(self, host="127.0.0.1", port=43210):
+        self.host = host
+        self.port = port
+
+    def requestTopic(self, caller_id, topic, protocols):
+        return [1, "ready", ["TCPROS", self.host, self.port]]
+
+
+class FakeSocket:
+    def __init__(self, frames):
+        publisher_header = b"callerid=/livox_lidar_publisher2"
+        stream = [struct.pack("<I", len(publisher_header)), publisher_header]
+        for payload in frames:
+            stream.extend((struct.pack("<I", len(payload)), payload))
+        self.buffer = bytearray(b"".join(stream))
+        self.sent = []
+        self.closed = False
+
+    def settimeout(self, _value):
+        return None
+
+    def sendall(self, value):
+        self.sent.append(bytes(value))
+
+    def recv(self, size):
+        value = bytes(self.buffer[:size])
+        del self.buffer[:size]
+        return value
+
+    def close(self):
+        self.closed = True
+
+
 class PointCloudDecodeTests(unittest.TestCase):
     def test_decodes_livox_point_fields_and_values(self):
         """Catches field-offset, dtype, endianness, or timestamp decoding bugs."""
@@ -100,6 +134,49 @@ class PointCloudDecodeTests(unittest.TestCase):
         self.assertAlmostEqual(float(restored[1]["timestamp"]), 11.5)
         self.assertEqual(restored_metadata["frame_id"], "livox_frame")
         self.assertEqual(restored_metadata["width"], 2)
+
+    def test_callable_probe_reads_all_frames_saves_first_and_reports_counts(self):
+        """Catches the public wrapper needing to duplicate the low-level TCPROS loop."""
+        probe = getattr(PROBE, "probe_pointcloud", None)
+        self.assertIsNotNone(probe, "probe_pointcloud is missing")
+        sock = FakeSocket([make_payload(), make_payload(), make_payload()])
+        times = iter((1.0, 1.1, 1.2))
+        with tempfile.TemporaryDirectory() as directory:
+            snapshot = Path(directory) / "snapshot.npz"
+            report = probe(
+                "http://publisher:1234/",
+                "/livox/lidar",
+                3,
+                snapshot,
+                server_proxy_factory=lambda _uri: FakeNodeProxy(),
+                connect=lambda _address, timeout: sock,
+                clock=lambda: next(times),
+            )
+            with np.load(snapshot, allow_pickle=False) as loaded:
+                saved_points = loaded["points"]
+
+        self.assertEqual(report["samples"], 3)
+        self.assertEqual(report["point_counts"], [2, 2, 2])
+        self.assertAlmostEqual(report["observed_rate_hz"], 10.0)
+        self.assertEqual(len(saved_points), 2)
+        self.assertTrue(sock.closed)
+
+    def test_callable_probe_closes_socket_when_frame_decode_fails(self):
+        """Catches a malformed frame leaking the TCPROS connection."""
+        probe = getattr(PROBE, "probe_pointcloud", None)
+        self.assertIsNotNone(probe, "probe_pointcloud is missing")
+        sock = FakeSocket([b"bad"])
+
+        with self.assertRaises(Exception):
+            probe(
+                "http://publisher:1234/",
+                "/livox/lidar",
+                1,
+                server_proxy_factory=lambda _uri: FakeNodeProxy(),
+                connect=lambda _address, timeout: sock,
+            )
+
+        self.assertTrue(sock.closed)
 
 
 if __name__ == "__main__":

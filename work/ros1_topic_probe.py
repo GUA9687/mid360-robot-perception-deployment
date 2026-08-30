@@ -142,64 +142,89 @@ def save_pointcloud_npz(path, metadata, points):
     )
 
 
-def main():
-    node_uri = sys.argv[1]
-    topic = sys.argv[2]
-    sample_count = int(sys.argv[3]) if len(sys.argv) > 3 else 12
-    snapshot_path = sys.argv[4] if len(sys.argv) > 4 else None
-    response = xmlrpc.client.ServerProxy(node_uri).requestTopic(
+def probe_pointcloud(
+    node_uri,
+    topic,
+    sample_count,
+    snapshot_path=None,
+    *,
+    server_proxy_factory=xmlrpc.client.ServerProxy,
+    connect=socket.create_connection,
+    clock=time.monotonic,
+):
+    """Read a bounded PointCloud2 sample from one discovered ROS1 publisher."""
+    if isinstance(sample_count, bool) or not isinstance(sample_count, (int, np.integer)):
+        raise ValueError("sample_count must be a positive integer")
+    sample_count = int(sample_count)
+    if sample_count <= 0:
+        raise ValueError("sample_count must be a positive integer")
+    node_uri = str(node_uri)
+    topic = str(topic)
+    response = server_proxy_factory(node_uri).requestTopic(
         "/codex_readonly_probe", topic, [["TCPROS"]]
     )
     if response[0] != 1 or response[2][0] != "TCPROS":
         raise RuntimeError(f"requestTopic failed: {response!r}")
     _, host, port = response[2]
-    sock = socket.create_connection((host, int(port)), timeout=5)
-    sock.settimeout(5)
-    sock.sendall(
-        ros_header(
-            {
-                "callerid": "/codex_readonly_probe",
-                "md5sum": POINTCLOUD2_MD5,
-                "topic": topic,
-                "type": "sensor_msgs/PointCloud2",
-                "tcp_nodelay": "1",
-            }
+    sock = None
+    try:
+        sock = connect((host, int(port)), timeout=5)
+        sock.settimeout(5)
+        sock.sendall(
+            ros_header(
+                {
+                    "callerid": "/codex_readonly_probe",
+                    "md5sum": POINTCLOUD2_MD5,
+                    "topic": topic,
+                    "type": "sensor_msgs/PointCloud2",
+                    "tcp_nodelay": "1",
+                }
+            )
         )
-    )
-    publisher_header_length = struct.unpack("<I", recv_exact(sock, 4))[0]
-    publisher_header = recv_exact(sock, publisher_header_length)
-    times = []
-    first_metadata = None
-    snapshot_points = None
-    for _ in range(sample_count):
-        size = struct.unpack("<I", recv_exact(sock, 4))[0]
-        payload = recv_exact(sock, size)
-        times.append(time.monotonic())
-        if first_metadata is None:
-            first_metadata, snapshot_points = decode_pointcloud_points(payload)
-    sock.close()
+        publisher_header_length = struct.unpack("<I", recv_exact(sock, 4))[0]
+        recv_exact(sock, publisher_header_length)
+        times = []
+        point_counts = []
+        first_metadata = None
+        snapshot_points = None
+        for _ in range(sample_count):
+            size = struct.unpack("<I", recv_exact(sock, 4))[0]
+            payload = recv_exact(sock, size)
+            metadata, points = decode_pointcloud_points(payload)
+            times.append(clock())
+            point_counts.append(len(points))
+            if first_metadata is None:
+                first_metadata = metadata
+                snapshot_points = points
+    finally:
+        if sock is not None:
+            sock.close()
     intervals = [b - a for a, b in zip(times, times[1:])]
     rate = (len(intervals) / sum(intervals)) if intervals and sum(intervals) else None
     if snapshot_path is not None:
         save_pointcloud_npz(snapshot_path, first_metadata, snapshot_points)
-    print(
-        json.dumps(
-            {
-                "topic": topic,
-                "transport": {"host": host, "port": port},
-                "publisher_header_bytes": publisher_header_length,
-                "samples": sample_count,
-                "observed_rate_hz": rate,
-                "min_interval_s": min(intervals) if intervals else None,
-                "max_interval_s": max(intervals) if intervals else None,
-                "first_message": first_metadata,
-                "snapshot_path": snapshot_path,
-                "snapshot_points": len(snapshot_points),
-            },
-            ensure_ascii=False,
-            indent=2,
-        )
-    )
+    return {
+        "topic": topic,
+        "transport": {"host": host, "port": int(port)},
+        "publisher_header_bytes": publisher_header_length,
+        "samples": sample_count,
+        "observed_rate_hz": rate,
+        "min_interval_s": min(intervals) if intervals else None,
+        "max_interval_s": max(intervals) if intervals else None,
+        "first_message": first_metadata,
+        "snapshot_path": None if snapshot_path is None else str(snapshot_path),
+        "snapshot_points": len(snapshot_points),
+        "point_counts": point_counts,
+    }
+
+
+def main():
+    node_uri = sys.argv[1]
+    topic = sys.argv[2]
+    sample_count = int(sys.argv[3]) if len(sys.argv) > 3 else 12
+    snapshot_path = sys.argv[4] if len(sys.argv) > 4 else None
+    report = probe_pointcloud(node_uri, topic, sample_count, snapshot_path)
+    print(json.dumps(report, ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":
