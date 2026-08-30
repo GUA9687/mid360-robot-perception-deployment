@@ -261,6 +261,15 @@ class RobotRecoveryCoordinatorTests(unittest.TestCase):
         velocities=[p for k,p in bridge.commands if k=="manual_velocity"]
         self.assertTrue(velocities);self.assertGreater(velocities[-1]["linear_x_mps"],0.0);self.assertEqual(velocities[-1]["angular_z_radps"],0.0)
 
+    def test_identity_loss_during_score_search_stops_and_disables(self):
+        control,bridge=self.search_control(.65)
+        for index in range(11):
+            t=10.7+index*.05;bridge.telemetry=replace(bridge.telemetry,timestamp=t,location_xy=(0,1),location_score=.65,location_received_at=t,detected_qr_id="00000021",detected_qr_xy=(0,1),qr_detected_at=t);control.observe(observation(t,xy=(0,1),speed=0))
+        bridge.commands.clear();t=11.3;bridge.telemetry=replace(bridge.telemetry,timestamp=t,location_received_at=t,qr_detected_at=t)
+        control.observe(observation(t,xy=(0,1),tracking="LOST",speed=0))
+        self.assertEqual((control.snapshot().state,control.snapshot().last_stop_reason),("STOPPING","IDENTITY_NOT_TRUSTED"))
+        self.assertEqual(bridge.commands[-2:],[('manual_velocity_stop',{}),('disable',{})])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -442,7 +442,7 @@ class LiveMonitoringEngine:
         receive_time = float(receive_time)
         raw_world = np.asarray(raw_world, dtype=np.float64)
         foreground_world = np.asarray(foreground_world, dtype=np.float64)
-        bridge=None if self.robot_control is None else getattr(self.robot_control,"bridge",None);telemetry=None if bridge is None else bridge.latest_telemetry();qr_fresh=bool(telemetry and telemetry.detected_qr_id and telemetry.qr_detected_at is not None and 0<=receive_time-telemetry.qr_detected_at<=.30);anchor=classify_identity_anchor(prior,receive_time,qr_fresh);valid_prior=prior if anchor.level in (IdentityAnchorLevel.QR_STRONG,IdentityAnchorLevel.PRIOR_STRONG) else None
+        bridge=None if self.robot_control is None else getattr(self.robot_control,"bridge",None);telemetry=None if bridge is None else bridge.latest_telemetry();qr_delta=None if telemetry is None or telemetry.qr_detected_at is None else receive_time-telemetry.qr_detected_at;qr_fresh=bool(telemetry and telemetry.detected_qr_id and qr_delta is not None and -.05<=qr_delta<=.30);anchor=classify_identity_anchor(prior,receive_time,qr_fresh);valid_prior=prior if anchor.level in (IdentityAnchorLevel.QR_STRONG,IdentityAnchorLevel.PRIOR_STRONG) else None
         if self._tracker is None and valid_prior is not None:
             self._tracker = IdentityAwareRobotTracker(
                 valid_prior.tracking_xy, StoneSoupTrackingConfig()

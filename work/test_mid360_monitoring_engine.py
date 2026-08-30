@@ -202,6 +202,17 @@ class LiveMonitoringEngineTests(unittest.TestCase):
         self.assertEqual(snapshot["tracking"]["identity_anchor_level"],"NONE")
         self.assertIsNone(snapshot["tracking"]["training_xy"])
 
+    def test_qr_five_milliseconds_after_lidar_frame_still_forms_strong_anchor(self):
+        class Bridge:
+            def latest_telemetry(self):return type("T",(),{"detected_qr_id":"00000021","qr_detected_at":10.005})()
+        class Control:
+            bridge=Bridge()
+            def observe(self,_value):return None
+            def snapshot(self):return type("S",(),{"to_dict":lambda _self:{}})()
+        with tempfile.TemporaryDirectory() as directory:
+            engine=LiveMonitoringEngine.for_observation_tests(TEST_CONFIG,Path(directory)/"events.jsonl",np.eye(2),np.zeros(2));engine.robot_control=Control();points=self.robot_points();snapshot=engine.process_observation(10.0,points,points,RobotLocationPrior((0,0),10.0,.99))
+        self.assertEqual(snapshot["tracking"]["identity_anchor_level"],"QR_STRONG")
+
 
 if __name__ == "__main__":
     unittest.main()

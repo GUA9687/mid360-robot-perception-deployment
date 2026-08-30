@@ -327,7 +327,7 @@ After full longitudinal failure, feed stable lateral residual evidence. Assert e
 
 When target QR position is confirmed, transition from external guidance to score verify rather than current immediate ARRIVED. Search controller owns final velocities; bridge refresh thread remains unchanged. Every search stop reason uses `clear_manual_velocity`, zero, then `disable`.
 
-- [ ] **Step 5: Add identity-control interlock tests**
+- [x] **Step 5: Add identity-control interlock tests**
 
 Assert `COASTING/LOST/IDENTITY_UNCERTAIN`, weak/none anchor, alarm, QR conflict, stale bridge, VCU fault, or predicted fence exit stops an active search once and leaves `STOPPED_DISABLED`.
 
@@ -386,11 +386,11 @@ git commit -m "feat: display identity and QR search quality"
 - Create: `outputs/pointcloud/phase14_identity_positive_regression.json` (ignored evidence)
 - Create: `outputs/pointcloud/phase14_qr_search_simulation.json` (ignored evidence)
 
-- [ ] **Step 1: Add end-to-end deterministic simulation**
+- [x] **Step 1: Add end-to-end deterministic simulation**
 
 Cover strong QR direct success, score `.65` longitudinal search, proven lateral sequence, score recovery, all stop reasons, and no-anchor person-shaped candidate remaining LOST. Assert exact velocity primitive legality.
 
-- [ ] **Step 2: Run complete verification**
+- [x] **Step 2: Run complete verification**
 
 ```powershell
 & 'C:\CODE\mid360雷达\work\.venv-rerun\Scripts\python.exe' -m unittest discover -s work -p 'test_*.py'

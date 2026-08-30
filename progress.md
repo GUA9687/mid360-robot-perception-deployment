@@ -35,6 +35,7 @@
 - Task6完整discover首次暴露QR配置类双模块isinstance误拒绝；按完整dataclass字段重建本模块类型后239项GREEN。
 - Task7 RED复现监控identity字段和网页内部定位读数缺失；贯通anchor/candidate到监控与控制快照，HTML/JS增加内部x/y/yaw/score/age、QR fresh、身份锚点/原因和搜索阶段；239项全套与node check通过。
 - Task7初次组合补丁因 `process_robot_frame` 参数名/换行上下文不同整体未应用；拆成Python、HTML、JS精确补丁后完成，无部分写入。
+- Task8新增搜索中identity LOST统一零速失能测试；完整241项通过。8876首轮live发现QR遥测常比雷达帧晚数毫秒，导致页面qr fresh但identity仅PRIOR_STRONG；TDD允许最多50 ms采集异步，超过仍拒绝，回归和全套GREEN。
 
 ## 2026-08-29：启动底盘停止与二维码归位引导
 
