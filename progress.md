@@ -8,6 +8,8 @@
 - 探查命令首次在Windows用`rg work\\mid360_*.py`，通配符由rg接收为非法路径并返回os error123；改用`rg -g '*.py' ... work`后成功，不重复原命令。
 - QR12只读60样本稳定复现14.19 cm外部中心残差；内部score中位0.999689、60/60 QR_STRONG，bridge始终ONLINE/generation1/reconnect0，排除二维码识别差或桥抖动造成的假偏差。
 - 用户批准方案C。将批准内容固化为正式设计规格和8任务TDD/现场执行计划；选择当前会话inline execution，不派发子代理。
+- 创建`codex/qr-reference-calibration`隔离worktree并建立同SHA Rerun硬链接；使用正式venv基线280/280通过，正式8766和机器人状态未修改。开始Task1 RED。
+- Task1完成纯NumPy参考点模型：验证/JSON/应用测试先因模块缺失RED；拟合测试再因函数缺失RED。实现±15°确定角搜索、线性最小二乘translation/body offset、非共线与yaw跨度门、按QR残差报告，5/5 GREEN。
 
 ## 2026-08-30：启动 Phase 16 Go to 不动诊断
 

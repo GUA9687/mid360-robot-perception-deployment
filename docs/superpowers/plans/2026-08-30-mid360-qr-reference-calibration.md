@@ -31,11 +31,11 @@
 - Consumes: stable window samples in training_map.
 - Produces: `ReferenceCalibrationSample`, `RobotReferenceCalibration.apply()`, `fit_robot_reference_calibration()`, `evaluate_robot_reference_calibration()`, and `load_robot_reference_calibration()`.
 
-- [ ] **Step 1: Write RED validation and apply tests**
+- [x] **Step 1: Write RED validation and apply tests**
 
 Use literal samples to require `apply(c,theta)=R_delta@c+t-R(theta)@body_offset`, reject booleans/nonfinite/nonorthogonal matrices, and reject malformed JSON.
 
-- [ ] **Step 2: Run RED**
+- [x] **Step 2: Run RED**
 
 Run:
 
@@ -45,19 +45,19 @@ work\.venv-rerun\Scripts\python.exe -m unittest work.test_mid360_robot_reference
 
 Expected: import/attribute failures because the module does not exist.
 
-- [ ] **Step 3: Implement immutable validated samples/model and JSON loader**
+- [x] **Step 3: Implement immutable validated samples/model and JSON loader**
 
 Use defensive NumPy copies; `apply()` returns a new finite `(2,)` array; `to_dict()` is JSON-safe and contains schema/version/fit.
 
-- [ ] **Step 4: Write RED fit recovery tests**
+- [x] **Step 4: Write RED fit recovery tests**
 
 Generate hand-derived synthetic QR windows from a known2° correction, `(0.03,-0.02)` translation, and `(0.12,-0.04)` body offset. Require parameter recovery and held-out residual below1 mm. Add failures for collinear QR IDs, yaw span<45°, and fewer than6 windows.
 
-- [ ] **Step 5: Implement deterministic bounded-angle fit and evaluation**
+- [x] **Step 5: Implement deterministic bounded-angle fit and evaluation**
 
 For each candidate angle, solve `[tx,ty,bx,by]` by `np.linalg.lstsq`; refine the angle deterministically inside±15°. Report count, QR IDs, yaw span, per-QR residuals, RMSE, P95, max, determinant, and orthogonality error.
 
-- [ ] **Step 6: Run GREEN and commit**
+- [x] **Step 6: Run GREEN and commit**
 
 Run the focused tests and commit:
 
