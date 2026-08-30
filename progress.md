@@ -18,6 +18,7 @@
 - 首条QR12→QR13采样路线在转向后刚进入EXTERNAL_APPROACH时再次CHASSIS_DISABLED；桥始终ONLINE/generation1/reconnect0，机器人仍在QR12附近且最终disabled。暂停后续运动，转入systematic-debugging测量manual velocity发布间隔/TTL边界。
 - 第二次QR12→QR13复现期间`ros2 topic hz`为约9 Hz、最大间隔0.395 s且未触发watchdog；机器人实际走到QR13附近后按TARGET_QR_NOT_DETECTED停止。停止后底层enabled=false/odom zero，但`t4b/state.cmd`仍残留`vx=0.03,w=-0.06`。
 - 根因定位到`_observe_direct()`的decision.stop_reason分支：只发送一次`manual_velocity_stop`，没有调用真实SSH bridge的`clear_manual_velocity()`，所以heartbeat线程继续重发缓存非零速度。新增RED证明desired_velocity未清，最小修复后37项control测试GREEN。该问题解释了上一轮结束后下一次enable的异常行为。
+- 切换到含cache清理修复的8876后，QR13→QR21仍在转向刚切直行时CHASSIS_DISABLED，说明cache bug不是唯一原因。为避免继续猜测，新增只读manual watchdog诊断：远端累计expiry count、最大接收gap和最近expiry gap，经本地telemetry/API透出；4项RED后68项bridge/control GREEN。
 
 ## 2026-08-30：启动 Phase 16 Go to 不动诊断
 

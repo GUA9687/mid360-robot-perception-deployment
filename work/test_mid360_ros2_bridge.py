@@ -15,7 +15,7 @@ except (ImportError, ModuleNotFoundError):
 
 
 class FakeAdapter:
-    def __init__(self, active=False): self.active, self.calls = active, []
+    def __init__(self, active=False): self.active, self.calls, self.expiry_times = active, [], []
     def telemetry(self): return {"connected": True}
     def publish_external_pose(self, x, y, theta, score): self.calls.append(("external_pose", x, y, theta, score))
     def region_reloc(self, x, y, theta): self.calls.append(("region_reloc", x, y, theta))
@@ -25,6 +25,7 @@ class FakeAdapter:
     def enable(self): self.calls.append(("enable",)); return True
     def publish_manual_velocity(self,sequence,linear,angular,valid_for_s):self.active=True;self.velocity_deadline=valid_for_s;self.calls.append(("velocity",linear,angular))
     def stop_manual_velocity(self):self.active=False;self.calls.append(("velocity",0.0,0.0))
+    def record_velocity_expiry(self,now):self.expiry_times.append(now)
 
 
 class ScriptedClock:
@@ -88,6 +89,7 @@ class RobotBridgeTests(unittest.TestCase):
         adapter.velocity_deadline=.2
         self.assertTrue(enforce_velocity_expiry(adapter,now=.21))
         self.assertEqual(adapter.calls[-2:],[("velocity",0.0,0.0),("disable",)])
+        self.assertEqual(adapter.expiry_times,[.21])
 
     def test_manual_velocity_accepts_half_second_ttl_and_rejects_more(self):
         adapter=FakeAdapter();dispatch({"kind":"manual_velocity","sequence":1,"linear_x_mps":.03,"angular_z_radps":0.0,"valid_for_s":.5},adapter)
@@ -100,6 +102,11 @@ class RobotBridgeTests(unittest.TestCase):
         self.assertAlmostEqual(telemetry["location"]["age_s"],.20)
         self.assertAlmostEqual(telemetry["detected_qr"]["age_s"],.10)
         self.assertAlmostEqual(telemetry["detected_qr"]["yaw"],-2.26726)
+
+    def test_remote_telemetry_exposes_manual_watchdog_gap_and_expiry_count(self):
+        adapter=object.__new__(RclpyRosAdapter);adapter._lock=threading.RLock();adapter._location=None;adapter._qr=None;adapter._move_state="";adapter._cmd_speed=0.0;adapter._chassis={};adapter._vcu={};adapter._velocity_expiry_count=2;adapter._velocity_max_gap_s=.61;adapter._velocity_last_expiry_gap_s=.57
+        telemetry=adapter.telemetry()
+        self.assertEqual(telemetry["manual_watchdog"],{"expiry_count":2,"max_gap_s":.61,"last_expiry_gap_s":.57})
 
 
 if __name__ == "__main__": unittest.main()

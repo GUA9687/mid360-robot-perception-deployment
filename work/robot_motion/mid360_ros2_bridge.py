@@ -40,6 +40,8 @@ def dispatch(message, adapter):
 def enforce_velocity_expiry(adapter,now=None):
     deadline=getattr(adapter,"velocity_deadline",None);now=time.monotonic() if now is None else float(now)
     if deadline is None or now<=deadline:return False
+    recorder=getattr(adapter,"record_velocity_expiry",None)
+    if recorder is not None:recorder(now)
     adapter.stop_manual_velocity();adapter.disable();adapter.velocity_deadline=None;return True
 
 
@@ -108,6 +110,7 @@ class RclpyRosAdapter:
         self._location = None; self._move_state = ""; self._cmd_speed = 0.0
         self._chassis = {}; self._vcu = {}; self._qr = None
         self._last_velocity_sequence=-1;self.velocity_deadline=None
+        self._velocity_last_received_at=None;self._velocity_expiry_count=0;self._velocity_max_gap_s=0.0;self._velocity_last_expiry_gap_s=None
         self.node.create_subscription(Location, "/location", self._on_location, 10)
         self.node.create_subscription(AgvCodeResult, "/agv/result", self._on_qr, 10)
         self.node.create_subscription(String, "/move_state", self._on_move_state, 10)
@@ -155,6 +158,11 @@ class RclpyRosAdapter:
                 "cmd_speed_mps": self._cmd_speed,
                 "chassis": chassis,
                 "vcu_safety": vcu,
+                "manual_watchdog": {
+                    "expiry_count": int(getattr(self,"_velocity_expiry_count",0)),
+                    "max_gap_s": float(getattr(self,"_velocity_max_gap_s",0.0)),
+                    "last_expiry_gap_s": getattr(self,"_velocity_last_expiry_gap_s",None),
+                },
             }
 
     def publish_external_pose(self, x, y, theta, score):
@@ -178,8 +186,18 @@ class RclpyRosAdapter:
     def publish_manual_velocity(self,sequence,linear,angular,valid_for_s):
         if sequence<=self._last_velocity_sequence:raise ValueError("velocity sequence replay")
         if abs(linear)>.08 or abs(angular)>.12 or not 0<valid_for_s<=.50:raise ValueError("velocity limits")
+        now=time.monotonic()
+        with self._lock:
+            if self._velocity_last_received_at is not None:
+                self._velocity_max_gap_s=max(self._velocity_max_gap_s,now-self._velocity_last_received_at)
+            self._velocity_last_received_at=now
         msg=__import__("geometry_msgs.msg",fromlist=["Twist"]).Twist();msg.linear.x=float(linear);msg.angular.z=float(angular);self.manual_velocity_pub.publish(msg)
-        self._last_velocity_sequence=sequence;self.velocity_deadline=time.monotonic()+float(valid_for_s);self.active=True
+        self._last_velocity_sequence=sequence;self.velocity_deadline=now+float(valid_for_s);self.active=True
+    def record_velocity_expiry(self,now):
+        with self._lock:
+            gap=None if self._velocity_last_received_at is None else float(now)-self._velocity_last_received_at
+            self._velocity_expiry_count+=1;self._velocity_last_expiry_gap_s=gap
+            if gap is not None:self._velocity_max_gap_s=max(self._velocity_max_gap_s,gap)
     def stop_manual_velocity(self):
         msg=__import__("geometry_msgs.msg",fromlist=["Twist"]).Twist();self.manual_velocity_pub.publish(msg);self.active=False;self.velocity_deadline=None
     def close(self):

@@ -75,6 +75,9 @@ class RobotTelemetry:
     detected_qr_xy: tuple[float, float] | None = None
     detected_qr_yaw: float | None = None
     qr_detected_at: float | None = None
+    manual_velocity_expiry_count: int = 0
+    manual_velocity_max_gap_s: float | None = None
+    manual_velocity_last_expiry_gap_s: float | None = None
 
     @classmethod
     def ready(cls, *, timestamp, xy, theta, location_score, chassis_enabled):
@@ -130,6 +133,9 @@ class RobotControlSnapshot:
     distance_to_target_m: float | None
     last_stop_reason: str | None
     error: str | None
+    manual_velocity_expiry_count: int
+    manual_velocity_max_gap_s: float | None
+    manual_velocity_last_expiry_gap_s: float | None
     can_goto: bool
     can_stop: bool
     can_enable: bool
@@ -504,6 +510,9 @@ class RobotRecoveryCoordinator:
             distance_to_target_m=distance,
             last_stop_reason=self._last_stop_reason,
             error=self._error,
+            manual_velocity_expiry_count=0 if telemetry is None else telemetry.manual_velocity_expiry_count,
+            manual_velocity_max_gap_s=None if telemetry is None else telemetry.manual_velocity_max_gap_s,
+            manual_velocity_last_expiry_gap_s=None if telemetry is None else telemetry.manual_velocity_last_expiry_gap_s,
             can_goto=goto_ready and state in ("READY", "ARRIVED") and not alarm_active,
             can_stop=telemetry_fresh and state not in ("STOPPING", "STOPPED_DISABLED", "STOP_FAILED"),
             can_enable=telemetry_fresh and state == "STOPPED_DISABLED" and not alarm_active,

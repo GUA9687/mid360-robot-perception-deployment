@@ -309,7 +309,7 @@ class RobotRecoveryCoordinatorTests(unittest.TestCase):
         self.assertEqual(bridge.commands,[])
 
     def test_snapshot_exposes_internal_location_score_yaw_and_qr_freshness(self):
-        bridge=FakeBridge();bridge.telemetry=replace(bridge.telemetry,timestamp=10.0,location_xy=(-.0023,1.0151),theta=-2.26895,location_score=.99963,location_received_at=9.80,detected_qr_id="00000021",detected_qr_xy=(-.0023,1.0151),detected_qr_yaw=-2.26726,qr_detected_at=9.90)
+        bridge=FakeBridge();bridge.telemetry=replace(bridge.telemetry,timestamp=10.0,location_xy=(-.0023,1.0151),theta=-2.26895,location_score=.99963,location_received_at=9.80,detected_qr_id="00000021",detected_qr_xy=(-.0023,1.0151),detected_qr_yaw=-2.26726,qr_detected_at=9.90,manual_velocity_expiry_count=3,manual_velocity_max_gap_s=.62,manual_velocity_last_expiry_gap_s=.55)
         control=RobotRecoveryCoordinator(bridge,effective_contains=lambda _xy:True)
         snapshot=control.snapshot()
         self.assertAlmostEqual(snapshot.location_x_m,-.0023)
@@ -322,6 +322,9 @@ class RobotRecoveryCoordinatorTests(unittest.TestCase):
         self.assertTrue(snapshot.qr_fresh)
         self.assertEqual(snapshot.identity_anchor_level,"NONE")
         self.assertEqual(snapshot.candidate_count,0)
+        self.assertEqual(snapshot.manual_velocity_expiry_count,3)
+        self.assertAlmostEqual(snapshot.manual_velocity_max_gap_s,.62)
+        self.assertAlmostEqual(snapshot.manual_velocity_last_expiry_gap_s,.55)
 
     def test_snapshot_exposes_bridge_supervisor_and_blocks_controls_until_online(self):
         bridge=FakeBridge();control=RobotRecoveryCoordinator(bridge,effective_contains=lambda _xy:True)

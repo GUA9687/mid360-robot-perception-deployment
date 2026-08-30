@@ -208,14 +208,15 @@ class SshRobotBridgeClient:
         return float(value)
 
     def _convert_telemetry(self,value):
-        loc=value.get("location") or {};chassis=value.get("chassis") or {};cmd=chassis.get("cmd") or {};odom=chassis.get("odom") or {};vcu=value.get("vcu_safety") or {};qr=value.get("detected_qr")
+        loc=value.get("location") or {};chassis=value.get("chassis") or {};cmd=chassis.get("cmd") or {};odom=chassis.get("odom") or {};vcu=value.get("vcu_safety") or {};qr=value.get("detected_qr");watchdog=value.get("manual_watchdog") or {}
         xy=None if not loc else (self._finite(loc.get("x")),self._finite(loc.get("y")))
         if xy and None in xy:xy=None
         qr_xy=None if not qr else (self._finite(qr.get("x")),self._finite(qr.get("y")))
         if qr_xy and None in qr_xy:qr_xy=None
         timestamp=self.clock();location_age=self._finite(loc.get("age_s"));location_received_at=None if location_age is None or location_age<0 else timestamp-location_age
         qr_age=None if not qr else self._finite(qr.get("age_s"));qr_detected_at=None if qr_age is None or qr_age<0 else timestamp-qr_age
-        return RobotTelemetry(timestamp=timestamp,connected=bool(value.get("connected")),location_xy=xy,theta=self._finite(loc.get("theta")),location_score=self._finite(loc.get("score")),location_received_at=location_received_at,qr_initialized=bool(value.get("qr_initialized")),chassis_enabled=bool(chassis.get("enabled")),chassis_speed_mps=abs(self._finite(odom.get("vx"),0.0)),cmd_speed_mps=abs(self._finite(value.get("cmd_speed_mps"),0.0)),chassis_angular_speed_radps=abs(self._finite(odom.get("w"),0.0)),cmd_angular_speed_radps=abs(self._finite(cmd.get("w"),0.0)),vcu_safe=not any(bool(vcu.get(k)) for k in ("estop","front_bumper","rear_bumper")),move_state=str(value.get("move_state") or ""),detected_qr_id=None if not qr else str(qr.get("code_id")),detected_qr_xy=qr_xy,detected_qr_yaw=None if not qr else self._finite(qr.get("yaw")),qr_detected_at=qr_detected_at)
+        expiry_count=max(0,int(self._finite(watchdog.get("expiry_count"),0.0)));max_gap=self._finite(watchdog.get("max_gap_s"));last_expiry_gap=self._finite(watchdog.get("last_expiry_gap_s"))
+        return RobotTelemetry(timestamp=timestamp,connected=bool(value.get("connected")),location_xy=xy,theta=self._finite(loc.get("theta")),location_score=self._finite(loc.get("score")),location_received_at=location_received_at,qr_initialized=bool(value.get("qr_initialized")),chassis_enabled=bool(chassis.get("enabled")),chassis_speed_mps=abs(self._finite(odom.get("vx"),0.0)),cmd_speed_mps=abs(self._finite(value.get("cmd_speed_mps"),0.0)),chassis_angular_speed_radps=abs(self._finite(odom.get("w"),0.0)),cmd_angular_speed_radps=abs(self._finite(cmd.get("w"),0.0)),vcu_safe=not any(bool(vcu.get(k)) for k in ("estop","front_bumper","rear_bumper")),move_state=str(value.get("move_state") or ""),detected_qr_id=None if not qr else str(qr.get("code_id")),detected_qr_xy=qr_xy,detected_qr_yaw=None if not qr else self._finite(qr.get("yaw")),qr_detected_at=qr_detected_at,manual_velocity_expiry_count=expiry_count,manual_velocity_max_gap_s=max_gap,manual_velocity_last_expiry_gap_s=last_expiry_gap)
 
     def _send_generation(self,generation,process,kind,**payload):
         if not self._is_current(generation,process) or process.poll() is not None:raise RuntimeError("robot bridge generation is not running")

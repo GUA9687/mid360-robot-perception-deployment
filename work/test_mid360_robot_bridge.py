@@ -149,13 +149,16 @@ class SshBridgeTests(unittest.TestCase):
         client.stop()
 
     def test_location_quality_and_qr_age_use_local_receipt_clock(self):
-        payload={"seq":1,"connected":True,"location":{"x":-.0023,"y":1.0151,"theta":-2.26895,"score":.99963,"age_s":.20},"qr_initialized":True,"detected_qr":{"code_id":"00000021","x":-.0023,"y":1.0151,"yaw":-2.26726,"age_s":.10},"move_state":"finish","cmd_speed_mps":0.0,"chassis":{"enabled":False,"cmd":{"w":0.0},"odom":{"vx":0.0,"w":0.0}},"vcu_safety":{}}
+        payload={"seq":1,"connected":True,"location":{"x":-.0023,"y":1.0151,"theta":-2.26895,"score":.99963,"age_s":.20},"qr_initialized":True,"detected_qr":{"code_id":"00000021","x":-.0023,"y":1.0151,"yaw":-2.26726,"age_s":.10},"move_state":"finish","cmd_speed_mps":0.0,"chassis":{"enabled":False,"cmd":{"w":0.0},"odom":{"vx":0.0,"w":0.0}},"vcu_safety":{},"manual_watchdog":{"expiry_count":3,"max_gap_s":.62,"last_expiry_gap_s":.55}}
         client=SshRobotBridgeClient(self.config,clock=lambda:100.0)
         telemetry=client._convert_telemetry(payload)
         self.assertEqual(telemetry.location_xy,(-.0023,1.0151))
         self.assertAlmostEqual(telemetry.location_received_at,99.80)
         self.assertAlmostEqual(telemetry.qr_detected_at,99.90)
         self.assertAlmostEqual(telemetry.detected_qr_yaw,-2.26726)
+        self.assertEqual(telemetry.manual_velocity_expiry_count,3)
+        self.assertAlmostEqual(telemetry.manual_velocity_max_gap_s,.62)
+        self.assertAlmostEqual(telemetry.manual_velocity_last_expiry_gap_s,.55)
 
     def test_invalid_negative_remote_ages_never_become_fresh(self):
         payload={"connected":True,"location":{"x":0.0,"y":0.0,"theta":0.0,"score":.9,"age_s":-.1},"qr_initialized":True,"detected_qr":{"code_id":"00000021","x":0.0,"y":1.0,"yaw":0.0,"age_s":-.2},"chassis":{},"vcu_safety":{}}
