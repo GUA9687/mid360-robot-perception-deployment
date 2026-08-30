@@ -13,6 +13,7 @@ try:
         discover_pointcloud_source,
         run_background_capture,
         run_ground_calibration,
+        run_map_calibration,
         run_preflight,
     )
 except (ImportError, ModuleNotFoundError):
@@ -22,6 +23,7 @@ except (ImportError, ModuleNotFoundError):
             discover_pointcloud_source,
             run_background_capture,
             run_ground_calibration,
+            run_map_calibration,
             run_preflight,
         )
     except (ImportError, ModuleNotFoundError):
@@ -29,6 +31,7 @@ except (ImportError, ModuleNotFoundError):
         discover_pointcloud_source = None
         run_background_capture = None
         run_ground_calibration = None
+        run_map_calibration = None
         run_preflight = None
 
 
@@ -333,6 +336,95 @@ class Mid360DeployTests(unittest.TestCase):
 
         self.assertEqual(raised.exception.code, "GROUND_PLANE_NOT_FOUND")
         self.assertEqual(current, b"accepted-transform")
+
+    @staticmethod
+    def _map_site(root, site_id="map_lab"):
+        site_dir = Mid360DeployTests._ground_site(root, site_id)
+        transform = {
+            "schema": "mid360-ground-transform-v1",
+            "source_frame": "livox_frame",
+            "target_frame": "mid360_ground",
+            "ground_origin_in_lidar": [0, 0, 0],
+            "rotation_world_from_lidar_rows": np.eye(3).tolist(),
+        }
+        (site_dir / "ground_transform.json").write_text(
+            json.dumps(transform), encoding="utf-8"
+        )
+        (site_dir / "ground_report.json").write_text(
+            json.dumps({"result": "PASS"}), encoding="utf-8"
+        )
+        return site_dir
+
+    def test_map_command_captures_references_and_writes_runtime_transform(self):
+        """Catches an interactive calibration that cannot be replayed or loaded."""
+        self.assertIsNotNone(run_map_calibration)
+        dtype = np.dtype([("x", "<f4"), ("y", "<f4"), ("z", "<f4")])
+        captures = []
+        centers = iter(((0.0, 0.0), (1.0, 0.0), (0.0, 1.0)))
+
+        def capture(_node_uri, _topic, count):
+            captures.append(count)
+            frames = [np.array([(1.0, 2.0, .5)], dtype=dtype) for _ in range(count)]
+            metadata = [{"receive_monotonic_s": index * .1} for index in range(count)]
+            return {
+                "frames": frames,
+                "metadata": metadata,
+                "receive_times": [m["receive_monotonic_s"] for m in metadata],
+                "capture_rate_hz": 10.0,
+            }
+
+        def extract(_frames, _background, _transform):
+            from work.mid360_map_calibration import TargetObservation
+            return TargetObservation(next(centers), 100, 8000, 12, (.4, .4, 1.0))
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory); site_dir = self._map_site(root)
+            report = run_map_calibration(
+                "map_lab", root,
+                (("origin", 0, 0), ("x_axis", 1, 0), ("y_axis", 0, 1)),
+                input_fn=lambda _prompt: "",
+                discover=lambda *_args, **_kwargs: {
+                    "node_uri": "http://publisher:34567/",
+                    "message_type": "sensor_msgs/PointCloud2",
+                },
+                capture=capture,
+                extract=extract,
+            )
+            transform = json.loads(
+                (site_dir / "map_transform.json").read_text(encoding="utf-8")
+            )
+            samples = json.loads(
+                (site_dir / "map_reference_samples.json").read_text(encoding="utf-8")
+            )
+            preview_size = (site_dir / "map_preview.png").stat().st_size
+
+        self.assertEqual(captures, [100, 100, 100])
+        self.assertEqual(report["result"], "PASS")
+        np.testing.assert_allclose(
+            transform["rotation_training_from_ground_rows"],
+            np.eye(2),
+            atol=1e-12,
+        )
+        self.assertEqual(len(samples["references"]), 3)
+        self.assertGreater(preview_size, 1000)
+
+    def test_map_failure_does_not_replace_existing_transform(self):
+        """Catches an invalid reference set replacing an accepted map."""
+        self.assertIsNotNone(run_map_calibration)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory); site_dir = self._map_site(root)
+            target = site_dir / "map_transform.json"
+            target.write_bytes(b"accepted-map")
+            with self.assertRaises(PreflightError) as raised:
+                run_map_calibration(
+                    "map_lab", root,
+                    (("same", 0, 0), ("same", 1, 0), ("p2", 0, 1)),
+                    input_fn=lambda _prompt: "",
+                )
+            current = target.read_bytes()
+
+        self.assertEqual(raised.exception.code, "REFERENCE_ID_DUPLICATE")
+        self.assertEqual(current, b"accepted-map")
 
 
 if __name__ == "__main__":

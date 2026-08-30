@@ -28,6 +28,12 @@ try:
         valid_xyz_mask,
     )
     from mid360_ground_calibration import calibrate_ground, transform_points
+    from mid360_map_calibration import (
+        MapReference,
+        extract_persistent_target_center,
+        fit_map_calibration,
+    )
+    from mid360_rerun_pipeline import load_ground_transform
 except ModuleNotFoundError:
     from work.ros1_topic_probe import probe_pointcloud
     from work.ros1_background_capture import (
@@ -42,6 +48,12 @@ except ModuleNotFoundError:
         valid_xyz_mask,
     )
     from work.mid360_ground_calibration import calibrate_ground, transform_points
+    from work.mid360_map_calibration import (
+        MapReference,
+        extract_persistent_target_center,
+        fit_map_calibration,
+    )
+    from work.mid360_rerun_pipeline import load_ground_transform
 
 
 POINTCLOUD2_TYPE = "sensor_msgs/PointCloud2"
@@ -481,6 +493,195 @@ def run_ground_calibration(
         shutil.rmtree(stage, ignore_errors=True)
 
 
+def _save_map_preview(path, calibration):
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    measured = np.asarray(
+        [value.measured_ground_xy for value in calibration.references], dtype=float
+    )
+    targets = np.asarray(
+        [value.target_training_xy for value in calibration.references], dtype=float
+    )
+    predicted = calibration.predicted_training_xy
+    figure, axes = plt.subplots(1, 2, figsize=(10, 4.5), constrained_layout=True)
+    axes[0].scatter(measured[:, 0], measured[:, 1], color="#167d8d")
+    axes[0].set_title("Measured mid360_ground references")
+    axes[0].set_xlabel("X (m)"); axes[0].set_ylabel("Y (m)"); axes[0].axis("equal")
+    axes[1].scatter(targets[:, 0], targets[:, 1], color="#222", label="target")
+    axes[1].scatter(predicted[:, 0], predicted[:, 1], color="#e36f47", marker="x", label="fit")
+    for reference, target, fit in zip(calibration.references, targets, predicted):
+        axes[1].plot((target[0], fit[0]), (target[1], fit[1]), color="#999", linewidth=1)
+        axes[1].annotate(reference.reference_id, target)
+    axes[1].set_title("training_map residuals")
+    axes[1].set_xlabel("X (m)"); axes[1].set_ylabel("Y (m)"); axes[1].axis("equal")
+    axes[1].legend()
+    figure.savefig(path, dpi=140)
+    plt.close(figure)
+
+
+def run_map_calibration(
+    site,
+    output_root,
+    references,
+    *,
+    input_fn=input,
+    discover=discover_pointcloud_source,
+    capture=capture_pointcloud_frames,
+    extract=extract_persistent_target_center,
+    fit=fit_map_calibration,
+):
+    """Interactively capture known references and publish one 2D rigid transform."""
+    site = str(site)
+    if SITE_ID_PATTERN.fullmatch(site) is None:
+        raise PreflightError("INVALID_SITE_ID", "Invalid site ID")
+    raw_references = tuple(references)
+    if len(raw_references) < 3:
+        raise PreflightError("REFERENCE_COUNT_LOW", "At least three references are required")
+    parsed = []
+    for value in raw_references:
+        if len(value) != 3:
+            raise PreflightError("REFERENCE_COUNT_LOW", "Reference must contain ID X Y")
+        reference_id = str(value[0]).strip()
+        try:
+            x, y = float(value[1]), float(value[2])
+        except (TypeError, ValueError) as error:
+            raise PreflightError("REFERENCE_COORDINATE_INVALID", str(value)) from error
+        if not reference_id or not np.isfinite((x, y)).all():
+            raise PreflightError("REFERENCE_COORDINATE_INVALID", str(value))
+        parsed.append((reference_id, x, y))
+    ids = [value[0] for value in parsed]
+    if len(set(ids)) != len(ids):
+        raise PreflightError("REFERENCE_ID_DUPLICATE", "Reference IDs must be unique")
+
+    site_dir = Path(output_root) / site
+    required = {
+        "site": site_dir / "site.json",
+        "background": site_dir / "background.npz",
+        "background_report": site_dir / "background_report.json",
+        "ground_transform": site_dir / "ground_transform.json",
+        "ground_report": site_dir / "ground_report.json",
+    }
+    if not all(path.is_file() for path in required.values()):
+        raise PreflightError("GROUND_NOT_FOUND", f"Step 3 outputs are missing for {site}")
+    if _read_json(required["background_report"], "BACKGROUND_NOT_FOUND").get("result") != "PASS":
+        raise PreflightError("BACKGROUND_NOT_FOUND", "Step 2 result is not PASS")
+    if _read_json(required["ground_report"], "GROUND_NOT_FOUND").get("result") != "PASS":
+        raise PreflightError("GROUND_NOT_FOUND", "Step 3 result is not PASS")
+    site_config = _read_json(required["site"], "GROUND_NOT_FOUND")
+    pointcloud = site_config["pointcloud"]
+    source = discover(
+        pointcloud["master_uri"], pointcloud["publisher_node"], pointcloud["topic"]
+    )
+    background_model = load_background_npz(required["background"])
+    ground_transform = load_ground_transform(required["ground_transform"])
+
+    stage = Path(output_root) / f".{site}.map-{uuid.uuid4().hex}"
+    stage.mkdir(parents=True)
+    try:
+        observations = []
+        map_references = []
+        for index, (reference_id, x, y) in enumerate(parsed, start=1):
+            input_fn(
+                f"[{index}/{len(parsed)}] Place target at {reference_id} "
+                f"({x:.3f}, {y:.3f}) and press Enter"
+            )
+            try:
+                captured = capture(source["node_uri"], pointcloud["topic"], 100)
+            except Exception as error:
+                raise PreflightError("POINTCLOUD_TIMEOUT", str(error)) from error
+            frames = captured.get("frames", [])
+            metadata = captured.get("metadata", [])
+            if len(frames) != 100 or len(metadata) != 100:
+                raise PreflightError("FRAME_COUNT_MISMATCH", reference_id)
+            raw_name = f"map_reference_{reference_id}.npz"
+            save_raw_sequence_npz(stage / raw_name, frames, metadata)
+            try:
+                observation = extract(frames, background_model, ground_transform)
+            except ValueError as error:
+                raise PreflightError(
+                    "CALIBRATION_TARGET_NOT_FOUND", f"{reference_id}: {error}"
+                ) from error
+            reference = MapReference(
+                reference_id,
+                (x, y),
+                observation.center_ground_xy,
+            )
+            map_references.append(reference)
+            observations.append(
+                {
+                    "id": reference_id,
+                    "target_training_xy": [x, y],
+                    "measured_ground_xy": list(observation.center_ground_xy),
+                    "frames": observation.frame_count,
+                    "point_count": observation.point_count,
+                    "stable_voxels": observation.stable_voxels,
+                    "extent_ground_xyz": list(observation.extent_ground_xyz),
+                    "raw_sequence": raw_name,
+                }
+            )
+        try:
+            calibration = fit(map_references)
+        except ValueError as error:
+            message = str(error)
+            code = (
+                "REFERENCE_POINTS_COLLINEAR"
+                if "collinear" in message
+                else "MAP_CALIBRATION_POOR"
+                if "residual" in message
+                else "MAP_TRANSFORM_INVALID"
+            )
+            raise PreflightError(code, message) from error
+
+        samples_payload = {
+            "schema": "mid360-map-reference-samples-v1",
+            "site_id": site,
+            "references": observations,
+        }
+        transform_payload = calibration.to_transform_dict()
+        report = {
+            "schema": "mid360-map-report-v1",
+            "result": "PASS",
+            "site_id": site,
+            "reference_count": len(map_references),
+            "rmse_m": calibration.rmse_m,
+            "max_error_m": calibration.max_error_m,
+            "per_reference_error_m": calibration.per_reference_error_m,
+            "transform": "map_transform.json",
+            "samples": "map_reference_samples.json",
+            "preview": "map_preview.png",
+        }
+        atomic_write_json(stage / "map_reference_samples.json", samples_payload)
+        atomic_write_json(stage / "map_transform.json", transform_payload)
+        atomic_write_json(stage / "map_report.json", report)
+        _save_map_preview(stage / "map_preview.png", calibration)
+        if (stage / "map_preview.png").stat().st_size <= 1000:
+            raise PreflightError("MAP_WRITE_FAILED", "Map preview was not written")
+        final_names = [
+            *(f"map_reference_{reference_id}.npz" for reference_id, _x, _y in parsed),
+            "map_reference_samples.json",
+            "map_transform.json",
+            "map_report.json",
+            "map_preview.png",
+        ]
+        for name in final_names:
+            os.replace(stage / name, site_dir / name)
+        updated_site = dict(site_config)
+        updated_site["artifacts"] = {
+            **updated_site.get("artifacts", {}),
+            "map_transform": "map_transform.json",
+            "map_reference_samples": "map_reference_samples.json",
+            "map_report": "map_report.json",
+            "map_preview": "map_preview.png",
+        }
+        atomic_write_json(required["site"], updated_site)
+        return report
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)
+
+
 def build_parser():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -503,6 +704,14 @@ def build_parser():
     )
     ground.add_argument("--site", required=True)
     ground.add_argument("--output-root", type=Path, default=Path("outputs/sites"))
+    map_command = commands.add_parser(
+        "calibrate-map", help="capture known references and fit training_map"
+    )
+    map_command.add_argument("--site", required=True)
+    map_command.add_argument(
+        "--reference", action="append", nargs=3, metavar=("ID", "X", "Y"), required=True
+    )
+    map_command.add_argument("--output-root", type=Path, default=Path("outputs/sites"))
     return parser
 
 
@@ -520,8 +729,12 @@ def main(argv=None):
             )
         elif args.command == "capture-background":
             report = run_background_capture(args.site, args.output_root)
-        else:
+        elif args.command == "calibrate-ground":
             report = run_ground_calibration(args.site, args.output_root)
+        else:
+            report = run_map_calibration(
+                args.site, args.output_root, args.reference
+            )
     except PreflightError as error:
         print(f"[FAIL] {error.code}\n{error}", file=sys.stderr)
         return 2
@@ -550,7 +763,7 @@ def main(argv=None):
             "Next:               python work/mid360_deploy.py "
             f"calibrate-ground --site {report['site_id']}"
         )
-    else:
+    elif args.command == "calibrate-ground":
         print("[PASS] Ground coordinate frame calibrated")
         print(f"Site:              {report['site_id']}")
         print(f"Frames used:       {report['frames_used']}")
@@ -562,6 +775,17 @@ def main(argv=None):
         print(
             "Next:              python work/mid360_deploy.py "
             f"calibrate-map --site {report['site_id']}"
+        )
+    else:
+        print("[PASS] Training-map calibration completed")
+        print(f"Site:               {report['site_id']}")
+        print(f"Reference points:   {report['reference_count']}")
+        print(f"RMSE:               {report['rmse_m']:.4f} m")
+        print(f"Maximum error:      {report['max_error_m']:.4f} m")
+        print(f"Transform:          outputs/sites/{report['site_id']}/map_transform.json")
+        print(
+            "Next:               python work/mid360_deploy.py "
+            f"verify-coverage --site {report['site_id']}"
         )
     return 0
 
