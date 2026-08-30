@@ -198,7 +198,7 @@ class SshRobotBridgeClient:
                 with self._data_lock:desired=self._desired_velocity
                 if desired is not None:
                     with self._data_lock:self._velocity_sequence+=1;sequence=self._velocity_sequence
-                    self._send_generation(generation,process,"manual_velocity",sequence=sequence,linear_x_mps=desired[0],angular_z_radps=desired[1],valid_for_s=.25)
+                    self._send_generation(generation,process,"manual_velocity",sequence=sequence,linear_x_mps=desired[0],angular_z_radps=desired[1],valid_for_s=.50)
             except (BrokenPipeError,OSError,RuntimeError,ValueError):
                 self._signal_failure(generation,process,BridgeDisconnectReason.PIPE_BROKEN,failure);return
 

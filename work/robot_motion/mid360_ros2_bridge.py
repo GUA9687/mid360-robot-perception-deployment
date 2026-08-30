@@ -176,7 +176,7 @@ class RclpyRosAdapter:
     def enable(self): return bool(self._call(self.enable_client, __import__("std_srvs.srv",fromlist=["Trigger"]).Trigger.Request()).success)
     def publish_manual_velocity(self,sequence,linear,angular,valid_for_s):
         if sequence<=self._last_velocity_sequence:raise ValueError("velocity sequence replay")
-        if abs(linear)>.08 or abs(angular)>.12 or not 0<valid_for_s<=.25:raise ValueError("velocity limits")
+        if abs(linear)>.08 or abs(angular)>.12 or not 0<valid_for_s<=.50:raise ValueError("velocity limits")
         msg=__import__("geometry_msgs.msg",fromlist=["Twist"]).Twist();msg.linear.x=float(linear);msg.angular.z=float(angular);self.manual_velocity_pub.publish(msg)
         self._last_velocity_sequence=sequence;self.velocity_deadline=time.monotonic()+float(valid_for_s);self.active=True
     def stop_manual_velocity(self):

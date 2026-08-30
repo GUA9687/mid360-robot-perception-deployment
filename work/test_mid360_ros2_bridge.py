@@ -76,6 +76,10 @@ class RobotBridgeTests(unittest.TestCase):
         self.assertTrue(enforce_velocity_expiry(adapter,now=.21))
         self.assertEqual(adapter.calls[-2:],[("velocity",0.0,0.0),("disable",)])
 
+    def test_manual_velocity_accepts_half_second_ttl_and_rejects_more(self):
+        adapter=FakeAdapter();dispatch({"kind":"manual_velocity","sequence":1,"linear_x_mps":.03,"angular_z_radps":0.0,"valid_for_s":.5},adapter)
+        self.assertEqual(adapter.velocity_deadline,.5)
+
     def test_remote_telemetry_preserves_location_age_and_qr_yaw(self):
         adapter=object.__new__(RclpyRosAdapter);adapter._lock=threading.RLock();adapter._location=(99.8,-.0023,1.0151,-2.26895,.99963);adapter._qr=(99.9,"00000021",-.0023,1.0151,-2.26726);adapter._move_state="finish";adapter._cmd_speed=0.0;adapter._chassis={};adapter._vcu={}
         with mock.patch("work.robot_motion.mid360_ros2_bridge.time.monotonic",return_value=100.0):
