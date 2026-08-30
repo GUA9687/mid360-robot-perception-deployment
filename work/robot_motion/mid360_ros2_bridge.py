@@ -200,6 +200,7 @@ class RclpyRosAdapter:
             if gap is not None:self._velocity_max_gap_s=max(self._velocity_max_gap_s,gap)
     def stop_manual_velocity(self):
         msg=__import__("geometry_msgs.msg",fromlist=["Twist"]).Twist();self.manual_velocity_pub.publish(msg);self.active=False;self.velocity_deadline=None
+        with self._lock:self._velocity_last_received_at=None
     def close(self):
         self.executor.shutdown(); self.node.destroy_node(); self.rclpy.shutdown(); self.thread.join(timeout=1.0)
 

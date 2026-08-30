@@ -104,11 +104,13 @@ class RobotBridgeTests(unittest.TestCase):
         def import_module(name,*args,**kwargs):
             if name=="geometry_msgs.msg":return type("Geometry",(),{"Twist":Twist})
             return real_import(name,*args,**kwargs)
-        with mock.patch("builtins.__import__",side_effect=import_module),mock.patch("work.robot_motion.mid360_ros2_bridge.time.monotonic",return_value=10.0):
+        with mock.patch("builtins.__import__",side_effect=import_module),mock.patch("work.robot_motion.mid360_ros2_bridge.time.monotonic",side_effect=[10.0,20.0]):
             adapter.publish_manual_velocity(1,.03,0.0,1.0)
+            adapter.stop_manual_velocity();adapter.publish_manual_velocity(2,.03,0.0,1.0)
             with self.assertRaisesRegex(ValueError,"velocity limits"):
-                adapter.publish_manual_velocity(2,.03,0.0,1.001)
-        self.assertEqual(adapter.velocity_deadline,11.0)
+                adapter.publish_manual_velocity(3,.03,0.0,1.001)
+        self.assertEqual(adapter.velocity_deadline,21.0)
+        self.assertEqual(adapter._velocity_max_gap_s,0.0)
 
     def test_remote_telemetry_preserves_location_age_and_qr_yaw(self):
         adapter=object.__new__(RclpyRosAdapter);adapter._lock=threading.RLock();adapter._location=(99.8,-.0023,1.0151,-2.26895,.99963);adapter._qr=(99.9,"00000021",-.0023,1.0151,-2.26726);adapter._move_state="finish";adapter._cmd_speed=0.0;adapter._chassis={};adapter._vcu={}
