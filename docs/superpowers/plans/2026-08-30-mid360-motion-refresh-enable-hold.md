@@ -10,7 +10,7 @@
 
 ## Global Constraints
 
-- Refresh period exactly0.10 s; velocity TTL is0.50 s; remote bridge timeout remains0.75 s; local telemetry timeout is1.50 s.
+- Refresh period exactly0.10 s; velocity TTL is0.50 s; remote bridge timeout remains0.75 s; local telemetry timeout is5.0 s.
 - No old velocity replay after reconnect and no automatic enable.
 - ARRIVED holds enabled+zero; final handoff still manually stops/disables.
 - Formal8766 remains unchanged until8876 motion acceptance passes.
@@ -24,9 +24,10 @@
 ### Task 2: Minimal Production Fix
 
 - [x] Change config default heartbeat to0.10 s and catch ValueError in heartbeat worker.
-- [x] Set `valid_for_s=.50`, local telemetry timeout1.50 s, while keeping remote heartbeat timeout=.75, reconnect safety gate and no-replay behavior unchanged.
+- [x] Set `valid_for_s=.50`, local telemetry timeout5.0 s, while keeping remote heartbeat timeout=.75, reconnect safety gate and no-replay behavior unchanged.
 - [x] Suppress success ACKs for heartbeat/manual velocity while preserving errors and low-rate command ACKs.
-- [x] Run focused tests and complete278-test suite.
+- [x] Make `can_goto` reflect chassis-enabled, VCU-safe and initialized readiness so the button and server gate agree.
+- [x] Run focused tests and complete279-test suite.
 - [x] Run final compileall/node/diff checks and commit remaining code/test changes.
 
 ### Task 3: Candidate Motion Acceptance

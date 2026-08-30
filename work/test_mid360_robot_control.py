@@ -193,6 +193,16 @@ class RobotRecoveryCoordinatorTests(unittest.TestCase):
         self.assertFalse(snapshot.can_goto)
         self.assertTrue(snapshot.can_enable)
 
+    def test_goto_button_waits_for_chassis_and_vcu_readiness(self):
+        bridge=FakeBridge();control=RobotRecoveryCoordinator(bridge,effective_contains=lambda _xy:True)
+        control.observe(observation(10.0));control.observe(observation(10.6))
+        bridge.telemetry=replace(bridge.telemetry,chassis_enabled=False)
+        self.assertFalse(control.snapshot().can_goto)
+        bridge.telemetry=replace(bridge.telemetry,chassis_enabled=True,vcu_safe=False)
+        self.assertFalse(control.snapshot().can_goto)
+        bridge.telemetry=replace(bridge.telemetry,vcu_safe=True)
+        self.assertTrue(control.snapshot().can_goto)
+
     def test_enable_ignores_stale_disabled_telemetry_during_ack_grace(self):
         bridge=FakeBridge();bridge.telemetry=replace(bridge.telemetry,timestamp=10.0,chassis_enabled=False)
         control=RobotRecoveryCoordinator(bridge,effective_contains=lambda _xy:True)

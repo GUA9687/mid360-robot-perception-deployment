@@ -2,8 +2,10 @@
 
 ## 2026-08-30：启动 Phase 16 Go to 不动诊断
 
-- TDD完成0.10 s刷新、0.50 s速度TTL与1.50 s本地遥测阈值；ROS 2实测manual velocity约9.9 Hz但最大间隔0.308 s，证明旧0.25 s TTL会误触发disable。
-- 去除heartbeat/manual velocity逐帧成功ACK，保留错误与低频命令ACK，降低控制桥stdout与遥测读取竞争；新增测试后完整278项通过。
+- TDD完成0.10 s刷新、0.50 s速度TTL；ROS 2实测manual velocity约9.9 Hz但最大间隔0.308 s，证明旧0.25 s TTL会误触发disable。
+- 去除heartbeat/manual velocity逐帧成功ACK，保留错误与低频命令ACK，降低控制桥stdout与遥测读取竞争。25秒空闲验收保持generation1/reconnect0，旧版同条件已累计14次重连。
+- 首次真实QR12→QR13运动约0.53 m、最近目标0.019 m，全程不再出现CHASSIS_DISABLED；因QR13未检测进入正确的TARGET_QR_NOT_DETECTED停止路径。停止阶段LiDAR计算相位仍使1.50 s本地阈值误报TELEMETRY_STALE，远端已零速失能。
+- 同一次自动测试复现页面`can_goto=true`但请求返回CHASSIS_NOT_READY的就绪竞态。TDD将按钮门与底盘enabled/VCU safe/QR initialized对齐，并将仅本地的遥测阈值调为5.0 s；远端0.50/0.75 s物理失效保护不变。完整279项通过。
 
 - 用户点击QR12并Go to。API证据为selected/active target=00000012，随后STOPPED_DISABLED/error=CHASSIS_DISABLED，说明网页已发令而底盘在引导初期失能。
 - 正式supervisor达generation9/reconnect8，且heartbeat线程在closed stdin上有未捕获ValueError。

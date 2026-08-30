@@ -472,6 +472,10 @@ class RobotRecoveryCoordinator:
         supervisor_dict={"state":supervisor_state,"generation":0,"reconnect_count":0,"consecutive_safe_samples":0,"retry_in_s":0.0,"last_disconnect_reason":None,"last_connected_at":None,"last_telemetry_age_s":None} if supervisor_snapshot is None else supervisor_snapshot.to_dict()
         reference_time=None if telemetry is None else (telemetry.timestamp if self._observation is None else self._observation.timestamp)
         telemetry_fresh=self._bridge_telemetry_fresh(telemetry,reference_time)
+        goto_ready=bool(
+            telemetry_fresh and telemetry is not None
+            and telemetry.qr_initialized and telemetry.chassis_enabled and telemetry.vcu_safe
+        )
         location_age=None if telemetry is None or telemetry.location_received_at is None else max(0.0,reference_time-telemetry.location_received_at)
         qr_age=None if telemetry is None or telemetry.qr_detected_at is None else max(0.0,reference_time-telemetry.qr_detected_at)
         location_xy=None if telemetry is None else telemetry.location_xy
@@ -498,7 +502,7 @@ class RobotRecoveryCoordinator:
             distance_to_target_m=distance,
             last_stop_reason=self._last_stop_reason,
             error=self._error,
-            can_goto=telemetry_fresh and state in ("READY", "ARRIVED") and not alarm_active,
+            can_goto=goto_ready and state in ("READY", "ARRIVED") and not alarm_active,
             can_stop=telemetry_fresh and state not in ("STOPPING", "STOPPED_DISABLED", "STOP_FAILED"),
             can_enable=telemetry_fresh and state == "STOPPED_DISABLED" and not alarm_active,
         )

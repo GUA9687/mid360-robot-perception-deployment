@@ -34,7 +34,7 @@ class SshRobotBridgeConfig:
     host_key_alias:str
     remote_script_path:Path
     heartbeat_s:float=.10
-    telemetry_timeout_s:float=1.50
+    telemetry_timeout_s:float=5.0
     connect_grace_s:float=6.0
     supervisor_poll_s:float=.10
     backoff_s:tuple[float,...]=(.5,1.0,2.0,5.0)
