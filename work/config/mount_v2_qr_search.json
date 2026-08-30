@@ -1,0 +1,20 @@
+{
+  "schema": "mid360-qr-search-v1",
+  "longitudinal_offsets_m": [0.0, 0.03, -0.03, 0.06, -0.06, 0.09, -0.09],
+  "lateral_offsets_m": [0.03, 0.06, 0.09],
+  "max_linear_mps": 0.03,
+  "max_angular_radps": 0.05,
+  "max_radius_m": 0.09,
+  "xy_tolerance_m": 0.015,
+  "yaw_tolerance_deg": 3.0,
+  "point_timeout_s": 5.0,
+  "longitudinal_timeout_s": 35.0,
+  "turn_timeout_s": 40.0,
+  "lateral_timeout_s": 240.0,
+  "max_input_age_s": 0.5,
+  "lateral_min_error_m": 0.03,
+  "lateral_dominance_m": 0.02,
+  "lateral_sign_ratio": 0.8,
+  "evidence_window_s": 0.5,
+  "evidence_min_samples": 10
+}

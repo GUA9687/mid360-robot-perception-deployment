@@ -244,19 +244,19 @@ git commit -m "feat: evaluate stable QR localization score"
 - Produces `QrSearchConfig.from_json`, `QrSearchInput`, `QrSearchDecision`, and `QrSearchController.step(input)`.
 - `QrSearchDecision` fields: `state`, `linear_x_mps`, `linear_y_mps`, `angular_z_radps`, `target_offset_m`, `best_score`, `best_offset_m`, `arrived`, `stop_reason`.
 
-- [ ] **Step 1: Write RED longitudinal tests**
+- [x] **Step 1: Write RED longitudinal tests**
 
 Assert literal offset order `[0,.03,-.03,.06,-.06,.09,-.09]`, `|linear_x|≤.03`, `linear_y=0`, `angular_z=0`,0.015 m arrival tolerance,0.50 s hold per point,5 s point timeout,35 s longitudinal timeout, and immediate success when quality is qualified at entry.
 
-- [ ] **Step 2: Verify RED**
+- [x] **Step 2: Verify RED**
 
 Confirm missing module/config failure.
 
-- [ ] **Step 3: Implement longitudinal planner**
+- [x] **Step 3: Implement longitudinal planner**
 
 Freeze `entry_xy/entry_yaw`. Compute offset targets along `[cos(yaw),sin(yaw)]`. Use signed `linear.x` only after verifying heading drift≤3°. Never request a turn in longitudinal state.
 
-- [ ] **Step 4: Write RED lateral-evidence tests**
+- [x] **Step 4: Write RED lateral-evidence tests**
 
 Use hand-derived residuals. Cases:
 
@@ -270,7 +270,7 @@ QR stale or conflict                  -> false
 
 Assert any nonzero angular command before evidence returns `LATERAL_EVIDENCE_REQUIRED`.
 
-- [ ] **Step 5: Implement lateral primitive sequence**
+- [x] **Step 5: Implement lateral primitive sequence**
 
 For proven lateral sign, emit only:
 
@@ -283,15 +283,15 @@ HOLD:      all velocities=0
 
 Offsets are3,6,9 cm in the proven sign. Each turn≤90°, timeout40 s, lateral phase≤240 s, and score is evaluated only in HOLD after entry yaw is restored within3°.
 
-- [ ] **Step 6: Write RED failure/return tests**
+- [x] **Step 6: Write RED failure/return tests**
 
 Assert score success stops immediately; all failure returns to best offset through legal primitives then reports `QR_SCORE_SEARCH_FAILED`; unsafe return reports `QR_SCORE_RETURN_FAILED`; stale identity/QR/geofence/VCU/yaw/timeout returns zero decision with exact stop reason.
 
-- [ ] **Step 7: Implement failure and best-point return**
+- [x] **Step 7: Implement failure and best-point return**
 
 No curved motion: reject any decision where `linear_x_mps !=0 and angular_z_radps !=0`; reject any `linear_y_mps !=0` unconditionally.
 
-- [ ] **Step 8: Verify all search tests and commit**
+- [x] **Step 8: Verify all search tests and commit**
 
 ```powershell
 git add work/mid360_qr_search.py work/test_mid360_qr_search.py work/config/mount_v2_qr_search.json
