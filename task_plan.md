@@ -6,7 +6,7 @@
 
 ## Next Step
 
-公开部署步骤1和步骤2已实现。下一步设计`calibrate-ground --site <site>`，从`empty_sequence.npz`拟合地面并生成`ground_transform.json`。
+公开部署步骤1至步骤3已实现。下一步设计`calibrate-map --site <site>`，采集已知场地点并求解`mid360_ground → training_map`变换。
 
 ## Current Phase
 
@@ -35,6 +35,16 @@
 - [x] 使用既有300帧空场重建，3191个voxel key和presence count与生产背景完全一致。
 
 **Status:** complete — 定向21项通过，离线重建与生产背景逐项相等；真实新场地采集等待该场地空场时运行
+
+### Public Deployment Step 3：地面坐标拟合
+
+- [x] 分析背景平面候选并确认地面为最大单侧支持平面。
+- [x] 实现确定性RANSAC、四轮原始点协方差精化和右手坐标变换。
+- [x] 实现`calibrate-ground --site`、三份输出、site索引和失败不覆盖。
+- [x] 合成倾斜地面、墙面干扰、确定性和runtime兼容测试。
+- [x] 使用既有300帧空场验证，新旧高度差0.188 mm、法向差0.00399°、P95残差1.295 cm。
+
+**Status:** complete — 新拟合与正式mount-v2 ground transform高度、法向、原点和旋转一致
 
 ### Phase 18：多角度机器人聚类识别与完整采样
 

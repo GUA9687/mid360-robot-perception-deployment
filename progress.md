@@ -402,3 +402,10 @@
 - RED后提取`capture_pointcloud_frames()`，保存receive monotonic时间并保持旧CLI兼容；5项通过，提交`3facb0a`。
 - RED后实现`capture-background --site`、两批150帧、300帧合并、10 cm/50%背景、SHA-256报告、site工件索引和失败不覆盖；定向21项通过，提交`0cf1d2d`。
 - 未在未确认空场的现场重新采集。使用既有300帧正式空场离线重建，3191个voxel keys、presence counts、threshold和全部参数与生产背景相等。
+
+# 2026-08-30 Public Deployment Step 3
+
+- 写入地面拟合规格和计划，提交`91bd15f`。
+- RED后实现`mid360_ground_calibration.py`：确定性RANSAC、单侧支持选择、四轮协方差精化、右手变换和残差门；合成4项通过，提交`e8f6256`。
+- RED后实现`calibrate-ground --site`、transform/report/PNG、runtime loader兼容、site索引和失败不覆盖；定向20项通过，提交`536f968`。
+- 既有300帧真实数据验收：高度1.6529169 m、2025109个5 cm内点、P95 0.012952 m；相对正式transform高度差0.000188 m、法向差0.00399°、原点差0.000220 m。

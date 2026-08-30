@@ -56,6 +56,23 @@ outputs/sites/my_site/background_report.json
 
 终端显示 `[PASS] Empty-scene background created` 后，进入地面坐标拟合。
 
+## 新场地部署：步骤 3，拟合地面坐标
+
+```powershell
+work\.venv-rerun\Scripts\python.exe work\mid360_deploy.py `
+  calibrate-ground --site my_site
+```
+
+命令读取空场序列和背景，自动执行确定性RANSAC与原始点精化，生成：
+
+```text
+outputs/sites/my_site/ground_transform.json
+outputs/sites/my_site/ground_report.json
+outputs/sites/my_site/ground_preview.png
+```
+
+终端显示 `[PASS] Ground coordinate frame calibrated` 后，进入训练场坐标标定。
+
 ## 目录
 
 ```text
