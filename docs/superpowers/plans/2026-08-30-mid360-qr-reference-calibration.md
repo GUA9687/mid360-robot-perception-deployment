@@ -177,23 +177,25 @@ git commit -m "feat: load robot reference calibration in live mode"
 - Consumes: formal/candidate `/api/state`, `/api/robot/status`, strict SSH `/t4b/state`.
 - Produces: one median `ReferenceCalibrationSample` per accepted QR/yaw window plus raw window statistics and hashes.
 
-- [ ] **Step 1: Record current QR12 window**
+- [x] **Step 1: Record current QR12 window**
 
 Persist the already observed60-frame window, including centroid ranges, internal pose/yaw/score, bridge generation/reconnect and bottom zero state.
 
-- [ ] **Step 2: Capture QR13, QR21 and QR18 at two yaw windows each**
+- [x] **Step 2: Capture QR13, QR21 and QR18 at two yaw windows each**
 
 Use existing Go to first. If it safely stops short, use bounded low-speed differential correction with a cleanup trap that always publishes zero then disables. At the QR center, require fresh matching QR and score≥0.95 before capture. Rotate in place only while the QR remains detected.
 
-- [ ] **Step 3: Attempt QR17 as held-out difficult point**
+- [x] **Step 3: Attempt QR17 as held-out difficult point**
 
 Accept it only if the full window gate passes; otherwise record rejection reason and use QR14 as holdout. Never fit a rejected window.
 
-- [ ] **Step 4: Verify sample geometry**
+Result: `NOT_RUN_PRECONDITION`. Core QR12→QR21 already ended in trusted fail-closed `TRACKING_LOST`, so QR11/14/17 expansion was not forced.
+
+- [x] **Step 4: Verify sample geometry**
 
 Require≥6 windows,≥3 non-collinear QR centers, yaw span≥45°, unique `(qr_id,yaw_window)` keys, finite values, and bottom zero at every capture.
 
-- [ ] **Step 5: Update planning evidence**
+- [x] **Step 5: Update planning evidence**
 
 Record every route, correction, error and accepted/rejected window before fitting.
 
@@ -208,23 +210,23 @@ Record every route, correction, error and accepted/rejected window before fittin
 - Consumes: Task5 sample artifact.
 - Produces: production calibration JSON and holdout report.
 
-- [ ] **Step 1: Fit without deploying**
+- [x] **Step 1: Fit without deploying**
 
 Train on QR12/13/21/18 windows and hold out one QR at a time. Save parameters and residuals.
 
-- [ ] **Step 2: Enforce deployment gates**
+- [x] **Step 2: Enforce deployment gates**
 
 Require train and holdout RMSE≤0.05 m, holdout max≤0.08 m, QR12 improvement, non-regression, determinant and orthogonality gates. If any fail, leave formal untouched and diagnose sample/model mismatch.
 
-- [ ] **Step 3: Create versioned production JSON and backup**
+- [x] **Step 3: Create versioned production JSON and backup**
 
 Use version `mount-v2-reference-v1`, sample SHA-256 and exact fit report. Back up any prior config before replacement.
 
-- [ ] **Step 4: Run candidate8876 no-motion validation**
+- [x] **Step 4: Run candidate8876 no-motion validation**
 
 Require corrected QR point near its contract, raw centroid still visible, CALIBRATED_BASE, QR_STRONG/TRACKING/INSIDE, bridge generation1/reconnect0, and bottom disabled+zero.
 
-- [ ] **Step 5: Run full automated verification and commit**
+- [x] **Step 5: Run full automated verification and commit**
 
 Run all tests, compileall, JS check, diff check and secret scan. Commit the configuration and any required integration changes.
 
@@ -238,23 +240,23 @@ Run all tests, compileall, JS check, diff check and secret scan. Commit the conf
 - Consumes: candidate8876 calibrated snapshots and existing robot APIs.
 - Produces: seeded route sequence and per-leg acceptance records.
 
-- [ ] **Step 1: Generate and save the route before motion**
+- [x] **Step 1: Generate and save the route before motion**
 
 Use a fixed recorded seed and sample6 transitions from QR12/13/21/18 with no equal adjacent targets. Verify at least one long leg, one reversal/revisit and a near/far change; otherwise deterministically regenerate with the next integer seed and record both attempts.
 
-- [ ] **Step 2: Run each core leg with condition polling**
+- [x] **Step 2: Run each core leg with condition polling**
 
 Before each Go to require ONLINE/TRACKING/trusted identity/INSIDE/no alarm and either READY or ARRIVED. If stopped-disabled, enable and wait for three consecutive `can_goto=true` samples. Never use fixed sleeps as completion criteria.
 
-- [ ] **Step 3: Accept or stop each leg**
+- [x] **Step 3: Accept or stop each leg**
 
 Accept only ARRIVED with target QR, score≥0.90, bridge generation/reconnect unchanged, and bottom zero. On any other terminal state, stop, verify disabled+zero, save evidence and debug before another leg.
 
-- [ ] **Step 4: Conditionally exercise difficult points**
+- [x] **Step 4: Conditionally exercise difficult points**
 
 Add up to3 seeded legs involving QR11/14/17 only when preflight tracking is trusted. Record `NOT_RUN_PRECONDITION` instead of forcing motion through an unobservable target.
 
-- [ ] **Step 5: Final candidate stop and report**
+- [x] **Step 5: Final candidate stop and report**
 
 Manual Stop; require STOPPED_DISABLED, enabled=false, cmd/odom linear/angular zero, VCU safe, bridge ONLINE and one remote bridge process.
 

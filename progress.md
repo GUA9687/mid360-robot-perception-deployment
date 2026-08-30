@@ -30,6 +30,9 @@
 - 首次live验证odom yaw改动时监控sequence在运动后停止；新增`/api/health.last_error`后复现为`'NoneType' object is not iterable`。根因是校正配置在极短yaw不可用窗口把training_xy置空，active direct仍执行`tuple(None)`；新增RED后改为立即清速度、0.5 s持续缺失才TRACKING_LOST停止，40项control GREEN且不改变既有搜索期身份丢失立即停止。
 - 上述修复首轮仍因prior帧相位连续0.5 s缺yaw而TRACKING_LOST。校正层增加fresh owned bridge yaw回退：同步prior优先，短暂不可用时复用同一控制桥location yaw；无任何yaw才YAW_UNAVAILABLE。1项RED后12项monitoring GREEN。
 - yaw/phase修复后QR12→QR13在18 s内真实平移到QR13、fresh目标QR、score约0.955、bridge generation1/reconnect0，但进入score搜索后`QR_SEARCH_POINT_TIMEOUT`。根因是刚到QR时底盘仍有速度，QrQuality把`CHASSIS_MOVING`标成FAILED_WINDOW，search误认为低质量并立即移动。TDD改为清空窗口并返回PENDING，等静止0.5 s再判分；64项quality/search/control GREEN。
+- 最新候选QR13原地Go to在1.25 s经QR_CREEP→QR_SCORE_VERIFY→ARRIVED，score0.990；QR13→QR12在31 s完整ARRIVED，score0.990，均generation1/reconnect0、expiry0。
+- QR12→QR21运行41 s到内部约`(0.031,0.860)`后因远距离TRACKING_LOST安全停止；随后机器人高负载下bridge恢复出现连接重试。按预设条件门停止QR11/14/17扩展，不把不可观测点强行运动。
+- 候选停止后严格SSH确认`t4b/state`为enabled=false、cmd/odom `vx=0,w=0`、estop/bumper false。完整298项、compileall、JS、diff通过。
 
 ## 2026-08-30：启动 Phase 16 Go to 不动诊断
 
