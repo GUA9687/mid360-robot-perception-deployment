@@ -244,7 +244,7 @@ class RobotRecoveryCoordinator:
             if self.guidance_controller is not None and self._state in self.DIRECT:
                 if hasattr(self.bridge,"clear_manual_velocity"):self.bridge.clear_manual_velocity()
                 else:self.bridge.send("manual_velocity_stop")
-            else:self.bridge.send("stop_navigation")
+            elif self._state not in {RobotControlState.READY,RobotControlState.ARRIVED}:self.bridge.send("stop_navigation")
             self.bridge.send("disable")
             self._state = RobotControlState.STOPPING
             self._last_stop_reason = reason.value
