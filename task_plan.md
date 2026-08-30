@@ -20,13 +20,13 @@ Phase 15：机器人控制桥自动重连 supervisor。
 - [x] 对比 monitoring 同步重启、bridge 内嵌 supervisor 和整服务守护三种方案，选择 bridge 内嵌 supervisor。
 - [x] 用户确认 fail-closed 方案：自动重连但不恢复速度、goto、QR搜索或enable。
 - [x] 写入正式设计规格，覆盖 generation、退避、安全遥测门、孤儿进程收敛、诊断和验收。
-- [ ] 用户复核并批准书面规格。
-- [ ] 编写并自审 TDD 实施计划。
+- [x] 用户授权自行审核并批准书面规格。
+- [x] 编写并自审 TDD 实施计划。
 - [ ] 在隔离 worktree 实现 supervisor、远端 heartbeat 收敛和页面诊断。
 - [ ] 完成全套回归、8876三次断线重连、浏览器和底盘零速验收。
 - [ ] 本地合并main，重启正式8766并验证一次解除停止/立即停止。
 
-**Status:** in_progress — 书面规格待用户复核，尚未改生产代码
+**Status:** in_progress — 规格和TDD计划已自审，开始Task1 RED，尚未改生产代码
 
 ### Phase 14：远距离人体误关联与二维码局部精定位
 
