@@ -65,6 +65,11 @@ def parse_args(argv=None):
     parser.add_argument("--robot-bridge-script", default="/opt/tetraelc/applet/mid360_monitor/mid360_ros2_bridge.py")
     parser.add_argument("--guidance-config", type=Path, default=MODULE / "config" / "mount_v2_external_guidance.json")
     parser.add_argument("--qr-search-config", type=Path, default=MODULE / "config" / "mount_v2_qr_search.json")
+    parser.add_argument(
+        "--robot-reference-calibration",
+        type=lambda value: None if str(value).strip().lower() == "none" else Path(value),
+        default=MODULE / "config" / "mount_v2_robot_reference_calibration.json",
+    )
     args = parser.parse_args(argv)
     if not 1 <= args.port <= 65535:
         parser.error("--port must be in 1..65535")
@@ -78,6 +83,8 @@ def parse_args(argv=None):
         for name in ("background", "ground_transform", "map_transform", "robot_key", "robot_known_hosts"):
             if not getattr(args, name).is_file():
                 parser.error(f"--{name.replace('_', '-')} must name an existing file")
+        if args.robot_reference_calibration is not None and not args.robot_reference_calibration.is_file():
+            parser.error("--robot-reference-calibration must name an existing file or be 'none'")
     return args
 
 
@@ -113,6 +120,7 @@ def build_engine(args):
         robot_key=args.robot_key,
         robot_known_hosts=args.robot_known_hosts,
         robot_host_key_alias=args.robot_host_key_alias,
+        robot_reference_calibration_path=args.robot_reference_calibration,
     )
     bridge = SshRobotBridgeClient(SshRobotBridgeConfig(
         args.robot_host, "root", args.robot_key, args.robot_known_hosts,

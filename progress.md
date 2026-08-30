@@ -13,6 +13,7 @@
 - Task2探查首次又使用Windows路径通配`rg work\\test_*.py`并触发os error123；已按既有结论改用目录加`-g '*.py'`，将该错误记为重复操作并不再使用路径通配。
 - Task2 RED分别为构造器不接受theta和buffer prior无theta属性；增加可选有限theta并转发CSV字段后14项identity/prior测试GREEN。RED本身已证明删除字段或转发会被两项测试捕获。
 - Task3两项RED因observation-test构造器不接受calibration而报错。实现可选参考标定、raw centroid诊断、CALIBRATED_BASE和YAW_UNAVAILABLE；修正位置进入轨迹、围栏和control observation。2项定向、60项monitoring/geofence/control/API回归GREEN。
+- Task4三项RED分别暴露CLI字段缺失、`none`未识别和factory未转发。增加默认production路径、候选显式none、live文件门和from_paths loader；22项server/engine/model回归GREEN。
 
 ## 2026-08-30：启动 Phase 16 Go to 不动诊断
 

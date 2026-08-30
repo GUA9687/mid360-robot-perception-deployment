@@ -147,19 +147,19 @@ git commit -m "feat: expose calibrated robot base position"
 - Consumes: `--robot-reference-calibration PATH`.
 - Produces: `LiveMonitoringEngine.from_paths(...robot_reference_calibration_path=Path)`.
 
-- [ ] **Step 1: Write RED CLI/factory tests**
+- [x] **Step 1: Write RED CLI/factory tests**
 
 Require demo mode not to need the file, live mode to validate it, and `build_engine()` to forward the exact path. Extend the complete `SimpleNamespace` fixture rather than using a partial mock.
 
-- [ ] **Step 2: Run RED**
+- [x] **Step 2: Run RED**
 
 Run `work.test_mid360_web_server`; expected missing argument/forwarding failures.
 
-- [ ] **Step 3: Implement CLI/load path**
+- [x] **Step 3: Implement CLI/load path**
 
 Default to `work/config/mount_v2_robot_reference_calibration.json`. Until a fitted file is deployed, allow explicit `--robot-reference-calibration none` only on candidate capture runs; formal live requires a real file after Task6.
 
-- [ ] **Step 4: Run GREEN, compile and commit**
+- [x] **Step 4: Run GREEN, compile and commit**
 
 ```powershell
 git add work/mid360_web_server.py work/test_mid360_web_server.py

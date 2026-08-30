@@ -1,6 +1,8 @@
 """Behavior tests for the dashboard server CLI and access URLs."""
 
 import unittest
+from pathlib import Path
+import tempfile
 from types import SimpleNamespace
 from unittest import mock
 
@@ -29,6 +31,7 @@ class WebServerTests(unittest.TestCase):
         self.assertEqual(args.robot_bridge_script, "/opt/tetraelc/applet/mid360_monitor/mid360_ros2_bridge.py")
         self.assertTrue(args.guidance_config.name.endswith("external_guidance.json"))
         self.assertTrue(args.qr_search_config.name.endswith("qr_search.json"))
+        self.assertTrue(args.robot_reference_calibration.name.endswith("robot_reference_calibration.json"))
         with self.assertRaises(SystemExit):
             parse_args([])
         with self.assertRaises(SystemExit):
@@ -55,6 +58,24 @@ class WebServerTests(unittest.TestCase):
         self.assertEqual(engine.source, "demo")
         self.assertIsNone(engine.store.latest())
 
+    def test_live_cli_accepts_explicit_uncalibrated_candidate_mode(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            paths = [root / name for name in ("background", "ground", "map", "key", "known")]
+            for path in paths:
+                path.write_text("x", encoding="utf-8")
+            args = parse_args([
+                "--live",
+                "--background", str(paths[0]),
+                "--ground-transform", str(paths[1]),
+                "--map-transform", str(paths[2]),
+                "--robot-key", str(paths[3]),
+                "--robot-known-hosts", str(paths[4]),
+                "--robot-reference-calibration", "none",
+            ])
+
+        self.assertIsNone(args.robot_reference_calibration)
+
     def test_live_factory_forwards_host_key_alias_to_prior_source(self):
         args=SimpleNamespace(
             demo=False,geofence_config="fence",events="events",background="background",
@@ -62,12 +83,14 @@ class WebServerTests(unittest.TestCase):
             publisher_node="publisher",topic="topic",robot_host="172.20.0.47",
             robot_key="key",robot_known_hosts="known",robot_host_key_alias="192.168.2.123",
             robot_bridge_script="/remote/bridge.py",guidance_config="guidance",qr_search_config="qr-search",
+            robot_reference_calibration="reference",
         )
         engine=mock.MagicMock();engine._config_lock=mock.MagicMock();engine._monitor.effective_polygon=mock.MagicMock()
         controller=mock.MagicMock()
         with mock.patch.object(build_engine.__globals__["LiveMonitoringEngine"],"from_paths",return_value=engine) as from_paths, mock.patch.dict(build_engine.__globals__,{"SshRobotBridgeClient":mock.MagicMock(),"SshRobotBridgeConfig":mock.MagicMock(),"ExternalGuidanceController":mock.MagicMock(return_value=controller),"GuidanceConfig":mock.MagicMock(),"QrQualityConfig":mock.MagicMock(),"QrSearchConfig":mock.MagicMock(),"RobotRecoveryCoordinator":mock.MagicMock()}):
             self.assertIs(build_engine(args),engine)
         self.assertEqual(from_paths.call_args.kwargs["robot_host_key_alias"],"192.168.2.123")
+        self.assertEqual(from_paths.call_args.kwargs["robot_reference_calibration_path"],"reference")
 
     def test_server_refuses_to_start_without_a_websocket_runtime(self):
         """Catches HTTP working while every real browser WebSocket receives a 404."""

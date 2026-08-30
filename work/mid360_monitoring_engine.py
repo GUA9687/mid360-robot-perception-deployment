@@ -28,7 +28,7 @@ try:
         build_static_site_map_from_paths,
     )
     from mid360_robot_control import MonitoringObservation, StopReason
-    from mid360_robot_reference_calibration import RobotReferenceCalibration
+    from mid360_robot_reference_calibration import RobotReferenceCalibration,load_robot_reference_calibration
 except ModuleNotFoundError:
     from work.mid360_alarm import AlarmManager, JsonlEventWriter
     from work.mid360_geofence import GeofenceMonitor, load_geofence_config
@@ -46,7 +46,7 @@ except ModuleNotFoundError:
         build_static_site_map_from_paths,
     )
     from work.mid360_robot_control import MonitoringObservation, StopReason
-    from work.mid360_robot_reference_calibration import RobotReferenceCalibration
+    from work.mid360_robot_reference_calibration import RobotReferenceCalibration,load_robot_reference_calibration
 
 
 MAX_SCENE_POINTS = 2000
@@ -411,6 +411,7 @@ class LiveMonitoringEngine:
         robot_key,
         robot_known_hosts,
         robot_host_key_alias,
+        robot_reference_calibration_path=None,
     ):
         data = json.loads(Path(map_transform_path).read_text(encoding="utf-8"))
         rotation = np.asarray(data["rotation_training_from_ground_rows"], dtype=np.float64)
@@ -434,6 +435,7 @@ class LiveMonitoringEngine:
             frame_source_factory=lambda: iter_live_sequence(master_uri, publisher_node, topic),
             prior_source=prior_source,
             site_map=site_map,
+            robot_reference_calibration=None if robot_reference_calibration_path is None else load_robot_reference_calibration(robot_reference_calibration_path),
         )
 
     @property
