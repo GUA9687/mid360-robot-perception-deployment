@@ -1,5 +1,14 @@
 # Mid-360 项目进度日志
 
+## 2026-08-30：启动 Phase 17 二维码联合标定与随机多轮回归
+
+- 用户授权重新精确标定二维码并随机多跑几轮。启用brainstorming、systematic-debugging、planning-with-files；当前先只读探索，尚未修改生产算法或发送新运动命令。
+- 正式8766当前LiDAR ONLINE、prior FRESH、TRACKING/QR_STRONG、INSIDE/alarm=false、bridge ONLINE/generation1/reconnect0；机器人QR12、STOPPED_DISABLED、底盘失能。
+- 当前QR12雷达跟踪约`(0.0157,-0.8616)`，与合同`(0,-1)`差约13.9 cm。代码确认位置来自前景簇中位中心，旧变换质量说明也指出朝向相关可见面偏置；根因不是简单把QR13坐标平移15 cm。
+- 探查命令首次在Windows用`rg work\\mid360_*.py`，通配符由rg接收为非法路径并返回os error123；改用`rg -g '*.py' ... work`后成功，不重复原命令。
+- QR12只读60样本稳定复现14.19 cm外部中心残差；内部score中位0.999689、60/60 QR_STRONG，bridge始终ONLINE/generation1/reconnect0，排除二维码识别差或桥抖动造成的假偏差。
+- 用户批准方案C。将批准内容固化为正式设计规格和8任务TDD/现场执行计划；选择当前会话inline execution，不派发子代理。
+
 ## 2026-08-30：启动 Phase 16 Go to 不动诊断
 
 - TDD完成0.10 s刷新、0.50 s速度TTL；ROS 2实测manual velocity约9.9 Hz但最大间隔0.308 s，证明旧0.25 s TTL会误触发disable。
