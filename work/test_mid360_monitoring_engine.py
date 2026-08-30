@@ -5,6 +5,7 @@ import tempfile
 import threading
 import time
 import unittest
+from types import SimpleNamespace
 
 import numpy as np
 
@@ -12,6 +13,11 @@ try:
     from mid360_identity_association import RobotLocationPrior
 except ModuleNotFoundError:
     from work.mid360_identity_association import RobotLocationPrior
+
+try:
+    from mid360_robot_reference_calibration import RobotReferenceCalibration
+except ModuleNotFoundError:
+    from work.mid360_robot_reference_calibration import RobotReferenceCalibration
 
 try:
     from mid360_monitoring_engine import (
@@ -201,6 +207,76 @@ class LiveMonitoringEngineTests(unittest.TestCase):
         self.assertEqual(snapshot["safety"]["state"], "TRACK_UNCERTAIN")
         self.assertEqual(snapshot["tracking"]["identity_anchor_level"],"NONE")
         self.assertIsNone(snapshot["tracking"]["training_xy"])
+
+    @staticmethod
+    def reference_calibration():
+        return RobotReferenceCalibration(
+            version="test-reference-v1",
+            rotation_rows=((1.0, 0.0), (0.0, 1.0)),
+            translation_m=(0.0, 0.0),
+            body_centroid_offset_m=(0.10, 0.0),
+            fit={},
+        )
+
+    def test_live_engine_uses_calibrated_base_for_tracking_safety_and_control(self):
+        class Bridge:
+            def latest_telemetry(self):
+                return SimpleNamespace(detected_qr_id=None, qr_detected_at=None)
+
+        class Control:
+            bridge = Bridge()
+            observations = []
+
+            def observe(self, value):
+                self.observations.append(value)
+
+            def snapshot(self):
+                return SimpleNamespace(to_dict=lambda: {})
+
+        with tempfile.TemporaryDirectory() as directory:
+            control = Control()
+            engine = LiveMonitoringEngine.for_observation_tests(
+                TEST_CONFIG,
+                Path(directory) / "events.jsonl",
+                np.eye(2),
+                np.zeros(2),
+                robot_reference_calibration=self.reference_calibration(),
+                robot_control=control,
+            )
+            points = self.robot_points()
+            prior = RobotLocationPrior((0.0, 0.0), 10.0, 0.99, theta=0.0)
+            engine.process_observation(10.0, points, points, prior)
+            prior = RobotLocationPrior((0.0, 0.0), 10.1, 0.99, theta=0.0)
+            snapshot = engine.process_observation(10.1, points, points, prior)
+
+        self.assertTrue(np.allclose(snapshot["tracking"]["raw_centroid_training_xy"], [0.0, 0.0], atol=0.02))
+        self.assertTrue(np.allclose(snapshot["tracking"]["training_xy"], [-0.10, 0.0], atol=0.02))
+        self.assertEqual(snapshot["tracking"]["reference_mode"], "CALIBRATED_BASE")
+        self.assertEqual(snapshot["tracking"]["reference_calibration_version"], "test-reference-v1")
+        self.assertTrue(np.allclose(control.observations[-1].training_xy, [-0.10, 0.0], atol=0.02))
+        self.assertNotEqual(snapshot["safety"]["state"], "TRACK_UNCERTAIN")
+
+    def test_configured_calibration_with_missing_yaw_never_claims_base_position(self):
+        with tempfile.TemporaryDirectory() as directory:
+            engine = LiveMonitoringEngine.for_observation_tests(
+                TEST_CONFIG,
+                Path(directory) / "events.jsonl",
+                np.eye(2),
+                np.zeros(2),
+                robot_reference_calibration=self.reference_calibration(),
+            )
+            points = self.robot_points()
+            engine.process_observation(
+                10.0, points, points, RobotLocationPrior((0.0, 0.0), 10.0, 0.99)
+            )
+            snapshot = engine.process_observation(
+                10.1, points, points, RobotLocationPrior((0.0, 0.0), 10.1, 0.99)
+            )
+
+        self.assertIsNotNone(snapshot["tracking"]["raw_centroid_training_xy"])
+        self.assertIsNone(snapshot["tracking"]["training_xy"])
+        self.assertEqual(snapshot["tracking"]["reference_mode"], "YAW_UNAVAILABLE")
+        self.assertEqual(snapshot["safety"]["state"], "TRACK_UNCERTAIN")
 
     def test_qr_five_milliseconds_after_lidar_frame_still_forms_strong_anchor(self):
         class Bridge:

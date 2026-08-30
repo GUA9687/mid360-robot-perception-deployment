@@ -28,6 +28,7 @@ try:
         build_static_site_map_from_paths,
     )
     from mid360_robot_control import MonitoringObservation, StopReason
+    from mid360_robot_reference_calibration import RobotReferenceCalibration
 except ModuleNotFoundError:
     from work.mid360_alarm import AlarmManager, JsonlEventWriter
     from work.mid360_geofence import GeofenceMonitor, load_geofence_config
@@ -45,6 +46,7 @@ except ModuleNotFoundError:
         build_static_site_map_from_paths,
     )
     from work.mid360_robot_control import MonitoringObservation, StopReason
+    from work.mid360_robot_reference_calibration import RobotReferenceCalibration
 
 
 MAX_SCENE_POINTS = 2000
@@ -328,6 +330,7 @@ class LiveMonitoringEngine:
         prior_source=None,
         site_map=None,
         robot_control=None,
+        robot_reference_calibration=None,
     ):
         self.config_path = Path(config_path)
         self.events_path = Path(events_path)
@@ -345,6 +348,11 @@ class LiveMonitoringEngine:
         self.frame_source_factory = frame_source_factory
         self.prior_source = prior_source
         self.robot_control = robot_control
+        if robot_reference_calibration is not None and not isinstance(
+            robot_reference_calibration, RobotReferenceCalibration
+        ):
+            raise ValueError("robot_reference_calibration must be RobotReferenceCalibration")
+        self.robot_reference_calibration = robot_reference_calibration
         self._control_alarm_id = None
         self.site_map = _demo_site_map() if site_map is None else copy.deepcopy(site_map)
         self.site_map_version = self.site_map["version"]
@@ -373,6 +381,9 @@ class LiveMonitoringEngine:
         events_path,
         rotation_training_from_ground,
         translation_training_from_ground,
+        *,
+        robot_reference_calibration=None,
+        robot_control=None,
     ):
         return cls(
             config_path,
@@ -380,6 +391,8 @@ class LiveMonitoringEngine:
             rotation_training_from_ground,
             translation_training_from_ground,
             site_map=_demo_site_map(),
+            robot_reference_calibration=robot_reference_calibration,
+            robot_control=robot_control,
         )
 
     @classmethod
@@ -463,16 +476,34 @@ class LiveMonitoringEngine:
             track = output.track
 
         training_xy = None
+        raw_centroid_training_xy = None
+        reference_mode = "RAW_CENTROID"
         velocity = [0.0, 0.0]
         track_state = TrackState.UNINITIALIZED if track is None else track.state
         if track is not None:
             velocity = track.velocity_xy.astype(float).tolist()
             if track.position_xyz is not None:
-                training_xy = (
+                raw_centroid_training_xy = (
                     self.rotation @ track.position_xyz[:2] + self.translation
                 ).astype(float)
+                training_xy = raw_centroid_training_xy.copy()
+                if self.robot_reference_calibration is not None:
+                    yaw_fresh = bool(
+                        prior is not None
+                        and prior.theta is not None
+                        and -0.05 <= receive_time - prior.timestamp <= 0.5
+                    )
+                    if yaw_fresh:
+                        training_xy = self.robot_reference_calibration.apply(
+                            raw_centroid_training_xy, prior.theta
+                        )
+                        reference_mode = "CALIBRATED_BASE"
+                    else:
+                        training_xy = None
+                        reference_mode = "YAW_UNAVAILABLE"
                 if track.state is TrackState.TRACKING:
-                    self._trajectory.append(training_xy.copy())
+                    if training_xy is not None:
+                        self._trajectory.append(training_xy.copy())
 
         with self._config_lock:
             safety = self._monitor.update(receive_time, training_xy, track_state)
@@ -496,6 +527,9 @@ class LiveMonitoringEngine:
             "tracking": {
                 "state": track_state.name,
                 "training_xy": None if training_xy is None else training_xy.tolist(),
+                "raw_centroid_training_xy": None if raw_centroid_training_xy is None else raw_centroid_training_xy.tolist(),
+                "reference_mode": reference_mode,
+                "reference_calibration_version": None if self.robot_reference_calibration is None else self.robot_reference_calibration.version,
                 "velocity_xy": velocity,
                 "speed_mps": float(np.linalg.norm(velocity)),
                 "prior_score": None if prior is None else prior.score,

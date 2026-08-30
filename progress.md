@@ -12,6 +12,7 @@
 - Task1完成纯NumPy参考点模型：验证/JSON/应用测试先因模块缺失RED；拟合测试再因函数缺失RED。实现±15°确定角搜索、线性最小二乘translation/body offset、非共线与yaw跨度门、按QR残差报告，5/5 GREEN。
 - Task2探查首次又使用Windows路径通配`rg work\\test_*.py`并触发os error123；已按既有结论改用目录加`-g '*.py'`，将该错误记为重复操作并不再使用路径通配。
 - Task2 RED分别为构造器不接受theta和buffer prior无theta属性；增加可选有限theta并转发CSV字段后14项identity/prior测试GREEN。RED本身已证明删除字段或转发会被两项测试捕获。
+- Task3两项RED因observation-test构造器不接受calibration而报错。实现可选参考标定、raw centroid诊断、CALIBRATED_BASE和YAW_UNAVAILABLE；修正位置进入轨迹、围栏和control observation。2项定向、60项monitoring/geofence/control/API回归GREEN。
 
 ## 2026-08-30：启动 Phase 16 Go to 不动诊断
 

@@ -109,27 +109,27 @@ git commit -m "feat: preserve robot yaw in synchronized prior"
 - Consumes: optional `RobotReferenceCalibration` and fresh `RobotLocationPrior.theta`.
 - Produces: corrected `tracking.training_xy`, `tracking.raw_centroid_training_xy`, `tracking.reference_mode`, and `tracking.reference_calibration_version`.
 
-- [ ] **Step 1: Write RED calibrated-base behavior test**
+- [x] **Step 1: Write RED calibrated-base behavior test**
 
 Create a real observation-test engine with identity rotation, a literal calibration, and a prior containing theta. Require raw centroid to remain the candidate median while `training_xy` equals `calibration.apply(raw,theta)`; require safety and `MonitoringObservation` to receive corrected coordinates.
 
-- [ ] **Step 2: Write RED yaw-unavailable test**
+- [x] **Step 2: Write RED yaw-unavailable test**
 
 With calibration configured and prior theta missing, require `raw_centroid_training_xy` present, `training_xy=None`, `reference_mode="YAW_UNAVAILABLE"`, and safety `TRACK_UNCERTAIN`.
 
-- [ ] **Step 3: Run RED**
+- [x] **Step 3: Run RED**
 
 Run `work.test_mid360_monitoring_engine.LiveMonitoringEngineTests`; expected constructor/snapshot contract failures.
 
-- [ ] **Step 4: Implement calibration injection and snapshot fields**
+- [x] **Step 4: Implement calibration injection and snapshot fields**
 
 Default `robot_reference_calibration=None` preserves current behavior exactly. Configured mode applies only with a prior no more than0.5 s old and finite theta. The trajectory, geofence and control observation use corrected base position.
 
-- [ ] **Step 5: Run GREEN and regress unconfigured behavior**
+- [x] **Step 5: Run GREEN and regress unconfigured behavior**
 
 Run monitoring, geofence, robot-control and web API tests. Mutating the engine to feed raw centroid into safety must fail the calibrated-base test.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```powershell
 git add work/mid360_monitoring_engine.py work/test_mid360_monitoring_engine.py
