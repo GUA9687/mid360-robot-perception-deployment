@@ -185,11 +185,11 @@ git commit -m "fix: expire idle robot bridge heartbeats"
 - `supervisor_snapshot() -> BridgeSupervisorSnapshot`.
 - Internal generation-bound methods accept `(generation, process)` explicitly: `_read_loop(generation,process)`, `_heartbeat_loop(generation,process)`, `_send_generation(generation,process,kind,**payload)`.
 
-- [ ] **Step 1: Replace the simple FakeProcess with controllable process fixtures**
+- [x] **Step 1: Replace the simple FakeProcess with controllable process fixtures**
 
 Create `ControllableProcess` with blocking stdout queue, explicit `exit(code)`, recorded stdin frames, `poll/wait/terminate`, and a factory returning scripted processes. Create `eventually(predicate,timeout=1.0)` using condition polling only for thread scheduling, never for backoff timing.
 
-- [ ] **Step 2: Write RED initial lifecycle tests**
+- [x] **Step 2: Write RED initial lifecycle tests**
 
 Require:
 
@@ -204,15 +204,15 @@ self.assertNotIn(b'"kind":"disable"',process.stdin_bytes)
 
 Also require idempotent `start()` and that the first generation number is 1.
 
-- [ ] **Step 3: Write RED reconnect/backoff tests**
+- [x] **Step 3: Write RED reconnect/backoff tests**
 
 Inject a `waiter(stop_event,delay)` that records delays and advances a fake clock. Force process exit and require one replacement generation, exact delay progression `.5,1,2,5,5`, reconnect count increments once per replacement after an ONLINE generation, and successful ONLINE resets the next delay to `.5`.
 
-- [ ] **Step 4: Write RED stale-telemetry and stop-cancellation tests**
+- [x] **Step 4: Write RED stale-telemetry and stop-cancellation tests**
 
 Require an alive process with old `_received_at` to be torn down as `TELEMETRY_STALE`. While in BACKOFF call `stop()` and assert no further factory calls, supervisor state `STOPPED`, supervisor thread joined, and reconnect count unchanged for application stop.
 
-- [ ] **Step 5: Implement minimal supervisor ownership**
+- [x] **Step 5: Implement minimal supervisor ownership**
 
 Implement one `_supervisor_loop()` that exclusively creates/replaces processes. Reader/heartbeat workers may signal a generation-local failure event but may not spawn. Clear `_telemetry` and `_received_at` when a generation ends. Keep stderr bounded/unexposed; do not add an unbounded stderr collector.
 
@@ -229,7 +229,7 @@ join generation workers
 enter BACKOFF unless application stop
 ```
 
-- [ ] **Step 6: Verify focused GREEN**
+- [x] **Step 6: Verify focused GREEN**
 
 Run all bridge and supervisor tests repeatedly:
 
@@ -242,7 +242,7 @@ Run all bridge and supervisor tests repeatedly:
 
 This repetition is a bounded thread-race check, not a substitute for assertions.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```powershell
 git add work/mid360_robot_bridge.py work/test_mid360_robot_bridge.py

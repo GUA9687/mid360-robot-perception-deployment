@@ -13,6 +13,8 @@
 - 完成8任务TDD计划：纯supervisor合同、远端空闲heartbeat、本地generation生命周期、fail-closed安全门、snapshot/UI、完整回归、8876三次重连和main/8766部署。选择当前会话Inline Execution，不派发子代理。
 - Task1 RED：5项supervisor合同测试均因`mid360_bridge_supervisor` 缺失而按预期失败。GREEN实现状态/断开枚举、不可变JSON-safe快照、精确0.5/1/2/5 s退避和三帧disabled/zero/VCU-safe门；5/5定向、36项bridge/control回归通过。
 - Task2 RED：3项新测试因`run_bridge` 缺少clock/select注入而报TypeError，同时覆盖空闲超时、活动手动速度超时和heartbeat刷新。GREEN后空闲bridge也在0.75 s heartbeat超时退出，不误disable；活动手动速度仍零速+disable。12项bridge/protocol和py_compile通过。
+- Task3 RED：3项lifecycle测试先因client不接受backoff_waiter而TypeError。实现单supervisor所有者、generation-bound reader/heartbeat、精确退避、有界process清理和stop取消后定向GREEN。自审新增“成功ONLINE后退避必须重置”RED，当前实现错误返回1.0 s而非0.5 s；将backoff变为client共享状态并在ONLINE处reset后GREEN。连续10轮17项线程测试和完整262项回归通过。
+- Task3兼容性测试首轮有1项失败：旧FakeProcess的空stdout在supervisor中正确触发EOF和stdin关闭，但旧测试仍假设单次连接永远存活。将该测试升级为ControllableProcess并先注入真实telemetry后，连续heartbeat速度刷新行为通过；未放宽生产EOF处理。
 
 ## 2026-08-30：启动Phase 14身份拒绝与二维码局部精定位诊断
 

@@ -1,6 +1,9 @@
 import io
 from pathlib import Path
+import queue
+import subprocess
 import tempfile
+import threading
 import time
 import unittest
 
@@ -22,6 +25,75 @@ class FakeProcess:
     def poll(self): return self.returncode
     def wait(self, timeout=None): self.wait_calls.append(timeout); self.returncode=0; return 0
     def terminate(self): self.terminated+=1; self.returncode=0
+
+
+class BlockingOutput:
+    def __init__(self):self.values=queue.Queue()
+    def readline(self):return self.values.get(timeout=2.0)
+    def emit(self,value):self.values.put(value)
+
+
+class RecordingInput:
+    def __init__(self,on_close):self.data=bytearray();self.closed=False;self.on_close=on_close;self.lock=threading.Lock()
+    def write(self,value):
+        with self.lock:
+            if self.closed:raise BrokenPipeError("stdin closed")
+            self.data.extend(value);return len(value)
+    def flush(self):return None
+    def close(self):
+        with self.lock:self.closed=True
+        self.on_close()
+    def bytes(self):
+        with self.lock:return bytes(self.data)
+
+
+class ControllableProcess:
+    def __init__(self):
+        self.returncode=None;self.stdout=BlockingOutput();self.stderr=io.BytesIO();self.wait_calls=[];self.terminated=0
+        self.stdin=RecordingInput(lambda:self.exit(0))
+    def poll(self):return self.returncode
+    def wait(self,timeout=None):
+        self.wait_calls.append(timeout)
+        if self.returncode is None:raise subprocess.TimeoutExpired("ssh",timeout)
+        return self.returncode
+    def terminate(self):self.terminated+=1;self.exit(0)
+    def exit(self,code):
+        if self.returncode is None:self.returncode=code;self.stdout.emit(b"")
+    def emit(self,frame):self.stdout.emit(frame)
+
+
+class ScriptedFactory:
+    def __init__(self,*items):self.items=queue.Queue();self.calls=[];[self.items.put(item) for item in items]
+    def __call__(self,args,**kwargs):
+        self.calls.append((args,kwargs));item=self.items.get(timeout=2.0)
+        if isinstance(item,Exception):raise item
+        return item
+    def add(self,item):self.items.put(item)
+
+
+class ControlledBackoffWaiter:
+    def __init__(self):self.calls=queue.Queue();self.releases=queue.Queue()
+    def __call__(self,stop_event,delay):
+        self.calls.put(delay)
+        while not stop_event.is_set():
+            try:self.releases.get(timeout=.02);return False
+            except queue.Empty:pass
+        return True
+    def next_delay(self):return self.calls.get(timeout=2.0)
+    def release(self):self.releases.put(True)
+
+
+def eventually(predicate,timeout=2.0):
+    deadline=time.monotonic()+timeout
+    while time.monotonic()<deadline:
+        if predicate():return True
+        time.sleep(.01)
+    return False
+
+
+def telemetry_frame(*,enabled=False,connected=True):
+    payload={"seq":1,"connected":connected,"location":{"x":0.0,"y":1.0,"theta":0.0,"score":.99,"age_s":0.0},"qr_initialized":True,"detected_qr":None,"move_state":"finish","cmd_speed_mps":0.0,"chassis":{"enabled":enabled,"cmd":{"w":0.0},"odom":{"vx":0.0,"w":0.0}},"vcu_safety":{}}
+    return encode_message("telemetry",payload)
 
 
 class SshBridgeTests(unittest.TestCase):
@@ -93,9 +165,50 @@ class SshBridgeTests(unittest.TestCase):
         self.assertEqual(process.terminated,0)
 
     def test_desired_velocity_is_refreshed_by_owned_thread(self):
-        process=FakeProcess();client=SshRobotBridgeClient(self.config,popen_factory=lambda *_a,**_k:process)
-        client.start();client.set_manual_velocity(.05,.02);time.sleep(.36);sent=process.stdin.getvalue();client.clear_manual_velocity();client.stop()
-        self.assertGreaterEqual(sent.count(b'"kind":"manual_velocity"'),2)
+        process=ControllableProcess();client=SshRobotBridgeClient(self.config,popen_factory=ScriptedFactory(process)).start();process.emit(telemetry_frame())
+        self.assertTrue(eventually(lambda:client.supervisor_snapshot().state=="ONLINE"));client.set_manual_velocity(.05,.02)
+        self.assertTrue(eventually(lambda:process.stdin.bytes().count(b'"kind":"manual_velocity"')>=2,timeout=1.0))
+        client.clear_manual_velocity();client.stop();self.assertGreaterEqual(process.stdin.bytes().count(b'"kind":"manual_velocity"'),2)
+
+
+class SshBridgeSupervisorLifecycleTests(unittest.TestCase):
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory();root=Path(self.temp.name);self.key=root/"key";self.known=root/"known"
+        self.key.write_text("x",encoding="utf-8");self.known.write_text("x",encoding="utf-8")
+        self.config=SshRobotBridgeConfig("172.20.0.47","root",self.key,self.known,"192.168.2.123","/opt/tetraelc/applet/mid360_monitor/mid360_ros2_bridge.py")
+    def tearDown(self):self.temp.cleanup()
+
+    def test_initial_generation_becomes_online_without_disabling_current_robot(self):
+        process=ControllableProcess();factory=ScriptedFactory(process);waiter=ControlledBackoffWaiter()
+        client=SshRobotBridgeClient(self.config,popen_factory=factory,backoff_waiter=waiter)
+        client.start();client.start()
+        self.assertTrue(eventually(lambda:len(factory.calls)==1))
+        self.assertEqual(client.supervisor_snapshot().state,"WAITING_TELEMETRY")
+        process.emit(telemetry_frame(enabled=True))
+        self.assertTrue(eventually(lambda:client.supervisor_snapshot().state=="ONLINE"))
+        self.assertEqual(client.supervisor_snapshot().generation,1)
+        self.assertNotIn(b'"kind":"disable"',process.stdin.bytes())
+        client.stop()
+
+    def test_process_exit_reconnects_once_after_exact_first_backoff(self):
+        first=ControllableProcess();second=ControllableProcess();factory=ScriptedFactory(first,second);waiter=ControlledBackoffWaiter()
+        client=SshRobotBridgeClient(self.config,popen_factory=factory,backoff_waiter=waiter).start();first.emit(telemetry_frame())
+        self.assertTrue(eventually(lambda:client.supervisor_snapshot().state=="ONLINE"));first.exit(23)
+        self.assertEqual(waiter.next_delay(),.5);self.assertEqual(client.supervisor_snapshot().state,"BACKOFF");waiter.release()
+        self.assertTrue(eventually(lambda:len(factory.calls)==2));self.assertEqual(client.supervisor_snapshot().generation,2)
+        self.assertEqual(client.supervisor_snapshot().reconnect_count,1);client.stop()
+
+    def test_stop_during_backoff_prevents_any_replacement_process(self):
+        first=ControllableProcess();factory=ScriptedFactory(first);waiter=ControlledBackoffWaiter();client=SshRobotBridgeClient(self.config,popen_factory=factory,backoff_waiter=waiter).start();first.emit(telemetry_frame())
+        self.assertTrue(eventually(lambda:client.supervisor_snapshot().state=="ONLINE"));first.exit(1);self.assertEqual(waiter.next_delay(),.5)
+        client.stop();time.sleep(.05)
+        self.assertEqual(len(factory.calls),1);self.assertEqual(client.supervisor_snapshot().state,"STOPPED")
+
+    def test_successful_reconnect_resets_next_failure_backoff_to_half_second(self):
+        first=ControllableProcess();second=ControllableProcess();third=ControllableProcess();factory=ScriptedFactory(first,second,third);waiter=ControlledBackoffWaiter();client=SshRobotBridgeClient(self.config,popen_factory=factory,backoff_waiter=waiter).start();first.emit(telemetry_frame())
+        self.assertTrue(eventually(lambda:client.supervisor_snapshot().state=="ONLINE"));first.exit(1);self.assertEqual(waiter.next_delay(),.5);waiter.release();self.assertTrue(eventually(lambda:len(factory.calls)==2));second.emit(telemetry_frame())
+        self.assertTrue(eventually(lambda:client.supervisor_snapshot().state=="ONLINE"));second.exit(1)
+        self.assertEqual(waiter.next_delay(),.5);client.stop()
 
 
 if __name__ == "__main__": unittest.main()
