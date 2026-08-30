@@ -33,6 +33,10 @@ class QrQualityTests(unittest.TestCase):
         self.assertAlmostEqual(result.score_median,.96)
         self.assertEqual((result.score_qualified_ratio,result.qr_fresh_ratio),(1.0,1.0))
 
+    def test_ten_hz_six_samples_cover_half_second(self):
+        result=self.feed([sample(i*.1) for i in range(6)])
+        self.assertEqual((result.state,result.sample_count),("QUALIFIED",6))
+
     def test_score_point_nine_boundary_qualifies(self):
         result=self.feed([sample(i*.05,score=.90) for i in range(11)])
         self.assertEqual(result.state,"QUALIFIED")

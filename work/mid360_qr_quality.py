@@ -15,7 +15,7 @@ def _finite(value,name):
 @dataclass(frozen=True,slots=True)
 class QrQualityConfig:
     window_s:float=.50
-    min_samples:int=10
+    min_samples:int=5
     score_threshold:float=.90
     min_score_ratio:float=.80
     min_qr_ratio:float=.80

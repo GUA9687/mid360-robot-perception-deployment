@@ -15,7 +15,7 @@
 - Existing formal port8766 remains on currentmain until complete offline/browser/no-motion acceptance; use port8876 for branch browser QA.
 - No robot motion before Tasks1–8 and the fresh full suite pass.
 - No candidate may acquire robot ID from LOST when anchor level is `PRIOR_WEAK` or `NONE`.
-- QR success requires target QR fresh plus a0.50 s window with score median at least0.90, at least80% qualifying score samples, and at least80% target-QR freshness.
+- QR success requires target QR fresh plus a0.50 s window with at least5 samples at the10 Hz coordinator rate, score median at least0.90, at least80% qualifying score samples, and at least80% target-QR freshness.
 - Longitudinal search offsets are exactly `0,+0.03,-0.03,+0.06,-0.06,+0.09,-0.09 m` relative to entry pose.
 - Longitudinal search uses `|linear.x|≤0.03 m/s`, `angular.z=0`.
 - Lateral displacement is never a `linear.y`/`vy` command. It is a sequence of in-place rotation, `linear.x` motion, and in-place rotation back to entry yaw.
@@ -224,7 +224,7 @@ Run focused test and confirm missing module failure.
 
 - [x] **Step 3: Implement bounded evaluator**
 
-Keep only0.50 s of samples. Require at least10, score median≥.90, qualifying ratio≥.80, QR fresh ratio≥.80, one target code, and four chassis speed components≤.01. Return `PENDING`, `QUALIFIED`, or `FAILED_WINDOW` with JSON-safe diagnostics.
+Keep only0.50 s of samples. Require at least5 at the10 Hz coordinator rate, score median≥.90, qualifying ratio≥.80, QR fresh ratio≥.80, one target code, and four chassis speed components≤.01. Return `PENDING`, `QUALIFIED`, or `FAILED_WINDOW` with JSON-safe diagnostics.
 
 - [x] **Step 4: Verify GREEN and commit**
 
