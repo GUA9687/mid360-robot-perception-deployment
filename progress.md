@@ -21,6 +21,13 @@
 - Task6自审发现：snapshot已把WAITING_SAFE_TELEMETRY视为OFFLINE，但active-control、Go to和Enable的内部前置检查仍只看遥测时间。两项RED证明active状态会继续EXTERNAL_TURN、Go to会被接受。统一增加`_bridge_supervisor_online()`门后，active进入BRIDGE_TIMEOUT/STOP_FAILED，Go to/Enable fail-closed，57项定向和py_compile通过。
 - Task6变异验证：保留旧`_desired_velocity`时no-replay测试失败；安全门降为1帧时three-safe-samples测试失败；强制supervisor_online=True时active timeout测试失败；恢复`adapter.active` heartbeat条件后空闲桥测试在0.6 s有界父进程中按预期超时。四项变异逐一恢复。
 - 恢复正式生产代码后完整269项测试、compileall、node check和diff check全通过；无未提交代码差异。离线阶段未连接或控制机器人。
+- Task7预检：正式8766 PID42136保持LiDAR ONLINE/prior FRESH/TRACKING/INSIDE/alarm=false，围栏`mount-v2-web-0002` SHA为`8b2855...f1e98`；机器人enabled=false、cmd/odom线角速度0、VCU safe，远端无bridge。
+- 首次部署命令包含远端`$(...)/awk`，在PowerShell解析阶段失败，scp/备份/覆盖均未执行。改用无命令替换的`sha256sum -c` 清单后，成功备份远端旧版到`mid360_ros2_bridge.py.backup-20260830-165348`，部署SHA `7a8cf9...11539`并py_compile通过。
+- 8876初始为ONLINE/generation1/reconnect0/STOPPED_DISABLED。三次只终止候选control SSH PID8420/48936/34608，prior PID8512未变；分别在7.033/5.833/7.057 s内完成BACKOFF→WAITING_TELEMETRY→WAITING_SAFE_TELEMETRY→ONLINE，generation增加1、reconnect增加1、safe samples=3。
+- 每轮远端bridge收敛为1，底盘未观测到enabled=true。三轮后候选ONLINE/generation4/reconnect3、TRACKING/QR_STRONG/INSIDE/alarm=false，底盘cmd/odom全0、VCU safe。
+- 8876浏览器desktop和390x844无横向溢出，5个supervisor字段可见，选择QR21不发命令，WebSocket重载后序列增长，console零error/warn。
+- 候选8876关闭后无listener、远端bridge在heartbeat超时后收敛为0，正式8766 PID42136和感知状态未变。保存ignored证据`phase15_bridge_reconnect_acceptance.json`，重跑完整269项/compileall/node/diff全通过。
+- 最终复核命令再次因嵌套`pgrep` 正则引号在PowerShell解析阶段失败，未执行API/SSH。拆除该正则后重新执行候选/正式快照和底盘/VCU，验证通过；远端进程数已在三轮内逐次独立核对。
 
 ## 2026-08-30：启动Phase 14身份拒绝与二维码局部精定位诊断
 

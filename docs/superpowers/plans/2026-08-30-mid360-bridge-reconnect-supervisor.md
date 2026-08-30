@@ -390,19 +390,19 @@ Record exact test count and offline acceptance without claiming live success. Co
 - Create ignored evidence: `outputs/pointcloud/phase15_bridge_reconnect_acceptance.json`
 - Modify after evidence: `PROJECT_STATUS.md`, `task_plan.md`, `findings.md`, `progress.md`
 
-- [ ] **Step 1: Reconfirm no-motion preflight**
+- [x] **Step 1: Reconfirm no-motion preflight**
 
 Require strict robot identity, TCP/22, bottom `enabled=false`, t4b cmd/odom linear/angular zero, VCU safe, formal 8766 still listening, LiDAR ONLINE, prior FRESH, TRACKING, INSIDE, alarm=false, and user runtime geofence unchanged by SHA-256.
 
-- [ ] **Step 2: Deploy matching robot-side bridge script**
+- [x] **Step 2: Deploy matching robot-side bridge script**
 
 Compare local/remote SHA first. Back up the current remote script, copy only `work/robot_motion/mid360_ros2_bridge.py`, verify SHA and `python3 -m py_compile`. Do not restart SLAM, LiDAR, chassis, or network services. Keep rollback path in the evidence.
 
-- [ ] **Step 3: Start branch live service on 8876**
+- [x] **Step 3: Start branch live service on 8876**
 
 Use main runtime geofence/background/transforms and dedicated strict SSH files. Require candidate supervisor ONLINE and robot STOPPED_DISABLED before fault injection.
 
-- [ ] **Step 4: Run exactly three owned-process interruption cycles**
+- [x] **Step 4: Run exactly three owned-process interruption cycles**
 
 For each cycle resolve the 8876 server PID, then its exact control-bridge SSH child by command line containing `mid360_ros2_bridge.py`; do not touch prior SSH or 8766 children. Stop only that local child. Record state sequence, timestamps, generation, reconnect count, retry delays, remote bridge counts, and bottom telemetry.
 
@@ -421,19 +421,19 @@ remote bridge count converges to 1
 no non-zero manual velocity frame
 ```
 
-- [ ] **Step 5: Browser QA**
+- [x] **Step 5: Browser QA**
 
 On 8876 verify desktop and 390x844 diagnostics, WebSocket survives/reconnects, QR selection sends no command, and console has zero error/warn. Restore viewport and close the temporary tab.
 
-- [ ] **Step 6: Stop candidate and verify cleanup**
+- [x] **Step 6: Stop candidate and verify cleanup**
 
 Stop only owned 8876. Require no 8876 listener or child SSH, no candidate remote bridge after heartbeat timeout, formal 8766 unchanged, and robot disabled/zero.
 
-- [ ] **Step 7: Save evidence and run fresh full suite**
+- [x] **Step 7: Save evidence and run fresh full suite**
 
 Evidence includes code/remote script/config hashes, three state timelines, exact process targets, bottom telemetry, rollback path, browser result, and `motion_published=false`. Any failed gate prevents merge.
 
-- [ ] **Step 8: Commit live-acceptance documentation**
+- [x] **Step 8: Commit live-acceptance documentation**
 
 Do not commit ignored evidence or runtime geofence files.
 

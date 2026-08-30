@@ -10,6 +10,9 @@
 - 初次连接不主动disable；只有已曾ONLINE后的reconnect generation强制收敛到disabled+cmd/odom zero+VCU safe，并且永不自动enable。
 - Supervisor ONLINE门不能只用于页面按钮；active-control的telemetry freshness、`request_goto()`和`request_enable()`必须复用同一门。否则快速reconnect可在三帧安全确认前把新遥测当成可控遥测。
 - 成功连接后必须reset backoff；否则一次历史失败会使下一次无关掉线从1/2/5 s开始，与每次新故障0.5 s首试合同不符。
+- 真实Windows `Stop-Process` 终止属于8876的ssh.exe后，supervisor首先观测到`PROTOCOL_EOF`，约0.2 s内进入BACKOFF，约0.5 s后spawn新generation；ROS 2连接/discovery约3.5–4.0 s，然后三帧安全遥测收敛ONLINE。
+- 三次实机中断均未影响LiDAR、prior、TRACKING、围栏或WebSocket；证明重连循环没有运行在LiDAR帧线程中。
+- 空闲远端bridge在候选服务关闭后自动退出，进程数由1收敛为0，无需`pkill`；这是空闲heartbeat修正的真实验收。
 
 ## 2026-08-30 Phase 14 初始问题（待现场验证）
 
