@@ -9,9 +9,13 @@ import threading
 try:
     from mid360_qr_targets import get_qr_target
     from mid360_external_guidance import GuidanceInput
+    from mid360_qr_quality import QrQualityEvaluator,QrQualitySample,QrQualityConfig
+    from mid360_qr_search import QrSearchController,QrSearchInput,QrSearchConfig
 except ModuleNotFoundError:
     from work.mid360_qr_targets import get_qr_target
     from work.mid360_external_guidance import GuidanceInput
+    from work.mid360_qr_quality import QrQualityEvaluator,QrQualitySample,QrQualityConfig
+    from work.mid360_qr_search import QrSearchController,QrSearchInput,QrSearchConfig
 
 
 class RobotControlState(StrEnum):
@@ -22,6 +26,18 @@ class RobotControlState(StrEnum):
     EXTERNAL_APPROACH = "EXTERNAL_APPROACH"
     QR_CREEP = "QR_CREEP"
     FINAL_ALIGN = "FINAL_ALIGN"
+    QR_SCORE_VERIFY="QR_SCORE_VERIFY"
+    QR_LONGITUDINAL_SEARCH="QR_LONGITUDINAL_SEARCH"
+    QR_LONGITUDINAL_RETURN="QR_LONGITUDINAL_RETURN"
+    QR_LATERAL_EVIDENCE="QR_LATERAL_EVIDENCE"
+    QR_LATERAL_TURN_OUT="QR_LATERAL_TURN_OUT"
+    QR_LATERAL_MOVE="QR_LATERAL_MOVE"
+    QR_LATERAL_TURN_BACK="QR_LATERAL_TURN_BACK"
+    QR_SCORE_HOLD="QR_SCORE_HOLD"
+    QR_RETURN_TURN_OUT="QR_RETURN_TURN_OUT"
+    QR_RETURN_LATERAL_MOVE="QR_RETURN_LATERAL_MOVE"
+    QR_RETURN_TURN_BACK="QR_RETURN_TURN_BACK"
+    QR_RETURN_LONGITUDINAL="QR_RETURN_LONGITUDINAL"
     QR_FINE_NAV = "QR_FINE_NAV"
     ARRIVED = "ARRIVED"
     STOPPING = "STOPPING"
@@ -121,10 +137,10 @@ class RobotControlSnapshot:
 class RobotRecoveryCoordinator:
     """Thread-safe policy engine; the injected bridge owns all I/O."""
 
-    DIRECT = {RobotControlState.EXTERNAL_TURN,RobotControlState.EXTERNAL_APPROACH,RobotControlState.QR_CREEP,RobotControlState.FINAL_ALIGN}
+    DIRECT = {RobotControlState.EXTERNAL_TURN,RobotControlState.EXTERNAL_APPROACH,RobotControlState.QR_CREEP,RobotControlState.FINAL_ALIGN,RobotControlState.QR_SCORE_VERIFY,RobotControlState.QR_LONGITUDINAL_SEARCH,RobotControlState.QR_LONGITUDINAL_RETURN,RobotControlState.QR_LATERAL_EVIDENCE,RobotControlState.QR_LATERAL_TURN_OUT,RobotControlState.QR_LATERAL_MOVE,RobotControlState.QR_LATERAL_TURN_BACK,RobotControlState.QR_SCORE_HOLD,RobotControlState.QR_RETURN_TURN_OUT,RobotControlState.QR_RETURN_LATERAL_MOVE,RobotControlState.QR_RETURN_TURN_BACK,RobotControlState.QR_RETURN_LONGITUDINAL}
     ACTIVE = {RobotControlState.EXTERNAL_GUIDANCE, RobotControlState.QR_FINE_NAV}|DIRECT
 
-    def __init__(self, bridge, effective_contains, config=None, guidance_controller=None):
+    def __init__(self, bridge, effective_contains, config=None, guidance_controller=None,qr_quality_config=None,qr_search_config=None):
         self.bridge = bridge
         self.effective_contains = effective_contains
         self._lock = threading.RLock()
@@ -143,6 +159,14 @@ class RobotRecoveryCoordinator:
         self._guidance_start_xy = None
         self._navigation_active_seen = False
         self.guidance_controller=guidance_controller;self._velocity_sequence=0
+        if (qr_quality_config is None)!=(qr_search_config is None):raise ValueError("QR quality and search configs must be provided together")
+        if qr_quality_config is not None and not isinstance(qr_quality_config,QrQualityConfig):
+            try:qr_quality_config=QrQualityConfig(**{name:getattr(qr_quality_config,name) for name in QrQualityConfig.__dataclass_fields__})
+            except (AttributeError,TypeError,ValueError) as error:raise ValueError("qr_quality_config must be QrQualityConfig-compatible") from error
+        if qr_search_config is not None and not isinstance(qr_search_config,QrSearchConfig):
+            try:qr_search_config=QrSearchConfig(**{name:getattr(qr_search_config,name) for name in QrSearchConfig.__dataclass_fields__});qr_search_config._validate()
+            except (AttributeError,TypeError,ValueError) as error:raise ValueError("qr_search_config must be QrSearchConfig-compatible") from error
+        self.qr_quality_config=qr_quality_config;self.qr_search_config=qr_search_config;self._qr_quality=None;self._qr_search=None;self._last_search_state=None
 
     def request_goto(self, code_id, *, now):
         target = get_qr_target(code_id)
@@ -161,6 +185,7 @@ class RobotRecoveryCoordinator:
             self._arrive_since = None
             self._error = None
             self._qr_evidence.clear()
+            self._qr_quality=None;self._qr_search=None;self._last_search_state=None
             external_xy = self._observation.training_xy
             if self.guidance_controller is not None:
                 self._state=RobotControlState.EXTERNAL_TURN
@@ -296,6 +321,8 @@ class RobotRecoveryCoordinator:
         if qr_fresh and qr_xy is not None and math.dist(qr_xy,tuple(observation.training_xy))>.30:
             self.request_stop(StopReason.QR_LIDAR_CONFLICT,now=observation.timestamp);return
         qr_confirmed=bool(qr_fresh and qr_xy is not None and math.dist(qr_xy,(target.x_m,target.y_m))<=self.guidance_controller.config.final_distance_m)
+        if qr_confirmed and self.qr_search_config is not None:
+            self._observe_score_search(observation,telemetry,target,qr_fresh);return
         chassis_speed=math.inf if telemetry.chassis_speed_mps is None or telemetry.cmd_speed_mps is None else max(abs(telemetry.chassis_speed_mps),abs(telemetry.cmd_speed_mps))
         chassis_angular_speed=math.inf if telemetry.chassis_angular_speed_radps is None or telemetry.cmd_angular_speed_radps is None else max(abs(telemetry.chassis_angular_speed_radps),abs(telemetry.cmd_angular_speed_radps))
         decision=self.guidance_controller.step(GuidanceInput(observation.timestamp,tuple(observation.training_xy),telemetry.theta,(target.x_m,target.y_m),target.yaw_rad,qr_fresh,qr_confirmed,chassis_speed,chassis_angular_speed,0.0,self.effective_contains(tuple(observation.training_xy))))
@@ -307,6 +334,32 @@ class RobotRecoveryCoordinator:
                 if hasattr(self.bridge,"clear_manual_velocity"):self.bridge.clear_manual_velocity()
                 else:self.bridge.send("manual_velocity_stop")
             return
+        if hasattr(self.bridge,"set_manual_velocity"):self.bridge.set_manual_velocity(decision.linear_x_mps,decision.angular_z_radps)
+        else:
+            self._velocity_sequence+=1;self.bridge.send("manual_velocity",sequence=self._velocity_sequence,linear_x_mps=decision.linear_x_mps,angular_z_radps=decision.angular_z_radps,valid_for_s=.25)
+
+    def _observe_score_search(self,observation,telemetry,target,qr_fresh):
+        if self._qr_search is None:
+            self._qr_quality=QrQualityEvaluator(self._active_target,self.qr_quality_config);self._qr_search=QrSearchController(self._active_target,self.qr_search_config);self._qr_search.start(observation.timestamp,tuple(observation.training_xy),telemetry.theta,(target.x_m,target.y_m));self._last_search_state="QR_SCORE_VERIFY"
+        sample=QrQualitySample(observation.timestamp,telemetry.location_score,qr_fresh,telemetry.detected_qr_id,telemetry.cmd_speed_mps,telemetry.chassis_speed_mps,telemetry.cmd_angular_speed_radps,telemetry.chassis_angular_speed_radps)
+        quality=self._qr_quality.add(sample)
+        search_input=QrSearchInput(observation.timestamp,tuple(observation.training_xy),telemetry.theta,quality.state,quality.score_median,qr_fresh,telemetry.detected_qr_id,telemetry.detected_qr_xy,(target.x_m,target.y_m),observation.tracking_state=="TRACKING",self.effective_contains(tuple(observation.training_xy)),observation.safety_state=="ALARM",telemetry.vcu_safe,0.0)
+        decision=self._qr_search.step(search_input)
+        if decision.linear_y_mps!=0 or (decision.linear_x_mps!=0 and decision.angular_z_radps!=0):
+            decision=type(decision)("STOPPING",0.0,0.0,0.0,decision.target_offset_m,decision.best_score,decision.best_offset_m,False,"INVALID_DIFFERENTIAL_DRIVE_PRIMITIVE")
+        if decision.stop_reason:
+            if hasattr(self.bridge,"clear_manual_velocity"):self.bridge.clear_manual_velocity()
+            else:self.bridge.send("manual_velocity_stop")
+            self.bridge.send("disable");self._state=RobotControlState.STOPPING;self._error=decision.stop_reason;self._last_stop_reason=decision.stop_reason;return
+        if decision.arrived:
+            self._state=RobotControlState.ARRIVED
+            for _ in range(5):
+                if hasattr(self.bridge,"clear_manual_velocity"):self.bridge.clear_manual_velocity()
+                else:self.bridge.send("manual_velocity_stop")
+            return
+        self._state=RobotControlState(decision.state)
+        if decision.state=="QR_SCORE_HOLD" and self._last_search_state!="QR_SCORE_HOLD":self._qr_quality=QrQualityEvaluator(self._active_target,self.qr_quality_config)
+        self._last_search_state=decision.state
         if hasattr(self.bridge,"set_manual_velocity"):self.bridge.set_manual_velocity(decision.linear_x_mps,decision.angular_z_radps)
         else:
             self._velocity_sequence+=1;self.bridge.send("manual_velocity",sequence=self._velocity_sequence,linear_x_mps=decision.linear_x_mps,angular_z_radps=decision.angular_z_radps,valid_for_s=.25)

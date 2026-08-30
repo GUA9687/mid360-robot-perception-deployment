@@ -5,6 +5,8 @@ import math
 import unittest
 from pathlib import Path
 from work.mid360_external_guidance import GuidanceConfig,ExternalGuidanceController
+from work.mid360_qr_quality import QrQualityConfig
+from work.mid360_qr_search import QrSearchConfig
 
 try:
     from mid360_robot_control import (
@@ -237,6 +239,27 @@ class RobotRecoveryCoordinatorTests(unittest.TestCase):
         control.observe(observation(10.7,xy=(.5,1),speed=0.0))
         self.assertEqual((control.snapshot().state,control.snapshot().error),("STOPPING","QR_LIDAR_CONFLICT"))
         self.assertEqual(bridge.commands[-2:],[('manual_velocity_stop',{}),('disable',{})])
+
+    def search_control(self,score):
+        guidance=ExternalGuidanceController(GuidanceConfig.from_json(Path(__file__).parent/"config"/"mount_v2_external_guidance.json"));bridge=FakeBridge();bridge.telemetry=replace(bridge.telemetry,theta=0.0,location_score=score,location_received_at=10.6,chassis_speed_mps=0.0,cmd_speed_mps=0.0,chassis_angular_speed_radps=0.0,cmd_angular_speed_radps=0.0)
+        control=RobotRecoveryCoordinator(bridge,effective_contains=lambda _xy:True,guidance_controller=guidance,qr_quality_config=QrQualityConfig(),qr_search_config=QrSearchConfig.from_json(Path(__file__).parent/"config"/"mount_v2_qr_search.json"));control.observe(observation(10,xy=(0,.5)));control.observe(observation(10.6,xy=(0,.5)));control.request_goto("00000021",now=10.6);return control,bridge
+
+    def test_high_score_target_qr_arrives_without_nonzero_search_command(self):
+        control,bridge=self.search_control(.96);bridge.commands.clear()
+        for index in range(11):
+            t=10.7+index*.05;bridge.telemetry=replace(bridge.telemetry,timestamp=t,location_xy=(0,1),location_score=.96,location_received_at=t,detected_qr_id="00000021",detected_qr_xy=(0,1),qr_detected_at=t);control.observe(observation(t,xy=(-.05,1.10),speed=.02))
+        self.assertEqual(control.snapshot().state,"ARRIVED")
+        velocities=[p for k,p in bridge.commands if k=="manual_velocity"]
+        self.assertFalse(any(abs(p["linear_x_mps"])>0 or abs(p["angular_z_radps"])>0 for p in velocities))
+        self.assertFalse(any(k=="disable" for k,_ in bridge.commands))
+
+    def test_low_score_target_qr_starts_longitudinal_search_only(self):
+        control,bridge=self.search_control(.65);bridge.commands.clear()
+        for index in range(11):
+            t=10.7+index*.05;bridge.telemetry=replace(bridge.telemetry,timestamp=t,location_xy=(0,1),location_score=.65,location_received_at=t,detected_qr_id="00000021",detected_qr_xy=(0,1),qr_detected_at=t);control.observe(observation(t,xy=(0,1),speed=0))
+        snapshot=control.snapshot();self.assertEqual(snapshot.state,"QR_LONGITUDINAL_SEARCH")
+        velocities=[p for k,p in bridge.commands if k=="manual_velocity"]
+        self.assertTrue(velocities);self.assertGreater(velocities[-1]["linear_x_mps"],0.0);self.assertEqual(velocities[-1]["angular_z_radps"],0.0)
 
 
 if __name__ == "__main__":

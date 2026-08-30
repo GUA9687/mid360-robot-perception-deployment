@@ -311,11 +311,11 @@ git commit -m "feat: plan bounded differential-drive QR search"
 - Adds states `QR_SCORE_VERIFY`, `QR_LONGITUDINAL_SEARCH`, `QR_LATERAL_EVIDENCE`, `QR_LATERAL_TURN_OUT`, `QR_LATERAL_MOVE`, `QR_LATERAL_TURN_BACK`, `QR_SCORE_SEARCH_FAILED`, and `QR_SCORE_RETURN_FAILED`.
 - Consumes Task4 quality decisions and Task5 velocity decisions.
 
-- [ ] **Step 1: Write RED no-motion integration test**
+- [x] **Step 1: Write RED no-motion integration test**
 
 Feed current QR21-shaped telemetry with score `.99963`, fresh QR21, zero chassis velocities, external TRACKING and no alarm for0.51 s. Assert state sequence `QR_SCORE_VERIFY→ARRIVED`, at least5 zero frames, no nonzero command, and no `/disable` on success.
 
-- [ ] **Step 2: Write RED low-score search test**
+- [x] **Step 2: Write RED low-score search test**
 
 Feed score samples `.60–.70`. Assert coordinator enters longitudinal search, emits only legal signed `linear.x`, no `linear.y`, no `angular.z`, and never reports ARRIVED.
 
@@ -323,7 +323,7 @@ Feed score samples `.60–.70`. Assert coordinator enters longitudinal search, e
 
 After full longitudinal failure, feed stable lateral residual evidence. Assert exact `TURN_OUT→MOVE_SIDE→TURN_BACK→HOLD`; no simultaneous linear/angular command, and no score sample is accepted during turns.
 
-- [ ] **Step 4: Implement coordinator integration**
+- [x] **Step 4: Implement coordinator integration**
 
 When target QR position is confirmed, transition from external guidance to score verify rather than current immediate ARRIVED. Search controller owns final velocities; bridge refresh thread remains unchanged. Every search stop reason uses `clear_manual_velocity`, zero, then `disable`.
 
@@ -331,7 +331,7 @@ When target QR position is confirmed, transition from external guidance to score
 
 Assert `COASTING/LOST/IDENTITY_UNCERTAIN`, weak/none anchor, alarm, QR conflict, stale bridge, VCU fault, or predicted fence exit stops an active search once and leaves `STOPPED_DISABLED`.
 
-- [ ] **Step 6: Verify focused/full tests and commit**
+- [x] **Step 6: Verify focused/full tests and commit**
 
 ```powershell
 git add work/mid360_robot_control.py work/mid360_web_server.py work/test_mid360_robot_control.py work/test_mid360_robot_control_integration.py work/test_mid360_web_server.py

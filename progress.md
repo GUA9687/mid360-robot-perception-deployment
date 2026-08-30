@@ -31,6 +31,7 @@
 - Task4七项RED因QR质量模块缺失失败；实现0.50秒/10样本/score与QR比例/四速度静止窗口后7/7 GREEN。score=.90边界通过，.60–.70、错误QR、0.011线/角速度均失败。
 - Task5纵向7项RED后实现固定offset/entry frame/零vy零角速度/超时和停止门；横向证据2项、差速转移转3项、最佳点回退2项随后按TDD完成，共14项GREEN。
 - 横向11样本0.50秒证据首次因浮点边界裁掉首样本而保持PENDING；只在裁剪比较加入1 ns容差，未放宽0.50秒合同，全部证据测试恢复GREEN。
+- Task6两项RED复现协调器缺search配置；接入质量窗口/差速搜索器后，高score零运动ARRIVED、低score仅linear.x纵向搜索GREEN。live CLI新增qr-search配置，测试双补齐新构造边界后web server全绿。
 
 ## 2026-08-29：启动底盘停止与二维码归位引导
 

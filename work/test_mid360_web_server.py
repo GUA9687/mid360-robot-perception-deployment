@@ -28,6 +28,7 @@ class WebServerTests(unittest.TestCase):
         self.assertEqual(args.robot_host_key_alias, "192.168.2.123")
         self.assertEqual(args.robot_bridge_script, "/opt/tetraelc/applet/mid360_monitor/mid360_ros2_bridge.py")
         self.assertTrue(args.guidance_config.name.endswith("external_guidance.json"))
+        self.assertTrue(args.qr_search_config.name.endswith("qr_search.json"))
         with self.assertRaises(SystemExit):
             parse_args([])
         with self.assertRaises(SystemExit):
@@ -60,11 +61,11 @@ class WebServerTests(unittest.TestCase):
             ground_transform="ground",map_transform="map",master_uri="master",
             publisher_node="publisher",topic="topic",robot_host="172.20.0.47",
             robot_key="key",robot_known_hosts="known",robot_host_key_alias="192.168.2.123",
-            robot_bridge_script="/remote/bridge.py",guidance_config="guidance",
+            robot_bridge_script="/remote/bridge.py",guidance_config="guidance",qr_search_config="qr-search",
         )
         engine=mock.MagicMock();engine._config_lock=mock.MagicMock();engine._monitor.effective_polygon=mock.MagicMock()
         controller=mock.MagicMock()
-        with mock.patch.object(build_engine.__globals__["LiveMonitoringEngine"],"from_paths",return_value=engine) as from_paths, mock.patch.dict(build_engine.__globals__,{"SshRobotBridgeClient":mock.MagicMock(),"SshRobotBridgeConfig":mock.MagicMock(),"ExternalGuidanceController":mock.MagicMock(return_value=controller),"GuidanceConfig":mock.MagicMock()}):
+        with mock.patch.object(build_engine.__globals__["LiveMonitoringEngine"],"from_paths",return_value=engine) as from_paths, mock.patch.dict(build_engine.__globals__,{"SshRobotBridgeClient":mock.MagicMock(),"SshRobotBridgeConfig":mock.MagicMock(),"ExternalGuidanceController":mock.MagicMock(return_value=controller),"GuidanceConfig":mock.MagicMock(),"QrQualityConfig":mock.MagicMock(),"QrSearchConfig":mock.MagicMock(),"RobotRecoveryCoordinator":mock.MagicMock()}):
             self.assertIs(build_engine(args),engine)
         self.assertEqual(from_paths.call_args.kwargs["robot_host_key_alias"],"192.168.2.123")
 
